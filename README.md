@@ -1,124 +1,95 @@
-# OrthoView3D 📐
-> **Interactive 3D-to-2D First-Angle Orthographic Projection Visualizer** for first-year B.Tech Engineering Graphics & Design students. Compliant with **ISO 128** and **Bureau of Indian Standards (BIS SP:46)** conventions.
+<div align="center">
 
-[![Deploy to GitHub Pages](https://github.com/Danish2030/orthoview-3d/actions/workflows/deploy.yml/badge.svg)](https://github.com/Danish2030/orthoview-3d/actions/workflows/deploy.yml)
-[![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-brightgreen?logo=github)](https://danish2030.github.io/orthoview-3d/)
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/Danish2030/orthoview-3d)
+# VectorDesk
+### Dual-Stream Browser 3D & 2D CAD Studio — Academic Engineering Graphics & Professional Builders CAD
 
----
+[![Live App (Vercel)](https://img.shields.io/badge/Live_App-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://orthoview-3d-sepia.vercel.app)
+[![GitHub Pages](https://img.shields.io/badge/Mirror-GitHub_Pages-222222?style=for-the-badge&logo=github)](https://danish2030.github.io/orthoview-3d/)
+[![Version](https://img.shields.io/badge/Version-4.1.3-38bdf8?style=for-the-badge)](https://github.com/Danish2030/orthoview-3d/releases)
+[![Build](https://github.com/Danish2030/orthoview-3d/actions/workflows/deploy.yml/badge.svg)](https://github.com/Danish2030/orthoview-3d/actions/workflows/deploy.yml)
 
-## 🌐 Instant Online Access (Zero Installation)
+**Zero install. Runs directly in your browser on desktop or mobile.**  
+[Launch VectorDesk Live ->](https://orthoview-3d-sepia.vercel.app)
 
-If you or your students have no time to download or run Node.js locally, **OrthoView3D** runs directly in any modern web browser:
-
-- 🚀 **Official Live Web Application:**  
-  👉 **[https://danish2030.github.io/orthoview-3d/](https://danish2030.github.io/orthoview-3d/)**
-- ⚡ **Instant In-Browser Code Sandbox (StackBlitz):**  
-  👉 **[Open in StackBlitz](https://stackblitz.com/github/Danish2030/orthoview-3d)** *(runs full Vite build in browser without installing anything)*
+</div>
 
 ---
 
-## 🚀 Purpose & Curriculum Alignment
-In technical engineering education, understanding how 3D physical objects fold into 2D orthogonal planes is often the steepest conceptual hurdle for students. **OrthoView3D** bridges this spatial reasoning gap by providing a real-time, bi-directional 3D perspective viewport synced with a professional 2D First-Angle Drawing Sheet.
+## Why VectorDesk?
+
+**VectorDesk** brings two high-friction CAD workflows into one fast, browser-native React + Three.js (WebGL) workspace:
+
+1. **Academic Stream (B.Tech Engineering Graphics):** Helps first-year engineering students visualize 3D solids, slice open internal bores/grooves with live section-cut planes, and generate ISO 128 / BIS SP:46 First-Angle Orthographic sheets (FV, TV, LHSV/RHSV) in real time.
+2. **Professional Stream (Builders, Civil & Architectural CAD):** A dedicated Pro Sub-Dashboard with **7 modular drafting & estimation studios**, Metric <-> Imperial unit switching, AIA/BIS CAD layers, 40-step Undo/Redo (`Ctrl+Z` / `Ctrl+Y`), and production `.DXF`, `.SVG`, `.PDF`, and `.CSV` exports.
 
 ---
 
-## 📐 First-Angle Projection Fundamentals (ISO 128 / BIS SP:46)
+## Key Features
 
-### 1. Spatial Orientation
-In **First-Angle Projection**, the object is situated in the **First Quadrant**:
-- **Above the Horizontal Plane (H.P.)**
-- **In front of the Vertical Plane (V.P.)**
-- The **Object is placed BETWEEN the Observer and the Projection Plane**.
+### 1. Academic Stream — B.Tech Engineering Graphics
+* **Interactive 3D Viewport (Three.js / WebGL):** Smooth orbit controls, **Wireframe**, **X-Ray**, **Auto-Spin**, **Explode**, and a live **X / Y / Z Section-Cut Plane** with glowing section hatch lines.
+* **Synchronized 3D <-> 2D Orthographic Sheet:** Resizable split-pane (`Full 3D` / `Split` / `Full 2D`) where hovering view frames (`FV`, `TV`, `LHSV`) or dimensions highlights the matching 3D face and pulses projection rays.
+* **Line Projection & Planometric Studios:** Dedicated solvers for inclined lines, true lengths, loci, and planometric views.
+* **Exam Bank, Theory Guide & Quiz:** Built-in university-style problems, interactive theory reference, and practice quizzes.
+* **CAD & Print Exports:** Export clean `.DXF`, `.SVG`, `.STL`, and high-resolution drawing sheets.
 
-### 2. Standard 2D Sheet Layout
-When the Horizontal Plane (H.P.) is rotated $90^\circ$ clockwise downwards to align with the Vertical Plane (V.P.), the views align as follows:
-- **Front View (FV / Elevation):** Drawn on the V.P. **ABOVE** the reference line $X-Y$ (Top-Left).
-- **Top View (TV / Plan):** Drawn on the H.P. directly **BELOW** the Front View (Bottom-Left).
-- **Left-Hand Side View (LHSV / End View):** Projected onto the Right Profile Plane (R.P.P.) to the **RIGHT** of the Front View, beyond the reference line $X_1-Y_1$ (Top-Right).
-- **Quadrant 4 (Bottom-Right):** Accommodates the standard **$45^\circ$ Miter Projection Line** transferring dimensions from Top View to Side View, along with the official **Title Block** and **First-Angle Projection Symbol**.
+### 2. Professional Stream — Builders & Civil CAD (7 Modules)
+| Module | Capabilities |
+|---|---|
+| **1. Floor Plan Studio (2D -> 3D)** | Parametric rooms, 230mm/115mm walls, doors & windows, live Carpet vs. Built-Up area, **1BHK / 2BHK / 3BHK / Commercial Shop** starter presets, and live 3D extruded WebGL preview. |
+| **2. Column Grid & Structural Framing** | Center-line grids (`A-E` / `1-5`), isolated/combined footings, plinth beams, RCC column/beam cross-section detailer, and 3D isometric footing view. |
+| **3. Staircase Designer (2D + 3D)** | True 2D plan, longitudinal section, and 3D Three.js models for **Dog-Legged**, **L-Shaped**, and **Open-Well** staircases with `2R + T` comfort and headroom checks. |
+| **4. Elevation & Cross-Section Generator** | Front, Rear, Side Elevations and Section A-A with GL/PL/Sill/Lintel markers and CAD material hatching (Brick, RCC, Earth Fill). |
+| **5. MEP Services Overlay** | Toggleable **Electrical (`E-LITE`)**, **Plumbing (`P-PIPE` with slope runs)**, and **HVAC (`M-HVAC`)** overlays synced with the CAD Layer Manager. |
+| **6. Site Plan, Setback & FAR Calculator** | Plot envelope visualization with Ground Coverage %, permissible FAR compliance, and instant `m2` / `sq.ft` / **Cents** conversion. |
+| **7. Live BOQ & Joinery Schedule** | Multi-floor concrete, steel, brick/AAC block, plaster, and tile takeoff engine + Door/Window Schedule with 1-click `.CSV` and print-ready **GFC `.PDF` / `.SVG`** sheets. |
 
-### 3. Why 2nd and 4th Angle Projections are NEVER Used
-Rotating the Horizontal Plane $90^\circ$ clockwise causes:
-- **2nd Quadrant:** H.P. swings upward and **overlaps directly on top of V.P.** Front and Top views overlap.
-- **4th Quadrant:** Both H.P. and V.P. end up below $X-Y$, causing views to overlap completely.
-- *Conclusion:* Only **1st Angle** (ISO / Indian Standard) and **3rd Angle** (USA / ASME) provide clean, non-overlapping orthogonal layouts.
-
----
-
-## ✨ Features
-
-- **Split-Screen Dual Viewport:**
-  - **Left Panel (3D Interactive Workspace):** Perspective Three.js canvas with smooth `OrbitControls`, coordinate triad ($X=\text{Red}, Y=\text{Green}, Z=\text{Blue}$), ground grid floor, and quick camera presets (`Isometric`, `Front`, `Top`, `Side`, `Reset`).
-  - **Right Panel (2D Drawing Sheet):** Authentic engineering drawing sheet featuring $X-Y$ and $X_1-Y_1$ reference lines, quadrant tags, $45^\circ$ miter line, and dynamic alignment projectors.
-- **Visible vs. Hidden Lines Rendering:**
-  - **Visible edges:** Solid crisp lines rendered using `EdgesGeometry` with normal depth testing (`depthFunc: LessEqualDepth`).
-  - **Hidden lines:** Dashed lines (`LineDashedMaterial`) rendered using GPU depth-buffer testing (`depthFunc: GreaterDepth` with `depthWrite: false`), highlighting hidden internal grooves, steps, and holes.
-- **Standard Engineering Solids Library:**
-  1. **Stepped L-Block:** Fundamental block with a $90^\circ$ step.
-  2. **Slotted U-Block:** U-channel block with central slot and internal hidden lines.
-  3. **Hexagonal Prism:** Regular 6-sided prism demonstrating corner generators.
-  4. **Square Pyramid:** Sloping triangular faces meeting at the apex.
-  5. **Frustum of a Cone:** Truncated cone matching the ISO First-Angle symbol.
-  6. **Cylinder with Hole (Bushing):** Hollow cylinder showing circular top view and hidden dashed bore lines.
-  7. **Machinist V-Block:** Precision locating block with a $90^\circ$ V-groove.
-  8. **Triangular Prism:** Horizontal triangular cross-section.
-- **Parametric Dimension Controls:**
-  - Real-time sliders for `Length (L)`, `Width (W)`, and `Height (H)` from 20 mm to 100 mm with instant millimeter readouts.
-- **Orientation & Inclination Controls:**
-  - $0^\circ$ to $360^\circ$ rotation about $X$ (tilt to H.P.), $Y$ (spin azimuth), and $Z$ (tilt to V.P.) with snap-chips for common exam angles ($30^\circ, 45^\circ, 60^\circ, 90^\circ$).
-- **Themes:**
-  - **CAD Blueprint (Dark):** Navy background, neon cyan visible lines, golden amber hidden lines.
-  - **Drawing Sheet (Light):** Classic white drafting paper, crisp black ink lines, graphite dashed lines.
-- **Export to High-Resolution PNG:**
-  - Captures the complete 2D drawing sheet with borders, views, reference lines, $45^\circ$ miter line, scale, and the official First-Angle Projection symbol.
-- **Interactive Theory Guide & Practice Quiz:**
-  - In-app visual reference guide explaining quadrant theory and line types.
-  - Interactive 6-question B.Tech graphics quiz with instant explanations and celebratory confetti.
+### 3. Workspace Craft
+* **Synced Liquid-Glass Accents:** Switch globally between *Pure Mono*, *Blueprint Cyan*, *AutoCAD Emerald*, and *Amber Technical* across Dark Blueprint and Light Drafting Sheet themes.
+* **Full Undo / Redo:** 40-step history stack across all Pro modules (`Ctrl+Z` / `Ctrl+Y`).
+* **AutoCAD R12 `.DXF` Export:** Valid layered `.DXF` (`A-WALL`, `A-DOOR`, `S-COLS`, `E-LITE`, `P-PIPE`, `M-HVAC`, `A-DIMS`) with door swing arcs and room labels.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-- **Framework:** React 18 + TypeScript + Vite
-- **3D Graphics Engine:** Three.js (`three`, `@types/three`)
-- **Styling:** Tailwind CSS (custom CAD & blueprint themes)
-- **Icons:** `lucide-react`
-- **Effects:** `canvas-confetti`
+* **Frontend:** React 18, TypeScript (Strict Mode), Vite
+* **3D / WebGL:** Three.js (`OrbitControls`, `EdgesGeometry`, real-time `localClippingEnabled`)
+* **2D Drafting & Export:** Custom SVG CAD engine, AutoCAD R12 `.DXF` generator, ISO 5457 GFC `.PDF`/`.SVG` print composer, `.CSV` BOQ exporter
+* **Styling:** Tailwind CSS with custom Liquid-Glass UI & themeable CSS variables
 
 ---
 
-## 🏃 Local Run & Development
+## Run Locally
 
-### 1. Prerequisites
-- Node.js (v18 or higher recommended)
-- npm or pnpm
-
-### 2. Installation
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/orthoview-3d.git
-
-# Navigate to project directory
+git clone https://github.com/Danish2030/orthoview-3d.git
 cd orthoview-3d
 
 # Install dependencies
 npm install
-```
 
-### 3. Start Development Server
-```bash
+# Start local dev server
 npm run dev
-```
-Open your browser and navigate to `http://localhost:5173`.
 
-### 4. Build for Production / GitHub Pages
-```bash
+# Build for production
 npm run build
 ```
-The optimized bundle will be generated in the `dist/` directory, ready to deploy to GitHub Pages (configured with `base: './'`).
 
 ---
 
-## 📜 License
-MIT License. Built for engineering educators and students worldwide.
+## Roadmap
+- [x] Dual-Stream Architecture (Academic + Professional Builders Hub)
+- [x] Live 3D Section-Cut Plane & Synchronized 3D <-> 2D Highlighting
+- [x] AutoCAD Layered `.DXF`, GFC `.PDF`/`.SVG` & Live `.CSV` BOQ Exports
+- [x] Undo/Redo History & 1BHK/2BHK/3BHK/Shop Floor Plan Templates
+- [ ] Direct 2D Canvas Drag-and-Snap Wall & Door Drafting
+- [ ] Development of Surfaces & Section of Solids (True Shape)
+- [ ] Multi-Floor (G+1/G+2) First-Person 3D Walkthrough
+
+---
+
+## License
+
+MIT License — built by [Danish Jubily](https://www.linkedin.com/in/danish-jubily). If VectorDesk helped you with Engineering Graphics or drafting, consider leaving a star!
