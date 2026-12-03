@@ -254,9 +254,9 @@ export function App() {
       // ignore
     }
     return {
-      name: user?.name || 'Danish Jubily',
-      className: user?.branch || 'RBA',
-      rollNo: '28',
+      name: user?.name || 'Student Name',
+      className: user?.branch || 'Section A',
+      rollNo: '01',
       dwgNo: 'EXP-01',
       date: new Date().toLocaleDateString('en-GB'),
       scale: '1:1',

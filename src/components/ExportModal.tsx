@@ -543,7 +543,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                             type="text"
                             value={titleBlockMeta.className}
                             onChange={(e) => handleMetaChange('className', e.target.value)}
-                            placeholder="S1 ME / RBA"
+                            placeholder="S1 ME / Section A"
                             className="w-full px-2.5 py-1.5 rounded-xl border border-current/15 bg-black/5 dark:bg-white/5 focus:outline-none focus:ring-1 focus:ring-current text-xs"
                           />
                         </div>

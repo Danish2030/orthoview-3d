@@ -66,10 +66,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleDemoSignIn = () => {
     const profile: UserProfile = {
-      name: 'Danish Jubily',
-      email: 'danish@vectordesk.cad',
+      name: 'Alex Morgan',
+      email: 'student@example.edu',
       branch: 'B.Tech Engineering & Architecture',
-      initials: 'DJ',
+      initials: 'AM',
     };
     onAuthenticated(profile);
     onClose();
@@ -152,7 +152,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Danish Jubily"
+                    placeholder="e.g. Alex Morgan"
                     className="w-full pl-10 pr-3.5 py-2.5 text-xs rounded-2xl glass-input"
                   />
                 </div>
