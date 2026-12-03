@@ -4,10 +4,14 @@
   "version": "4.1.5",
   "homepage": "https://danish2030.github.io/orthoview-3d/",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "analyze": "vite build --mode analyze",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\"",
@@ -50,6 +54,7 @@
     "lint-staged": "^17.6.3",
     "postcss": "^8.4.35",
     "prettier": "^3.10.2",
+    "rollup-plugin-visualizer": "^7.3.0",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.3.3",
     "typescript-eslint": "^8.74.0",

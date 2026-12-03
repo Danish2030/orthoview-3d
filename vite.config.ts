@@ -1,10 +1,23 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { visualizer } from 'rollup-plugin-visualizer';
 import pkg from './package.json';
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    react(),
+    ...(mode === 'analyze'
+      ? [
+          visualizer({
+            filename: 'dist/stats.html',
+            gzipSize: true,
+            brotliSize: true,
+            open: false,
+          }),
+        ]
+      : []),
+  ],
   base: process.env.VERCEL ? '/' : '/orthoview-3d/',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
@@ -13,4 +26,4 @@ export default defineConfig({
     port: 5173,
     host: true,
   },
-});
+}));
