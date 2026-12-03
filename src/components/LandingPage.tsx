@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Lock, Sun, Moon, Box, Compass, Building2, CheckCircle2 } from 'lucide-react';
 import { SolidType, ThemeMode, UserProfile } from '../types';
 import { AccentId, ACCENT_THEMES, getResolvedAccent, getSavedAccent, saveAccent } from '../utils/accentTheme';
+import { APP_VERSION_TAG } from '../utils/appVersion';
 import { HeroProjectionStage } from './HeroProjectionStage';
 
 interface LandingPageProps {
@@ -356,7 +357,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           }`}>
             <span className="flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5" />
-              VECTORDESK v4.1.5
+              VECTORDESK {APP_VERSION_TAG.toUpperCase()}
             </span>
             <span ref={coordRef} className="tabular-nums">
               X 210 • Y 148 MM

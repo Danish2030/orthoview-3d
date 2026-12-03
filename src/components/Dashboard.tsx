@@ -36,6 +36,7 @@ import {
   UserProfile,
 } from '../types';
 import { AccentId, ACCENT_THEMES, getSavedAccent, saveAccent } from '../utils/accentTheme';
+import { APP_VERSION_TAG } from '../utils/appVersion';
 import { SOLID_PRESETS } from '../utils/geometryGenerators';
 import { InteractiveOrb } from './InteractiveOrb';
 import { InteractiveMasteryMeter } from './InteractiveMasteryMeter';
@@ -390,7 +391,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </div>
                 <div>
                   <div className="text-sm font-semibold tracking-[-0.02em]">VectorDesk</div>
-                  <div className="text-[10px] opacity-55 font-mono">CAD Studio v4.1.5</div>
+                  <div className="text-[10px] opacity-55 font-mono">CAD Studio {APP_VERSION_TAG}</div>
                 </div>
               </button>
 
@@ -710,7 +711,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                      PRO BUILDERS SUITE • v4.1.5
+                      PRO BUILDERS SUITE • {APP_VERSION_TAG}
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold">
                       7 Pro Builder Modules

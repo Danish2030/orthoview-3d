@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { SOLID_PRESETS } from '../utils/geometryGenerators';
+import { APP_VERSION_TAG } from '../utils/appVersion';
 import { SNAP_ANGLES } from '../utils/projectionMath';
 import {
   DisplayOptions,
@@ -1069,7 +1070,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <Info className="w-3.5 h-3.5 text-[#0d0d10] dark:text-white" />
           <span>BIS SP:46 / ISO 128</span>
         </span>
-        <span className="font-cad-mono">VectorDesk v4.1.5</span>
+        <span className="font-cad-mono">VectorDesk {APP_VERSION_TAG}</span>
       </div>
     </aside>
   );

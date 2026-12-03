@@ -5,7 +5,7 @@
 
 [![Live App (Vercel)](https://img.shields.io/badge/Live_App-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://orthoview-3d-sepia.vercel.app)
 [![GitHub Pages](https://img.shields.io/badge/Mirror-GitHub_Pages-222222?style=for-the-badge&logo=github)](https://danish2030.github.io/orthoview-3d/)
-[![Version](https://img.shields.io/badge/Version-4.1.3-38bdf8?style=for-the-badge)](https://github.com/Danish2030/orthoview-3d/releases)
+[![Version](https://img.shields.io/badge/Version-4.1.5-38bdf8?style=for-the-badge)](https://github.com/Danish2030/orthoview-3d/releases)
 [![Build](https://github.com/Danish2030/orthoview-3d/actions/workflows/deploy.yml/badge.svg)](https://github.com/Danish2030/orthoview-3d/actions/workflows/deploy.yml)
 
 **Zero install. Runs directly in your browser on desktop or mobile.**  

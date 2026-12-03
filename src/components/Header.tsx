@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { SolidDimensions, StudioModule, ThemeMode, UserProfile } from '../types';
 import { AccentId, ACCENT_THEMES } from '../utils/accentTheme';
+import { APP_VERSION_TAG } from '../utils/appVersion';
 
 interface HeaderProps {
   activeModule: StudioModule;
@@ -107,7 +108,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           <div className="flex flex-col text-left">
             <span className="font-semibold text-xs tracking-[-0.02em] leading-tight">VectorDesk</span>
-            <span className="text-[9px] opacity-50 font-mono">v4.1.5</span>
+            <span className="text-[9px] opacity-50 font-mono">{APP_VERSION_TAG}</span>
           </div>
         </button>
 
