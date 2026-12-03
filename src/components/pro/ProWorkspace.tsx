@@ -22,6 +22,7 @@ import {
   FileText,
   Undo2,
   Redo2,
+  HelpCircle,
 } from 'lucide-react';
 import {
   ProProjectState,
@@ -38,6 +39,7 @@ import {
   printGfcSheet,
 } from '../../utils/proExport';
 import { ErrorBoundary } from '../ErrorBoundary';
+import { ToastItem } from '../ToastHost';
 import { DEFAULT_PRO_PROJECT } from '../../types/pro';
 import { FloorPlanStudio } from './FloorPlanStudio';
 import { ColumnGridStudio } from './ColumnGridStudio';
@@ -60,16 +62,18 @@ export interface ProWorkspaceProps {
   canRedo?: boolean;
   onUndo?: () => void;
   onRedo?: () => void;
+  onOpenShortcuts?: () => void;
+  onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
 
 const PRO_MODULE_TABS: { id: ProModuleId; label: string; shortLabel: string; icon: React.FC<{ className?: string }> }[] = [
-  { id: 'floor-plan', label: '1. Floor Plan', shortLabel: 'Plan', icon: Home },
-  { id: 'column-grid', label: '2. Column Grid', shortLabel: 'Columns', icon: Grid },
-  { id: 'staircase', label: '3. Staircase', shortLabel: 'Stair', icon: TrendingUp },
-  { id: 'elevation-section', label: '4. Elevation & Section', shortLabel: 'Section', icon: Columns },
-  { id: 'mep-overlay', label: '5. MEP Services', shortLabel: 'MEP', icon: Cpu },
-  { id: 'site-far', label: '6. Site & FAR', shortLabel: 'Site', icon: Compass },
-  { id: 'boq-schedule', label: '7. BOQ & Schedules', shortLabel: 'BOQ', icon: FileSpreadsheet },
+  { id: 'floor-plan', label: 'Floor Plan', shortLabel: 'Plan', icon: Home },
+  { id: 'column-grid', label: 'Column Grid', shortLabel: 'Columns', icon: Grid },
+  { id: 'staircase', label: 'Staircase', shortLabel: 'Stair', icon: TrendingUp },
+  { id: 'elevation-section', label: 'Section', shortLabel: 'Section', icon: Columns },
+  { id: 'mep-overlay', label: 'MEP', shortLabel: 'MEP', icon: Cpu },
+  { id: 'site-far', label: 'Site & FAR', shortLabel: 'Site', icon: Compass },
+  { id: 'boq-schedule', label: 'BOQ', shortLabel: 'BOQ', icon: FileSpreadsheet },
 ];
 
 export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
@@ -85,6 +89,8 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
   canRedo = false,
   onUndo,
   onRedo,
+  onOpenShortcuts,
+  onToast,
 }) => {
   const isDark = theme === 'blueprint';
   const [activeModule, setActiveModule] = useState<ProModuleId>(initialModule);
@@ -98,6 +104,12 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsLayerMenuOpen(false);
+        setIsExportMenuOpen(false);
+        setIsSheetSettingsOpen(false);
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
@@ -110,17 +122,19 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
         if (canUndo && onUndo) {
           e.preventDefault();
           onUndo();
+          onToast?.({ title: 'Undid last change', tone: 'info' });
         }
       } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
         if (canRedo && onRedo) {
           e.preventDefault();
           onRedo();
+          onToast?.({ title: 'Redid change', tone: 'info' });
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [canUndo, canRedo, onUndo, onRedo]);
+  }, [canUndo, canRedo, onUndo, onRedo, onToast]);
 
   const activeLayers = project.activeLayerIds || ['A-WALL', 'A-DOOR', 'S-COLS', 'E-LITE', 'P-PIPE', 'M-HVAC', 'A-DIMS'];
 
@@ -144,19 +158,19 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
         isDark ? 'dark mono-canvas-dark text-[#f4f4f6]' : 'mono-canvas-light text-[#0d0d10]'
       }`}
     >
-      {/* Top Header Rail */}
+      {/* Top Header Rail (Row 1: Brand + Tools — Fits Cleanly down to 390px) */}
       <header
-        className={`h-14 px-3 sm:px-5 shrink-0 flex items-center justify-between border-b relative z-30 ${
-          isDark ? 'border-white/10 bg-black/40' : 'border-black/10 bg-white/70'
+        className={`h-13 py-2 px-3 sm:px-5 shrink-0 flex items-center justify-between gap-2 border-b relative z-30 ${
+          isDark ? 'border-white/10 bg-black/40' : 'border-black/10 bg-white/75'
         } backdrop-blur-md`}
       >
         {/* Left: Back & Project Title */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={onBackToProDashboard}
-            className={`p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium ${
-              isDark ? 'hover:bg-white/10 text-white/80' : 'hover:bg-black/5 text-black/80'
+            className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium shrink-0 ${
+              isDark ? 'hover:bg-white/10 text-white/85' : 'hover:bg-black/5 text-black/85'
             }`}
             title="Return to Pro Dashboard"
           >
@@ -164,52 +178,31 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             <span className="hidden sm:inline">Pro Hub</span>
           </button>
 
-          <div className="h-5 w-[1px] bg-current/15" />
+          <div className="h-4 w-[1px] bg-current/15 shrink-0" />
 
-          <div className="flex flex-col">
-            <span className="text-xs font-semibold tracking-tight truncate max-w-[130px] sm:max-w-[200px]">
+          <div className="flex flex-col min-w-0">
+            <span className="text-xs font-semibold tracking-tight truncate max-w-[95px] sm:max-w-[220px] md:max-w-[300px]">
               {project.gfcMeta.projectTitle}
             </span>
-            <span className="text-[10px] opacity-50 font-mono tracking-wider">
+            <span className="hidden sm:inline text-[10px] opacity-55 font-cad-mono tracking-wider truncate">
               {project.gfcMeta.drawingNo} • REV {latestRevision}
             </span>
           </div>
         </div>
 
-        {/* Center: Module Switcher Tabs (Scrollable on small screens) */}
-        <nav className="hidden lg:flex items-center gap-1 overflow-x-auto px-2 py-1 scrollbar-none">
-          {PRO_MODULE_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeModule === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveModule(tab.id)}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium shrink-0 flex items-center gap-1.5 transition-all cursor-pointer ${
-                  isActive
-                    ? 'glass-pill-active shadow-sm'
-                    : isDark
-                    ? 'text-white/60 hover:text-white hover:bg-white/5'
-                    : 'text-black/60 hover:text-black hover:bg-black/5'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">{tab.label}</span>
-                <span className="md:hidden">{tab.shortLabel}</span>
-              </button>
-            );
-          })}
-        </nav>
-
         {/* Right: Controls & Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Undo / Redo Controls (Ctrl+Z / Ctrl+Y) */}
           {(onUndo || onRedo) && (
-            <div className={`flex items-center rounded-xl border p-0.5 ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-black/10 bg-black/[0.03]'}`}>
+            <div className={`hidden sm:flex items-center rounded-xl border p-0.5 ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-black/10 bg-black/[0.03]'}`}>
               <button
                 type="button"
-                onClick={onUndo}
+                onClick={() => {
+                  if (canUndo && onUndo) {
+                    onUndo();
+                    onToast?.({ title: 'Undid last change', tone: 'info' });
+                  }
+                }}
                 disabled={!canUndo}
                 title="Undo (Ctrl+Z)"
                 className={`p-1.5 rounded-lg transition-colors ${
@@ -224,7 +217,12 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </button>
               <button
                 type="button"
-                onClick={onRedo}
+                onClick={() => {
+                  if (canRedo && onRedo) {
+                    onRedo();
+                    onToast?.({ title: 'Redid change', tone: 'info' });
+                  }
+                }}
                 disabled={!canRedo}
                 title="Redo (Ctrl+Y)"
                 className={`p-1.5 rounded-lg transition-colors ${
@@ -240,11 +238,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             </div>
           )}
 
-          {/* Unit Toggle Button (High Contrast in Dark & Light Modes) */}
+          {/* Unit Toggle Button */}
           <button
             type="button"
             onClick={handleToggleUnit}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-mono uppercase font-semibold transition-colors cursor-pointer border ${
+            className={`px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-cad-mono uppercase font-semibold transition-colors cursor-pointer border ${
               project.unitSystem === 'metric'
                 ? isDark
                   ? 'border-sky-500/35 bg-sky-500/15 text-sky-300'
@@ -255,7 +253,8 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             }`}
             title={`Active: ${project.unitSystem === 'metric' ? 'Metric (mm / m²)' : 'Imperial (ft-in / sq.ft)'} — Click to switch`}
           >
-            {project.unitSystem === 'metric' ? 'METRIC' : 'IMPERIAL'}
+            <span className="sm:hidden">{project.unitSystem === 'metric' ? 'M' : 'FT'}</span>
+            <span className="hidden sm:inline">{project.unitSystem === 'metric' ? 'METRIC' : 'IMPERIAL'}</span>
           </button>
 
           {/* CAD Layers Popover Trigger */}
@@ -267,7 +266,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 setIsExportMenuOpen(false);
                 setIsSheetSettingsOpen(false);
               }}
-              className={`p-2 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer border ${
+              className={`p-1.5 sm:p-2 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer border ${
                 isLayerMenuOpen
                   ? 'glass-pill-active'
                   : isDark
@@ -277,7 +276,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               title="Toggle CAD Layers"
             >
               <Layers className="w-4 h-4" />
-              <span className="hidden xl:inline text-[11px] font-mono">
+              <span className="hidden md:inline text-[11px] font-cad-mono tabular-nums">
                 {activeLayers.length}/7
               </span>
             </button>
@@ -291,7 +290,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               >
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-current/10">
                   <span className="text-xs font-semibold">AutoCAD Layers</span>
-                  <span className="text-[10px] font-mono opacity-50">AIA / BIS</span>
+                  <span className="text-[10px] font-cad-mono opacity-50">AIA / BIS</span>
                 </div>
                 <div className="space-y-1">
                   {DEFAULT_CAD_LAYERS.map((layer) => {
@@ -314,7 +313,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: layer.color }}
                           />
-                          <span className="font-mono text-[11px]">{layer.label}</span>
+                          <span className="font-cad-mono text-[11px]">{layer.label}</span>
                         </div>
                         {isVisible ? (
                           <Eye className="w-3.5 h-3.5 opacity-75" />
@@ -337,7 +336,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               setIsLayerMenuOpen(false);
               setIsExportMenuOpen(false);
             }}
-            className={`p-2 rounded-xl transition-colors cursor-pointer border ${
+            className={`p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer border ${
               isDark ? 'border-white/10 hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
             }`}
             title="GFC Sheet & Title Block Settings"
@@ -345,8 +344,8 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             <Settings className="w-4 h-4" />
           </button>
 
-          {/* Accent Switcher (Compact dots) */}
-          <div className="hidden lg:flex items-center gap-1 px-2 py-1 rounded-full glass-pill">
+          {/* Accent Switcher */}
+          <div className="hidden xl:flex items-center gap-1 px-2 py-1 rounded-full glass-pill">
             {ACCENT_THEMES.map((acc) => (
               <button
                 key={acc.id}
@@ -360,11 +359,25 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             ))}
           </div>
 
+          {/* Shortcuts Trigger */}
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              onClick={onOpenShortcuts}
+              className={`hidden md:flex p-2 rounded-xl transition-colors cursor-pointer border ${
+                isDark ? 'border-white/10 hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
+              }`}
+              title="Keyboard Shortcuts (?)"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+          )}
+
           {/* Theme Toggle */}
           <button
             type="button"
             onClick={onToggleTheme}
-            className={`p-2 rounded-xl transition-colors cursor-pointer border ${
+            className={`p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer border ${
               isDark ? 'border-white/10 hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
             }`}
             title="Toggle Blueprint / Paper Mode"
@@ -381,10 +394,10 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 setIsLayerMenuOpen(false);
                 setIsSheetSettingsOpen(false);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'}`}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'}`}
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Export</span>
+              <span className="hidden sm:inline">Export</span>
             </button>
 
             {/* Export Options Menu */}
@@ -394,7 +407,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   isDark ? 'border-white/15' : 'border-black/15'
                 }`}
               >
-                <div className="px-2.5 py-1 text-[10px] font-mono opacity-50 uppercase tracking-wider">
+                <div className="px-2.5 py-1 text-[10px] font-cad-mono opacity-50 uppercase tracking-wider">
                   Deliverables &amp; Formats
                 </div>
                 <button
@@ -402,12 +415,13 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   onClick={() => {
                     exportProjectAsDxf(project);
                     setIsExportMenuOpen(false);
+                    onToast?.({ title: 'AutoCAD .DXF exported', detail: `${project.name}.dxf`, tone: 'success' });
                   }}
                   className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
                   }`}
                 >
-                  <FileCode className="w-4 h-4 text-sky-400" />
+                  <FileCode className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                   <div>
                     <div className="font-semibold">AutoCAD .DXF</div>
                     <div className="text-[10px] opacity-60">Layered R12 Drawing</div>
@@ -419,12 +433,13 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   onClick={() => {
                     exportGfcSvgSheetFile(project, activeModule);
                     setIsExportMenuOpen(false);
+                    onToast?.({ title: 'GFC SVG Sheet saved', detail: `${activeModule} (${project.gfcMeta.sheetSize})`, tone: 'success' });
                   }}
                   className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
                   }`}
                 >
-                  <FileText className="w-4 h-4 text-emerald-400" />
+                  <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <div>
                     <div className="font-semibold">GFC Drawing Sheet (.SVG)</div>
                     <div className="text-[10px] opacity-60">Print-ready with title block</div>
@@ -436,12 +451,13 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   onClick={() => {
                     exportBoqAsCsv(project);
                     setIsExportMenuOpen(false);
+                    onToast?.({ title: 'BOQ CSV exported', detail: 'Includes joinery & rates', tone: 'success' });
                   }}
                   className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
                   }`}
                 >
-                  <FileSpreadsheet className="w-4 h-4 text-amber-400" />
+                  <FileSpreadsheet className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                   <div>
                     <div className="font-semibold">BOQ &amp; Schedules (.CSV)</div>
                     <div className="text-[10px] opacity-60">Takeoff &amp; joinery schedule</div>
@@ -455,12 +471,13 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   onClick={() => {
                     printGfcSheet(project, activeModule);
                     setIsExportMenuOpen(false);
+                    onToast?.({ title: 'Print sheet opened', detail: `ISO ${project.gfcMeta.sheetSize}`, tone: 'info' });
                   }}
                   className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
                   }`}
                 >
-                  <Printer className="w-4 h-4 text-purple-400" />
+                  <Printer className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                   <div>
                     <div className="font-semibold">Print GFC Sheet</div>
                     <div className="text-[10px] opacity-60">1:1 scale browser print</div>
@@ -472,26 +489,33 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
         </div>
       </header>
 
-      {/* Mobile & Tablet Scrollable Module Switcher Strip */}
-      <nav className="flex lg:hidden items-center gap-1.5 overflow-x-auto px-3 py-2 border-b border-current/10 glass-panel scrollbar-none shrink-0 z-30">
-        {PRO_MODULE_TABS.map((tab) => {
+      {/* Dedicated Full-Width Pro Module Navigation Strip (Zero Clipping on 1024-1440px Desktop & Smooth Scroll on 390px Mobile) */}
+      <nav
+        className={`px-3 sm:px-5 py-1.5 border-b flex items-center lg:justify-center gap-1.5 overflow-x-auto scrollbar-none shrink-0 z-20 ${
+          isDark ? 'border-white/10 bg-white/[0.02]' : 'border-black/10 bg-black/[0.02]'
+        }`}
+      >
+        {PRO_MODULE_TABS.map((tab, idx) => {
           const Icon = tab.icon;
           const isActive = activeModule === tab.id;
           return (
             <button
-              key={`mob-${tab.id}`}
+              key={tab.id}
               type="button"
               onClick={() => setActiveModule(tab.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium shrink-0 flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-full text-xs shrink-0 flex items-center gap-1.5 transition-all cursor-pointer ${
                 isActive
-                  ? 'glass-pill-active shadow-sm'
+                  ? isDark
+                    ? 'bg-[#f4f4f6] text-[#09090b] font-semibold shadow-sm'
+                    : 'bg-[#0d0d10] text-white font-semibold shadow-sm'
                   : isDark
-                  ? 'text-white/65 hover:text-white hover:bg-white/5'
-                  : 'text-black/65 hover:text-black hover:bg-black/5'
+                  ? 'text-white/70 hover:text-white hover:bg-white/10 font-medium'
+                  : 'text-black/70 hover:text-black hover:bg-black/5 font-medium'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{tab.shortLabel}</span>
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden lg:inline">{idx + 1}. {tab.label}</span>
+              <span className="lg:hidden">{tab.shortLabel}</span>
             </button>
           );
         })}
@@ -509,7 +533,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
       )}
 
       {/* Main Studio Viewport */}
-      <main id="pro-active-stage" className="flex-1 overflow-hidden relative">
+      <main id="pro-active-stage" className="flex-1 min-h-0 overflow-hidden relative">
         <ErrorBoundary
           key={activeModule}
           moduleName={PRO_MODULE_TABS.find((t) => t.id === activeModule)?.label || 'Pro Studio'}
@@ -690,7 +714,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-mono opacity-60">Sheet Size</label>
+                <label className="text-[11px] font-cad-mono opacity-60">Sheet Size</label>
                 <select
                   value={project.gfcMeta.sheetSize}
                   onChange={(e) =>
@@ -701,14 +725,14 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   }
                   className="w-full px-3 py-2 rounded-xl glass-input text-xs"
                 >
-                  <option value="A1">ISO A1 (841 × 594 mm)</option>
-                  <option value="A2">ISO A2 (594 × 420 mm)</option>
-                  <option value="A3">ISO A3 (420 × 297 mm)</option>
+                  <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="A1">ISO A1 (841 × 594 mm)</option>
+                  <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="A2">ISO A2 (594 × 420 mm)</option>
+                  <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="A3">ISO A3 (420 × 297 mm)</option>
                 </select>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-mono opacity-60">Revision Tag</label>
+                <label className="text-[11px] font-cad-mono opacity-60">Revision Tag</label>
                 <input
                   type="text"
                   value={latestRevision}
@@ -729,7 +753,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-mono opacity-60">North Rotation (°)</label>
+                <label className="text-[11px] font-cad-mono opacity-60">North Rotation (°)</label>
                 <input
                   type="number"
                   value={project.gfcMeta.northAngle}
@@ -739,7 +763,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                       gfcMeta: { ...project.gfcMeta, northAngle: Number(e.target.value) || 0 },
                     })
                   }
-                  className="w-full px-3 py-2 rounded-xl glass-input text-xs font-mono"
+                  className="w-full px-3 py-2 rounded-xl glass-input text-xs font-cad-mono"
                 />
               </div>
             </div>
@@ -748,7 +772,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSheetSettingsOpen(false)}
-                className="px-5 py-2 rounded-xl bg-white text-black hover:bg-zinc-200 dark:bg-white dark:text-black dark:hover:bg-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
+                }`}
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Save &amp; Close</span>

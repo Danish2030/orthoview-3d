@@ -34,6 +34,7 @@ import {
   ExportFormat,
   exportSheetInFormat,
 } from '../utils/exportDrawingSheet';
+import { ToastItem } from './ToastHost';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -48,6 +49,7 @@ interface ExportModalProps {
   titleBlockOptions: TitleBlockOptions;
   onUpdateTitleBlockMeta: (meta: TitleBlockMeta) => void;
   onUpdateTitleBlockOptions: (opts: TitleBlockOptions) => void;
+  onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
 
 export const ExportModal: React.FC<ExportModalProps> = ({
@@ -63,10 +65,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   titleBlockOptions,
   onUpdateTitleBlockMeta,
   onUpdateTitleBlockOptions,
+  onToast,
 }) => {
   const isDark = theme === 'blueprint';
   const [busyFormat, setBusyFormat] = useState<ExportFormat | null>(null);
   const [downloadedFormat, setDownloadedFormat] = useState<ExportFormat | null>(null);
+  const [showColorPicker, setShowColorPicker] = useState<boolean>(true);
+
+  const activeColors: LineColorPalette = useMemo(() => {
+    return { ...DEFAULT_LINE_COLORS, ...(titleBlockOptions.lineColors || {}) };
+  }, [titleBlockOptions.lineColors]);
 
   const previewSvg = useMemo(() => {
     if (!isOpen) return '';
@@ -96,9 +104,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         titleBlockOptions,
       });
       setDownloadedFormat(format);
+      onToast?.({ title: `Exported .${format.toUpperCase()} sheet`, detail: solidName, tone: 'success' });
       setTimeout(() => setDownloadedFormat(null), 2200);
     } catch (err) {
       console.error('Export failed:', err);
+      onToast?.({ title: 'Export failed', detail: String(err), tone: 'warning' });
     } finally {
       setBusyFormat(null);
     }
@@ -119,12 +129,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   const activeDividerStyle: QuadrantDividerStyle = titleBlockOptions.dividerStyle ?? 'dotted';
-
-  const [showColorPicker, setShowColorPicker] = useState<boolean>(true);
-
-  const activeColors: LineColorPalette = useMemo(() => {
-    return { ...DEFAULT_LINE_COLORS, ...(titleBlockOptions.lineColors || {}) };
-  }, [titleBlockOptions.lineColors]);
 
   const handleApplyPresetColors = (presetColors: LineColorPalette) => {
     onUpdateTitleBlockOptions({

@@ -8,10 +8,12 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
+  X,
 } from 'lucide-react';
 import { CadLayerId, ProProjectState, StaircaseConfig } from '../../types/pro';
 import { ThemeMode } from '../../types';
-import { AccentId, getAccentConfig } from '../../utils/accentTheme';
+import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
+import { formatElevation, formatLength } from '../../utils/proUnits';
 
 interface StaircaseStudioProps {
   project: ProProjectState;
@@ -32,7 +34,9 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
   const [viewMode, setViewMode] = useState<'2d' | 'section' | '3d'>('2d');
   const [zoom, setZoom] = useState<number>(1);
   const [hoveredStep, setHoveredStep] = useState<number | null>(null);
-  const accentHex = accentId === 'mono' ? (isDark ? '#38bdf8' : '#0284c7') : getAccentConfig(accentId).hex;
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
+  const accentHex = getResolvedAccent(accentId, isDark).hex;
+  const handrailH = Math.max(750, Math.min(1200, stair.handrailHeightMm || 900));
 
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
   const container3dRef = useRef<HTMLDivElement | null>(null);
@@ -127,6 +131,11 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
     const container = container3dRef.current;
     if (!canvas || !container) return;
 
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost);
+
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -149,7 +158,6 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
     controls.dampingFactor = 0.06;
     controls.target.set(centerX, centerY, centerZ);
 
-    // Architectural Studio Lighting
     const ambientLight = new THREE.AmbientLight(0xffffff, isDark ? 0.75 : 1.0);
     scene.add(ambientLight);
     const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
@@ -160,7 +168,6 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
     fillLight.position.set(-3000, 3000, -3000);
     scene.add(fillLight);
 
-    // Subtle Floor Reference Grid
     const gridHelper = new THREE.GridHelper(12000, 24, isDark ? 0x3f3f46 : 0x94a3b8, isDark ? 0x18181b : 0xe2e8f0);
     gridHelper.position.set(centerX, 0, centerZ);
     scene.add(gridHelper);
@@ -209,12 +216,11 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
       scene.add(m);
 
-      // Vertical balusters at start & end
       [p1, p2].forEach((pt) => {
-        const pg = new THREE.CylinderGeometry(16, 16, 900, 8);
+        const pg = new THREE.CylinderGeometry(16, 16, handrailH, 8);
         geoms.push(pg);
         const pm = new THREE.Mesh(pg, postMat);
-        pm.position.set(pt.x, pt.y - 450, pt.z);
+        pm.position.set(pt.x, pt.y - handrailH / 2, pt.z);
         scene.add(pm);
       });
     };
@@ -225,25 +231,26 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
     const L = stair.landingWidthMm;
     const slabT = stair.waistSlabMm;
 
-    // Flight 1 (Always starts at X=0, Z=[0..W], ascending along +X)
-    for (let i = 0; i < calc.risersFlight1; i++) {
+    // Flight 1 (treadsFlight1 treads ending cleanly at goingFlight1, then landing provides the final step)
+    for (let i = 0; i < calc.treadsFlight1; i++) {
       const stepTopY = (i + 1) * R;
       const blockH = Math.min(stepTopY, slabT + R);
       addBox(T, blockH, W, i * T + T / 2, stepTopY - blockH / 2, W / 2, concreteMat);
       addBox(T + 18, 28, W + 10, i * T + T / 2, stepTopY + 14, W / 2, treadMat);
     }
+    // Closing riser from last Flight 1 tread up to mid-landing level
+    addBox(50, R + slabT, W, calc.goingFlight1 + 25, calc.midLandingHeight - (R + slabT) / 2, W / 2, concreteMat);
+
     addRailSegment(
-      new THREE.Vector3(80, R + 900, W - 60),
-      new THREE.Vector3(calc.goingFlight1, calc.midLandingHeight + 900, W - 60)
+      new THREE.Vector3(80, R + handrailH, W - 60),
+      new THREE.Vector3(calc.goingFlight1, calc.midLandingHeight + handrailH, W - 60)
     );
 
     if (stair.type === 'dog-legged') {
-      // Full-width Mid-Landing (180° U-turn)
       addBox(L, slabT, 2 * W + 100, calc.goingFlight1 + L / 2, calc.midLandingHeight - slabT / 2, W + 50, concreteMat);
       addBox(L, 28, 2 * W + 100, calc.goingFlight1 + L / 2, calc.midLandingHeight + 14, W + 50, treadMat);
 
-      // Flight 2 (Returns parallel along -X at Z=[W+100 .. 2W+100])
-      for (let i = 0; i < calc.risersFlight2; i++) {
+      for (let i = 0; i < calc.treadsFlight2; i++) {
         const stepTopY = calc.midLandingHeight + (i + 1) * R;
         const blockH = slabT + R;
         const sx = calc.goingFlight1 - (i * T + T / 2);
@@ -252,20 +259,18 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
         addBox(T + 18, 28, W + 10, sx, stepTopY + 14, sz, treadMat);
       }
       addRailSegment(
-        new THREE.Vector3(calc.goingFlight1, calc.midLandingHeight + 900, W + 160),
-        new THREE.Vector3(80, stair.floorHeightMm + 900, W + 160)
+        new THREE.Vector3(calc.goingFlight1, calc.midLandingHeight + handrailH, W + 160),
+        new THREE.Vector3(80, stair.floorHeightMm + handrailH, W + 160)
       );
       addRailSegment(
-        new THREE.Vector3(calc.goingFlight1, calc.midLandingHeight + 900, W - 60),
-        new THREE.Vector3(calc.goingFlight1, calc.midLandingHeight + 900, W + 160)
+        new THREE.Vector3(calc.goingFlight1, calc.midLandingHeight + handrailH, W - 60),
+        new THREE.Vector3(calc.goingFlight1, calc.midLandingHeight + handrailH, W + 160)
       );
     } else if (stair.type === 'l-shaped') {
-      // Square Corner Landing (W x W) at X=[goingFlight1 .. goingFlight1+W], Z=[0..W]
       addBox(W, slabT, W, calc.goingFlight1 + W / 2, calc.midLandingHeight - slabT / 2, W / 2, concreteMat);
       addBox(W, 28, W, calc.goingFlight1 + W / 2, calc.midLandingHeight + 14, W / 2, treadMat);
 
-      // Flight 2 turns 90° along +Z at X=[goingFlight1 .. goingFlight1+W], Z=[W .. W+goingFlight2]
-      for (let i = 0; i < calc.risersFlight2; i++) {
+      for (let i = 0; i < calc.treadsFlight2; i++) {
         const stepTopY = calc.midLandingHeight + (i + 1) * R;
         const blockH = slabT + R;
         const sx = calc.goingFlight1 + W / 2;
@@ -273,20 +278,16 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
         addBox(W, blockH, T, sx, stepTopY - blockH / 2, sz, concreteMat);
         addBox(W + 10, 28, T + 18, sx, stepTopY + 14, sz, treadMat);
       }
-      // Inner 90° L-turn handrail
       addRailSegment(
-        new THREE.Vector3(calc.goingFlight1 + 60, calc.midLandingHeight + 900, W),
-        new THREE.Vector3(calc.goingFlight1 + 60, stair.floorHeightMm + 900, W + calc.goingFlight2)
+        new THREE.Vector3(calc.goingFlight1 + 60, calc.midLandingHeight + handrailH, W),
+        new THREE.Vector3(calc.goingFlight1 + 60, stair.floorHeightMm + handrailH, W + calc.goingFlight2)
       );
     } else {
-      // Open-Well (3-Flight U-Shape with Central Open Atrium)
       const qL = L;
-      // Quarter-Landing 1 at top of Flight 1
       addBox(qL, slabT, W, calc.goingFlight1 + qL / 2, calc.midLandingHeight - slabT / 2, W / 2, concreteMat);
       addBox(qL, 28, W, calc.goingFlight1 + qL / 2, calc.midLandingHeight + 14, W / 2, treadMat);
 
-      // Middle Flight (ascending along +Z across the open well)
-      for (let i = 0; i < calc.risersMid; i++) {
+      for (let i = 0; i < calc.treadsMid; i++) {
         const stepTopY = calc.midLandingHeight + (i + 1) * R;
         const blockH = slabT + R;
         const sx = calc.goingFlight1 + qL / 2;
@@ -295,13 +296,11 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
         addBox(qL + 10, 28, T + 18, sx, stepTopY + 14, sz, treadMat);
       }
 
-      // Quarter-Landing 2 at end of Middle Flight
       const z2Start = W + calc.wellGap;
       addBox(qL, slabT, W, calc.goingFlight1 + qL / 2, calc.secondLandingHeight - slabT / 2, z2Start + W / 2, concreteMat);
       addBox(qL, 28, W, calc.goingFlight1 + qL / 2, calc.secondLandingHeight + 14, z2Start + W / 2, treadMat);
 
-      // Flight 3 (Returns along -X on the far side of the open well)
-      for (let i = 0; i < calc.risersFlight2; i++) {
+      for (let i = 0; i < calc.treadsFlight2; i++) {
         const stepTopY = calc.secondLandingHeight + (i + 1) * R;
         const blockH = slabT + R;
         const sx = calc.goingFlight1 - (i * T + T / 2);
@@ -310,14 +309,13 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
         addBox(T + 18, 28, W + 10, sx, stepTopY + 14, sz, treadMat);
       }
 
-      // Open-Well Perimeter Handrails
       addRailSegment(
-        new THREE.Vector3(calc.goingFlight1 + 60, calc.midLandingHeight + 900, W),
-        new THREE.Vector3(calc.goingFlight1 + 60, calc.secondLandingHeight + 900, z2Start)
+        new THREE.Vector3(calc.goingFlight1 + 60, calc.midLandingHeight + handrailH, W),
+        new THREE.Vector3(calc.goingFlight1 + 60, calc.secondLandingHeight + handrailH, z2Start)
       );
       addRailSegment(
-        new THREE.Vector3(calc.goingFlight1, calc.secondLandingHeight + 900, z2Start + 60),
-        new THREE.Vector3(80, stair.floorHeightMm + 900, z2Start + 60)
+        new THREE.Vector3(calc.goingFlight1, calc.secondLandingHeight + handrailH, z2Start + 60),
+        new THREE.Vector3(80, stair.floorHeightMm + handrailH, z2Start + 60)
       );
     }
 
@@ -342,6 +340,7 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
     observer.observe(container);
 
     return () => {
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
       observer.disconnect();
       cancelAnimationFrame(animId);
       controls.dispose();
@@ -352,63 +351,63 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
       postMat.dispose();
       geoms.forEach((g) => g.dispose());
     };
-  }, [viewMode, stair, calc, isDark, accentHex]);
+  }, [viewMode, stair, calc, isDark, accentHex, handrailH]);
 
-  const planVbW = (calc.totalStaircaseLength + 1400) / zoom;
-  const planVbH = (calc.totalStaircaseWidth + 1450) / zoom;
+  const planVbW = (calc.totalStaircaseLength + 2000) / zoom;
+  const planVbH = (calc.totalStaircaseWidth + 2000) / zoom;
   const planVbX = calc.totalStaircaseLength / 2 - planVbW / 2;
   const planVbY = calc.totalStaircaseWidth / 2 - planVbH / 2;
 
   const secTotalX = calc.goingFlight1 + (stair.type === 'l-shaped' ? stair.flightWidthMm : stair.landingWidthMm);
-  const secVbW = (secTotalX + 2100) / zoom;
-  const secVbH = (stair.floorHeightMm + 1900) / zoom;
-  const secVbX = secTotalX / 2 - secVbW / 2 + 250;
-  const secVbY = 3200 - stair.floorHeightMm / 2 - secVbH / 2 - 150;
+  const secVbW = (secTotalX + 3400) / zoom;
+  const secVbH = (stair.floorHeightMm + 2300) / zoom;
+  const secVbX = secTotalX / 2 - secVbW / 2 + 550;
+  const secVbY = 3200 - stair.floorHeightMm / 2 - secVbH / 2 - 200;
 
   return (
-    <div className="w-full h-full flex flex-col lg:flex-row overflow-hidden relative">
+    <div className="w-full h-full min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
       {/* Center Drafting Stage */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden relative">
         {/* Top Controls */}
-        <div className="px-4 pt-3 pb-2 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-current/10 bg-current/[0.02]">
+        <div className="px-3 sm:px-4 pt-3 pb-2 z-20 shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-current/10 bg-current/[0.02]">
           <div className="flex flex-wrap items-center gap-2">
             <div className="p-1 rounded-full glass-pill flex items-center gap-1 text-[11px] font-semibold shadow-sm">
               <button
                 onClick={() => setViewMode('2d')}
-                className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer ${
                   viewMode === '2d' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
                 }`}
               >
-                2D Plan View
+                2D Plan
               </button>
               <button
                 onClick={() => setViewMode('section')}
-                className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer ${
                   viewMode === 'section' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
                 }`}
               >
-                Longitudinal Section
+                Section
               </button>
               <button
                 onClick={() => setViewMode('3d')}
-                className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer ${
                   viewMode === '3d' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
                 }`}
               >
-                3D Staircase Model
+                3D Model
               </button>
             </div>
 
-            <div className="px-2.5 py-1 rounded-full glass-pill text-[10px] font-mono uppercase tracking-wider font-bold">
+            <div className="hidden sm:block px-2.5 py-1 rounded-full glass-pill text-[10px] font-cad-mono uppercase tracking-wider font-bold">
               {stair.type === 'dog-legged'
                 ? 'Dog-Legged (180°)'
                 : stair.type === 'l-shaped'
-                  ? 'L-Shaped (90° Turn)'
+                  ? 'L-Shaped (90°)'
                   : 'Open-Well (3-Flight)'}
             </div>
 
             <div
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border font-cad-mono tabular-nums ${
                 calc.comfortPass
                   ? isDark
                     ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
@@ -419,49 +418,60 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
               }`}
             >
               {calc.comfortPass ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
-              <span>2R + T = {Math.round(calc.comfortMetric)} mm</span>
+              <span>2R + T = {formatLength(Math.round(calc.comfortMetric), project.unitSystem)}</span>
             </div>
 
             {hoveredStep !== null && viewMode === '2d' && (
-              <div className="px-3 py-1 rounded-full glass-pill text-[11px] font-mono font-semibold">
-                Step #{hoveredStep} • EL +{((hoveredStep * calc.actualRiser) / 1000).toFixed(2)}m
+              <div className="px-3 py-1 rounded-full glass-pill text-[11px] font-cad-mono font-semibold tabular-nums">
+                Step #{hoveredStep} • EL {formatElevation(hoveredStep * calc.actualRiser, project.unitSystem)}
               </div>
             )}
           </div>
 
-          {viewMode !== '3d' && (
-            <div className="flex items-center gap-1 p-1 rounded-full glass-pill text-[11px]">
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))}
-                title="Zoom Out"
-                className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <span className="px-1.5 font-mono text-[10px] tabular-nums">{Math.round(zoom * 100)}%</span>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
-                title="Zoom In"
-                className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoom(1)}
-                title="Reset Fit"
-                className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
-              >
-                <Maximize2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            {viewMode !== '3d' && (
+              <div className="flex items-center gap-1 p-1 rounded-full glass-pill text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))}
+                  title="Zoom Out"
+                  className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-1.5 font-cad-mono text-[10px] tabular-nums">{Math.round(zoom * 100)}%</span>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+                  title="Zoom In"
+                  className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoom(1)}
+                  title="Reset Fit"
+                  className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsInspectorOpen(true)}
+              className="lg:hidden px-3 py-1.5 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Inspector</span>
+            </button>
+          </div>
         </div>
 
         {/* Canvases */}
-        <div className="flex-1 flex items-center justify-center h-full p-4 overflow-hidden">
+        <div className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 overflow-hidden">
           {/* 2D Plan View SVG — Distinct Geometry for Dog-Legged, L-Shaped, and Open-Well */}
           {viewMode === '2d' && (
             <svg
@@ -504,7 +514,7 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                   <rect x={calc.goingFlight1} y="0" width={stair.landingWidthMm} height={calc.totalStaircaseWidth} fill={isDark ? '#232329' : '#e2e8f0'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="26" />
                   <g transform={`translate(${calc.goingFlight1 + stair.landingWidthMm / 2}, ${calc.totalStaircaseWidth / 2}) rotate(-90)`}>
                     <text x="0" y="-45" fontSize="110" fontWeight="800" textAnchor="middle" fill={isDark ? '#f4f4f6' : '#0f172a'}>MID-LANDING</text>
-                    <text x="0" y="95" fontSize="105" fontWeight="700" textAnchor="middle" fill={accentHex}>EL +{(calc.midLandingHeight / 1000).toFixed(2)} m</text>
+                    <text x="0" y="95" fontSize="105" fontWeight="700" textAnchor="middle" fill={accentHex}>EL {formatElevation(calc.midLandingHeight, project.unitSystem)}</text>
                   </g>
 
                   {Array.from({ length: calc.treadsFlight2 }).map((_, i) => {
@@ -530,7 +540,6 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
               {/* === TYPE B: L-SHAPED (90° QUARTER-TURN) === */}
               {stair.type === 'l-shaped' && (
                 <g>
-                  {/* L-Shaped Perimeter Shaft Wall */}
                   <path
                     d={`M 0 0 L ${calc.goingFlight1 + stair.flightWidthMm} 0 L ${calc.goingFlight1 + stair.flightWidthMm} ${stair.flightWidthMm + calc.goingFlight2} L ${calc.goingFlight1} ${stair.flightWidthMm + calc.goingFlight2} L ${calc.goingFlight1} ${stair.flightWidthMm} L 0 ${stair.flightWidthMm} Z`}
                     fill={isDark ? '#141418' : '#ffffff'}
@@ -538,7 +547,6 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     strokeWidth="55"
                   />
 
-                  {/* Flight 1 Steps (+X) */}
                   {Array.from({ length: calc.treadsFlight1 }).map((_, i) => {
                     const stepNum = i + 1;
                     const isHov = hoveredStep === stepNum;
@@ -553,7 +561,6 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     );
                   })}
 
-                  {/* Square 90° Quarter-Turn Corner Landing */}
                   <rect
                     x={calc.goingFlight1}
                     y="0"
@@ -567,10 +574,9 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     90° LANDING
                   </text>
                   <text x={calc.goingFlight1 + stair.flightWidthMm / 2} y={stair.flightWidthMm / 2 + 90} fontSize="95" fontWeight="700" textAnchor="middle" fill={accentHex}>
-                    +{(calc.midLandingHeight / 1000).toFixed(2)} m
+                    {formatElevation(calc.midLandingHeight, project.unitSystem)}
                   </text>
 
-                  {/* Flight 2 Steps (+Y / 90° downward turn) */}
                   {Array.from({ length: calc.treadsFlight2 }).map((_, i) => {
                     const stepNum = calc.risersFlight1 + i + 1;
                     const yTop = stair.flightWidthMm + i * stair.treadMm;
@@ -586,7 +592,6 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     );
                   })}
 
-                  {/* Continuous 90° Walkline Arrow */}
                   <polyline
                     points={`150,${stair.flightWidthMm / 2} ${calc.goingFlight1 + stair.flightWidthMm / 2},${stair.flightWidthMm / 2} ${calc.goingFlight1 + stair.flightWidthMm / 2},${stair.flightWidthMm + calc.goingFlight2 - 140}`}
                     fill="none"
@@ -614,7 +619,6 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     strokeWidth="55"
                   />
 
-                  {/* Central Open-Well Atrium Box */}
                   <rect
                     x="0"
                     y={stair.flightWidthMm}
@@ -631,7 +635,6 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     OPEN WELL ATRIUM
                   </text>
 
-                  {/* Flight 1 (+X) */}
                   {Array.from({ length: calc.treadsFlight1 }).map((_, i) => {
                     const stepNum = i + 1;
                     const isHov = hoveredStep === stepNum;
@@ -644,11 +647,11 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     );
                   })}
 
-                  {/* Quarter-Landing 1 */}
                   <rect x={calc.goingFlight1} y="0" width={stair.landingWidthMm} height={stair.flightWidthMm} fill={isDark ? '#232329' : '#e2e8f0'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="24" />
-                  <text x={calc.goingFlight1 + stair.landingWidthMm / 2} y={stair.flightWidthMm / 2 + 30} fontSize="95" fontWeight="800" textAnchor="middle" fill={accentHex}>L1 +{(calc.midLandingHeight / 1000).toFixed(2)}m</text>
+                  <text x={calc.goingFlight1 + stair.landingWidthMm / 2} y={stair.flightWidthMm / 2 + 30} fontSize="95" fontWeight="800" textAnchor="middle" fill={accentHex}>
+                    L1 {formatElevation(calc.midLandingHeight, project.unitSystem)}
+                  </text>
 
-                  {/* Middle Flight (Across Open Well along +Y) */}
                   {Array.from({ length: calc.treadsMid }).map((_, i) => {
                     const stepNum = calc.risersFlight1 + i + 1;
                     const yTop = stair.flightWidthMm + i * stair.treadMm;
@@ -662,11 +665,11 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     );
                   })}
 
-                  {/* Quarter-Landing 2 */}
                   <rect x={calc.goingFlight1} y={stair.flightWidthMm + calc.wellGap} width={stair.landingWidthMm} height={stair.flightWidthMm} fill={isDark ? '#232329' : '#e2e8f0'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="24" />
-                  <text x={calc.goingFlight1 + stair.landingWidthMm / 2} y={stair.flightWidthMm + calc.wellGap + stair.flightWidthMm / 2 + 30} fontSize="95" fontWeight="800" textAnchor="middle" fill={accentHex}>L2 +{(calc.secondLandingHeight / 1000).toFixed(2)}m</text>
+                  <text x={calc.goingFlight1 + stair.landingWidthMm / 2} y={stair.flightWidthMm + calc.wellGap + stair.flightWidthMm / 2 + 30} fontSize="95" fontWeight="800" textAnchor="middle" fill={accentHex}>
+                    L2 {formatElevation(calc.secondLandingHeight, project.unitSystem)}
+                  </text>
 
-                  {/* Flight 3 (-X return) */}
                   {Array.from({ length: calc.treadsFlight2 }).map((_, i) => {
                     const stepNum = calc.risersFlight1 + calc.risersMid + i + 1;
                     const xLeft = calc.goingFlight1 - (i + 1) * stair.treadMm;
@@ -681,7 +684,6 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     );
                   })}
 
-                  {/* 3-Flight Walkline Polyline */}
                   <polyline
                     points={`150,${stair.flightWidthMm / 2} ${calc.goingFlight1 + stair.landingWidthMm / 2},${stair.flightWidthMm / 2} ${calc.goingFlight1 + stair.landingWidthMm / 2},${stair.flightWidthMm + calc.wellGap + stair.flightWidthMm / 2} 150,${stair.flightWidthMm + calc.wellGap + stair.flightWidthMm / 2}`}
                     fill="none"
@@ -702,7 +704,7 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                 <line x1="0" y1={calc.totalStaircaseWidth + 160} x2="0" y2={calc.totalStaircaseWidth + 300} />
                 <line x1={calc.totalStaircaseLength} y1={calc.totalStaircaseWidth + 160} x2={calc.totalStaircaseLength} y2={calc.totalStaircaseWidth + 300} />
                 <text x={calc.totalStaircaseLength / 2} y={calc.totalStaircaseWidth + 390} fontSize="110" fontWeight="800" textAnchor="middle" stroke="none">
-                  SHAFT FOOTPRINT: {(calc.totalStaircaseLength / 1000).toFixed(2)} m × {(calc.totalStaircaseWidth / 1000).toFixed(2)} m
+                  SHAFT FOOTPRINT: {formatLength(calc.totalStaircaseLength, project.unitSystem)} × {formatLength(calc.totalStaircaseWidth, project.unitSystem)}
                 </text>
               </g>
             </svg>
@@ -716,8 +718,8 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
               className="w-full h-full max-h-[82vh]"
             >
               <rect x="-350" y="3200" width={secTotalX + 900} height="160" fill={isDark ? '#27272a' : '#cbd5e1'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="22" />
-              <text x="-300" y="3490" fontSize="110" fill={isDark ? '#94a3b8' : '#334155'} fontWeight="700">
-                FINISHED FLOOR LEVEL (FFL ±0.00 m)
+              <text x="-300" y="3520" fontSize="110" fill={isDark ? '#94a3b8' : '#334155'} fontWeight="700">
+                FINISHED FLOOR LEVEL (FFL {formatElevation(0, project.unitSystem)})
               </text>
 
               <rect x="-350" y={3200 - stair.floorHeightMm} width="450" height={stair.waistSlabMm} fill={isDark ? '#27272a' : '#cbd5e1'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="22" />
@@ -730,7 +732,8 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                 strokeWidth="24"
               />
 
-              {Array.from({ length: calc.risersFlight1 }).map((_, i) => (
+              {/* Flight 1 Treads + Final Landing Riser (Flush at goingFlight1, zero overhang) */}
+              {Array.from({ length: calc.treadsFlight1 }).map((_, i) => (
                 <path
                   key={`sec-f1-${i}`}
                   d={`M ${i * stair.treadMm} ${3200 - i * calc.actualRiser} L ${i * stair.treadMm} ${3200 - (i + 1) * calc.actualRiser} L ${(i + 1) * stair.treadMm} ${3200 - (i + 1) * calc.actualRiser}`}
@@ -739,11 +742,26 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                   strokeWidth="28"
                 />
               ))}
+              <line
+                x1={calc.goingFlight1}
+                y1={3200 - calc.treadsFlight1 * calc.actualRiser}
+                x2={calc.goingFlight1}
+                y2={3200 - calc.midLandingHeight}
+                stroke={isDark ? '#f4f4f6' : '#0f172a'}
+                strokeWidth="28"
+              />
+              <line
+                x1={calc.goingFlight1}
+                y1={3200 - calc.midLandingHeight}
+                x2={secTotalX}
+                y2={3200 - calc.midLandingHeight}
+                stroke={isDark ? '#f4f4f6' : '#0f172a'}
+                strokeWidth="28"
+              />
 
-              {/* Upper Flight Representation (varies by type) */}
+              {/* Upper Flight Representation */}
               {stair.type === 'l-shaped' ? (
                 <g>
-                  {/* 90-deg Flight 2 seen in front elevation rising from corner landing */}
                   {Array.from({ length: calc.risersFlight2 }).map((_, i) => (
                     <rect
                       key={`sec-ls-f2-${i}`}
@@ -769,7 +787,7 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     strokeWidth="20"
                     strokeDasharray="60 30"
                   />
-                  {Array.from({ length: calc.risersFlight2 }).map((_, i) => {
+                  {Array.from({ length: calc.treadsFlight2 }).map((_, i) => {
                     const baseH = stair.type === 'open-well' ? calc.secondLandingHeight : calc.midLandingHeight;
                     return (
                       <path
@@ -782,30 +800,39 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                       />
                     );
                   })}
+                  <line
+                    x1={Math.max(0, calc.goingFlight1 - calc.treadsFlight2 * stair.treadMm)}
+                    y1={3200 - (stair.type === 'open-well' ? calc.secondLandingHeight : calc.midLandingHeight) - calc.treadsFlight2 * calc.actualRiser}
+                    x2={Math.max(0, calc.goingFlight1 - calc.treadsFlight2 * stair.treadMm)}
+                    y2={3200 - stair.floorHeightMm}
+                    stroke={isDark ? '#94a3b8' : '#64748b'}
+                    strokeWidth="20"
+                    strokeDasharray="45 25"
+                  />
                 </g>
               )}
 
-              {/* Handrails */}
-              <line x1="0" y1={3200 - 900} x2={calc.goingFlight1} y2={3200 - calc.midLandingHeight - 900} stroke="#f59e0b" strokeWidth="28" />
-              <line x1={calc.goingFlight1} y1={3200 - calc.midLandingHeight - 900} x2={secTotalX} y2={3200 - calc.midLandingHeight - 900} stroke="#f59e0b" strokeWidth="28" />
+              {/* Handrails synced with stair.handrailHeightMm */}
+              <line x1="0" y1={3200 - handrailH} x2={calc.goingFlight1} y2={3200 - calc.midLandingHeight - handrailH} stroke="#f59e0b" strokeWidth="28" />
+              <line x1={calc.goingFlight1} y1={3200 - calc.midLandingHeight - handrailH} x2={secTotalX} y2={3200 - calc.midLandingHeight - handrailH} stroke="#f59e0b" strokeWidth="28" />
 
-              <line x1={secTotalX} y1={3200 - calc.midLandingHeight} x2={secTotalX + 900} y2={3200 - calc.midLandingHeight} stroke={accentHex} strokeWidth="18" strokeDasharray="45 25" />
+              <line x1={secTotalX} y1={3200 - calc.midLandingHeight} x2={secTotalX + 650} y2={3200 - calc.midLandingHeight} stroke={accentHex} strokeWidth="18" strokeDasharray="45 25" />
               <text x={secTotalX + 80} y={3200 - calc.midLandingHeight - 40} fontSize="105" fontWeight="800" fill={accentHex}>
-                LANDING 1 (+{(calc.midLandingHeight / 1000).toFixed(2)} m)
+                LANDING 1 ({formatElevation(calc.midLandingHeight, project.unitSystem)})
               </text>
 
-              <line x1="0" y1={3200 - stair.floorHeightMm} x2={secTotalX + 900} y2={3200 - stair.floorHeightMm} stroke="#ef4444" strokeWidth="18" strokeDasharray="45 25" />
+              <line x1="0" y1={3200 - stair.floorHeightMm} x2={secTotalX + 650} y2={3200 - stair.floorHeightMm} stroke="#ef4444" strokeWidth="18" strokeDasharray="45 25" />
               <text x={secTotalX + 80} y={3200 - stair.floorHeightMm - 40} fontSize="105" fontWeight="800" fill="#ef4444">
-                UPPER FLOOR (+{(stair.floorHeightMm / 1000).toFixed(2)} m)
+                UPPER FLOOR ({formatElevation(stair.floorHeightMm, project.unitSystem)})
               </text>
             </svg>
           )}
 
           {/* 3D Canvas */}
           {viewMode === '3d' && (
-            <div ref={container3dRef} className="w-full h-full relative">
+            <div ref={container3dRef} className="w-full h-full min-h-0 relative">
               <canvas ref={canvas3dRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
-              <div className="absolute bottom-3 left-4 px-3 py-1 rounded-full glass-pill text-[10px] font-mono opacity-80 pointer-events-none">
+              <div className="absolute bottom-3 left-4 px-3 py-1 rounded-full glass-pill text-[10px] font-cad-mono opacity-80 pointer-events-none">
                 Drag to orbit • Scroll to zoom • {stair.type.toUpperCase()} 3D Model
               </div>
             </div>
@@ -813,13 +840,36 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
         </div>
       </div>
 
-      <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-current/10 glass-panel p-4 flex flex-col gap-4 overflow-y-auto shrink-0 custom-scrollbar">
+      {/* Mobile Inspector Backdrop (< lg) */}
+      {isInspectorOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
+          onClick={() => setIsInspectorOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`${
+          isInspectorOpen
+            ? 'fixed inset-y-0 right-0 z-40 flex w-80 max-w-[90vw] shadow-2xl'
+            : 'hidden lg:flex lg:w-80'
+        } border-l border-current/10 glass-panel p-4 flex-col gap-4 overflow-y-auto shrink-0 custom-scrollbar`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sliders className="w-4 h-4 text-[var(--accent-hex)]" />
             <span className="font-semibold text-sm">Staircase Geometry</span>
           </div>
-          <span className="text-[10px] opacity-60 font-mono">IS 456 / NBC</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] opacity-60 font-cad-mono">IS 456 / NBC</span>
+            <button
+              type="button"
+              onClick={() => setIsInspectorOpen(false)}
+              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Staircase Type */}
@@ -861,9 +911,10 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
               type="number"
               step="50"
               value={stair.floorHeightMm}
-              onChange={(e) => handleUpdate({ ...stair, floorHeightMm: Math.max(2000, Number(e.target.value)) })}
-              className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent font-medium tabular-nums"
+              onChange={(e) => handleUpdate({ ...stair, floorHeightMm: Math.max(2000, Number(e.target.value) || 3000) })}
+              className="w-full px-3 py-1.5 rounded-xl glass-input font-medium tabular-nums font-cad-mono"
             />
+            <span className="text-[10px] opacity-55 font-cad-mono">{formatLength(stair.floorHeightMm, project.unitSystem)}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -873,8 +924,8 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                 type="number"
                 step="5"
                 value={stair.riserMm}
-                onChange={(e) => handleUpdate({ ...stair, riserMm: Math.max(100, Number(e.target.value)) })}
-                className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                onChange={(e) => handleUpdate({ ...stair, riserMm: Math.max(100, Number(e.target.value) || 150) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
             <div className="space-y-1">
@@ -883,8 +934,8 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                 type="number"
                 step="10"
                 value={stair.treadMm}
-                onChange={(e) => handleUpdate({ ...stair, treadMm: Math.max(200, Number(e.target.value)) })}
-                className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                onChange={(e) => handleUpdate({ ...stair, treadMm: Math.max(200, Number(e.target.value) || 250) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
           </div>
@@ -896,8 +947,8 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                 type="number"
                 step="50"
                 value={stair.flightWidthMm}
-                onChange={(e) => handleUpdate({ ...stair, flightWidthMm: Math.max(600, Number(e.target.value)) })}
-                className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                onChange={(e) => handleUpdate({ ...stair, flightWidthMm: Math.max(600, Number(e.target.value) || 1000) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
             <div className="space-y-1">
@@ -906,21 +957,33 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                 type="number"
                 step="50"
                 value={stair.landingWidthMm}
-                onChange={(e) => handleUpdate({ ...stair, landingWidthMm: Math.max(600, Number(e.target.value)) })}
-                className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                onChange={(e) => handleUpdate({ ...stair, landingWidthMm: Math.max(600, Number(e.target.value) || 1000) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[11px] opacity-60">Waist Slab Thickness (mm)</label>
-            <input
-              type="number"
-              step="10"
-              value={stair.waistSlabMm}
-              onChange={(e) => handleUpdate({ ...stair, waistSlabMm: Math.max(100, Number(e.target.value)) })}
-              className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
-            />
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] opacity-60">Waist Slab (mm)</label>
+              <input
+                type="number"
+                step="10"
+                value={stair.waistSlabMm}
+                onChange={(e) => handleUpdate({ ...stair, waistSlabMm: Math.max(100, Number(e.target.value) || 150) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] opacity-60">Handrail H (mm)</label>
+              <input
+                type="number"
+                step="25"
+                value={handrailH}
+                onChange={(e) => handleUpdate({ ...stair, handrailHeightMm: Math.max(750, Math.min(1200, Number(e.target.value) || 900)) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+              />
+            </div>
           </div>
         </div>
 
@@ -930,20 +993,20 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
           <div className="p-3 rounded-2xl glass-card space-y-1.5">
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-75">Total Steps / Risers:</span>
-              <span className="font-bold">{calc.totalRisers} nos. ({stair.type === 'open-well' ? `${calc.risersFlight1} + ${calc.risersMid} + ${calc.risersFlight2}` : `${calc.risersFlight1} + ${calc.risersFlight2}`})</span>
+              <span className="font-bold font-cad-mono tabular-nums">{calc.totalRisers} nos. ({stair.type === 'open-well' ? `${calc.risersFlight1}+${calc.risersMid}+${calc.risersFlight2}` : `${calc.risersFlight1}+${calc.risersFlight2}`})</span>
             </div>
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-75">Actual Rise per Step:</span>
-              <span className="font-mono font-bold">{calc.actualRiser.toFixed(1)} mm</span>
+              <span className="font-cad-mono font-bold tabular-nums">{formatLength(Math.round(calc.actualRiser), project.unitSystem)}</span>
             </div>
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-75">Stair Slope / Pitch:</span>
-              <span className="font-mono font-bold">{calc.pitchDeg.toFixed(1)}°</span>
+              <span className="font-cad-mono font-bold tabular-nums">{calc.pitchDeg.toFixed(1)}°</span>
             </div>
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-75">Headroom Clearance:</span>
-              <span className={`font-mono font-bold ${calc.headroomPass ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {Math.round(calc.headroomMm)} mm
+              <span className={`font-cad-mono font-bold tabular-nums ${calc.headroomPass ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                {formatLength(Math.round(calc.headroomMm), project.unitSystem)}
               </span>
             </div>
           </div>

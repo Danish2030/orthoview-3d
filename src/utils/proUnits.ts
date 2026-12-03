@@ -27,6 +27,22 @@ export function formatLength(mm: number, unit: UnitSystem): string {
 }
 
 /**
+ * Format elevation/level mark with +/- sign cleanly in both Metric and Imperial
+ */
+export function formatElevation(mmAboveDatum: number, unit: UnitSystem): string {
+  const safe = Number.isFinite(mmAboveDatum) ? mmAboveDatum : 0;
+  if (Math.abs(safe) < 0.5) {
+    return unit === 'imperial' ? `±0'-0"` : '±0.00 m';
+  }
+  const prefix = safe > 0 ? '+' : '-';
+  const absVal = Math.abs(safe);
+  if (unit === 'imperial') {
+    return `${prefix}${formatLength(absVal, 'imperial')}`;
+  }
+  return `${prefix}${(absVal / 1000).toFixed(2)} m`;
+}
+
+/**
  * Format floor or wall surface area in m² or sq.ft
  */
 export function formatArea(sqM: number, unit: UnitSystem): string {
@@ -36,6 +52,18 @@ export function formatArea(sqM: number, unit: UnitSystem): string {
     return `${sqFt.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} sq.ft`;
   }
   return `${safeSqM.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`;
+}
+
+/**
+ * Format structural concrete/excavation volume in m³ or cu.ft
+ */
+export function formatVolume(cuM: number, unit: UnitSystem): string {
+  const safeCuM = Number.isFinite(cuM) ? Math.max(0, cuM) : 0;
+  if (unit === 'imperial') {
+    const cuFt = safeCuM * 35.3146667;
+    return `${cuFt.toLocaleString('en-US', { maximumFractionDigits: 0 })} cu.ft`;
+  }
+  return `${safeCuM.toFixed(1)} m³`;
 }
 
 /**

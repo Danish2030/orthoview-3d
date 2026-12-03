@@ -390,7 +390,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </div>
                 <div>
                   <div className="text-sm font-semibold tracking-[-0.02em]">VectorDesk</div>
-                  <div className="text-[10px] opacity-55">CAD Studio v4.0</div>
+                  <div className="text-[10px] opacity-55 font-mono">CAD Studio v4.1.5</div>
                 </div>
               </button>
 
@@ -708,11 +708,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <Building2 className="w-6 h-6" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-500">
-                      NEW IN v4.0.0
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                      PRO BUILDERS SUITE • v4.1.5
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-500 font-semibold">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold">
                       7 Pro Builder Modules
                     </span>
                   </div>
@@ -728,7 +728,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 type="button"
                 onClick={onOpenProDashboard}
-                className="px-5 py-2.5 rounded-full bg-sky-500 hover:bg-sky-400 text-white dark:text-black font-semibold text-xs flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-lg shadow-sky-500/20"
+                className="px-5 py-2.5 rounded-full bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 font-semibold text-xs flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-lg shadow-sky-500/20"
               >
                 <span>Open Pro Dashboard</span>
                 <ArrowUpRight className="w-4 h-4" />

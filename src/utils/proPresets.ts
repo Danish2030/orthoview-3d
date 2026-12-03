@@ -1,4 +1,4 @@
-import { DEFAULT_PRO_PROJECT, ProProjectState } from '../types/pro';
+import { DEFAULT_PRO_PROJECT, ProProjectState, buildColumnGridFromRooms } from '../types/pro';
 
 export type ProPresetId = '1bhk-compact' | '2bhk-villa' | '3bhk-duplex' | 'commercial-shop';
 
@@ -10,9 +10,9 @@ export interface ProPresetMeta {
 }
 
 export const PRO_STARTER_PRESETS: ProPresetMeta[] = [
-  { id: '1bhk-compact', shortLabel: '1BHK', label: '1BHK Compact', areaHint: '~54 m²' },
-  { id: '2bhk-villa', shortLabel: '2BHK', label: '2BHK Villa', areaHint: '~98 m²' },
-  { id: '3bhk-duplex', shortLabel: '3BHK', label: '3BHK Duplex', areaHint: '~142 m²' },
+  { id: '1bhk-compact', shortLabel: '1BHK', label: '1BHK Compact', areaHint: '~50 m²' },
+  { id: '2bhk-villa', shortLabel: '2BHK', label: '2BHK Villa', areaHint: '~68 m²' },
+  { id: '3bhk-duplex', shortLabel: '3BHK', label: '3BHK Duplex (G+1)', areaHint: '~210 m²' },
   { id: 'commercial-shop', shortLabel: 'Shop', label: 'Commercial Shopfront', areaHint: '~79 m²' },
 ];
 
@@ -32,12 +32,7 @@ export function applyStarterPreset(current: ProProjectState, presetId: ProPreset
   }
 
   if (presetId === '1bhk-compact') {
-    return {
-      ...current,
-      ...basePreserve,
-      id: 'proj-1bhk-compact',
-      name: 'Compact Studio (1BHK)',
-      rooms: [
+    const rooms: ProProjectState['rooms'] = [
         {
           id: 'c1-sitout',
           name: 'Entry Sit-Out',
@@ -103,10 +98,21 @@ export function applyStarterPreset(current: ProProjectState, presetId: ProPreset
           windows: [{ id: 'v-c1-bath', wall: 'E', offset: 600, widthMm: 600, sillMm: 1500, heightMm: 600, tag: 'V1' }],
           floorType: 'anti-skid',
         },
-      ],
+      ];
+    return {
+      ...current,
+      ...basePreserve,
+      id: 'proj-1bhk-compact',
+      name: 'Compact Studio (1BHK)',
+      rooms,
+      columnGrid: buildColumnGridFromRooms(rooms, current.columnGrid),
       buildingLevels: {
         ...current.buildingLevels,
         numFloors: 1,
+      },
+      sitePlot: {
+        ...current.sitePlot,
+        proposedFloors: 1,
       },
       mepNodes: [
         { id: 'm1-db', roomId: 'c1-living', type: 'db', discipline: 'electrical', x: 300, y: 1900, tag: 'DB-1', specs: '6-Way Single Phase DB' },
@@ -124,12 +130,7 @@ export function applyStarterPreset(current: ProProjectState, presetId: ProPreset
   }
 
   if (presetId === '3bhk-duplex') {
-    return {
-      ...current,
-      ...basePreserve,
-      id: 'proj-3bhk-duplex',
-      name: 'Grand 3BHK Duplex (G+1)',
-      rooms: [
+    const rooms: ProProjectState['rooms'] = [
         {
           id: 'd3-sitout',
           name: 'Front Porch / Sit-Out',
@@ -234,10 +235,21 @@ export function applyStarterPreset(current: ProProjectState, presetId: ProPreset
           windows: [{ id: 'v-3-bt2', wall: 'E', offset: 650, widthMm: 600, sillMm: 1500, heightMm: 600, tag: 'V1' }],
           floorType: 'anti-skid',
         },
-      ],
+      ];
+    return {
+      ...current,
+      ...basePreserve,
+      id: 'proj-3bhk-duplex',
+      name: 'Grand 3BHK Duplex (G+1)',
+      rooms,
+      columnGrid: buildColumnGridFromRooms(rooms, current.columnGrid),
       buildingLevels: {
         ...current.buildingLevels,
         numFloors: 2,
+      },
+      sitePlot: {
+        ...current.sitePlot,
+        proposedFloors: 2,
       },
       mepNodes: [
         { id: 'm3-db', roomId: 'd3-living', type: 'db', discipline: 'electrical', x: 350, y: 2400, tag: 'DB-1', specs: '12-Way 3-Phase DB' },
@@ -257,12 +269,7 @@ export function applyStarterPreset(current: ProProjectState, presetId: ProPreset
   }
 
   // commercial-shop
-  return {
-    ...current,
-    ...basePreserve,
-    id: 'proj-commercial-shop',
-    name: 'Commercial Retail Shopfront',
-    rooms: [
+  const shopRooms: ProProjectState['rooms'] = [
       {
         id: 'cs-showroom',
         name: 'Main Retail Showroom Hall',
@@ -318,11 +325,22 @@ export function applyStarterPreset(current: ProProjectState, presetId: ProPreset
         windows: [{ id: 'v-cs-wc', wall: 'N', offset: 600, widthMm: 600, sillMm: 1500, heightMm: 600, tag: 'V1' }],
         floorType: 'anti-skid',
       },
-    ],
+    ];
+  return {
+    ...current,
+    ...basePreserve,
+    id: 'proj-commercial-shop',
+    name: 'Commercial Retail Shopfront',
+    rooms: shopRooms,
+    columnGrid: buildColumnGridFromRooms(shopRooms, current.columnGrid),
     buildingLevels: {
       ...current.buildingLevels,
       floorHeightMm: 3600,
       numFloors: 1,
+    },
+    sitePlot: {
+      ...current.sitePlot,
+      proposedFloors: 1,
     },
     mepNodes: [
       { id: 'ms-db', roomId: 'cs-office', type: 'db', discipline: 'electrical', x: 400, y: 6600, tag: 'DB-COM', specs: '3-Phase Commercial Panel' },

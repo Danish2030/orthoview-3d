@@ -20,6 +20,7 @@ import {
   Info,
   Compass,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { SOLID_PRESETS } from '../utils/geometryGenerators';
 import { SNAP_ANGLES } from '../utils/projectionMath';
@@ -48,6 +49,7 @@ interface SidebarProps {
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   accentId?: AccentId;
+  onCloseMobile?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -64,6 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onUpdateDisplayOptions,
   isCollapsed,
   onToggleCollapse,
+  onCloseMobile,
 }) => {
   const [activeTab, setActiveTab] = useState<'solids' | 'dimensions' | 'orientation' | 'display'>('solids');
   const [dimInputMode, setDimInputMode] = useState<'sliders' | 'views'>('views');
@@ -73,6 +76,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (Number.isNaN(num)) return;
     const clamped = Math.max(10, Math.min(150, num));
     onUpdateDimensions({ ...dimensions, [axis]: clamped });
+  };
+
+  const handleNumericRot = (axis: keyof SolidRotation, raw: string) => {
+    const num = Number(raw);
+    if (Number.isNaN(num)) return;
+    const norm = ((Math.round(num) % 360) + 360) % 360;
+    onUpdateRotation({ ...rotation, [axis]: norm });
   };
 
   const isDark = theme === 'blueprint';
@@ -103,7 +113,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   if (isCollapsed) {
     return (
       <div
-        className={`w-14 h-full flex flex-col items-center py-4 border-r select-none transition-colors duration-200 z-30 ${
+        className={`w-14 h-full flex flex-col items-center py-4 border-r select-none transition-colors duration-200 z-30 shrink-0 ${
           isDark ? 'glass-panel border-white/10 text-[#f4f4f6]' : 'glass-panel border-black/10 text-[#0d0d10]'
         }`}
       >
@@ -111,7 +121,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onClick={onToggleCollapse}
           title="Expand Control Panel"
           className={`p-2.5 rounded-lg mb-6 transition-all ${
-            isDark ? 'hover:bg-slate-800 text-[#0d0d10] dark:text-white' : 'hover:bg-slate-100 text-blue-600'
+            isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-blue-600'
           }`}
         >
           <ChevronRight className="w-5 h-5" />
@@ -124,7 +134,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               setActiveTab('solids');
             }}
             title="Engineering Solids"
-            className="p-2 rounded hover:bg-slate-800 text-slate-500 dark:text-[#9b99b8] hover:text-[#0d0d10] dark:text-white"
+            className="p-2 rounded-lg text-slate-500 dark:text-[#9b99b8] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#0d0d10] dark:hover:text-white transition-colors"
           >
             <Box className="w-5 h-5" />
           </button>
@@ -134,7 +144,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               setActiveTab('dimensions');
             }}
             title="Parametric Dimensions"
-            className="p-2 rounded hover:bg-slate-800 text-slate-500 dark:text-[#9b99b8] hover:text-[#0d0d10] dark:text-white"
+            className="p-2 rounded-lg text-slate-500 dark:text-[#9b99b8] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#0d0d10] dark:hover:text-white transition-colors"
           >
             <Sliders className="w-5 h-5" />
           </button>
@@ -144,7 +154,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               setActiveTab('orientation');
             }}
             title="Orientation & Inclination"
-            className="p-2 rounded hover:bg-slate-800 text-slate-500 dark:text-[#9b99b8] hover:text-[#0d0d10] dark:text-white"
+            className="p-2 rounded-lg text-slate-500 dark:text-[#9b99b8] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#0d0d10] dark:hover:text-white transition-colors"
           >
             <Rotate3d className="w-5 h-5" />
           </button>
@@ -154,7 +164,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               setActiveTab('display');
             }}
             title="Display Options"
-            className="p-2 rounded hover:bg-slate-800 text-slate-500 dark:text-[#9b99b8] hover:text-[#0d0d10] dark:text-white"
+            className="p-2 rounded-lg text-slate-500 dark:text-[#9b99b8] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#0d0d10] dark:hover:text-white transition-colors"
           >
             <Layers className="w-5 h-5" />
           </button>
@@ -164,7 +174,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             onClick={onToggleTheme}
             title={isDark ? 'Switch to Drawing Sheet (White)' : 'Switch to CAD Blueprint (Dark)'}
-            className="p-2.5 rounded-lg opacity-65 hover:bg-slate-800"
+            className="p-2.5 rounded-lg opacity-75 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
           >
             {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5 text-slate-700" />}
           </button>
@@ -175,25 +185,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
-      className={`w-80 h-full flex flex-col border-r select-none transition-colors duration-200 z-30 ${
+      className={`w-80 max-w-[90vw] h-full flex flex-col min-h-0 border-r select-none transition-colors duration-200 z-30 shrink-0 ${
         isDark ? 'glass-panel border-white/10 text-[#f4f4f6]' : 'glass-panel border-black/10 text-[#0d0d10]'
       }`}
     >
       {/* Sidebar Header */}
-      <div className="px-4 py-3.5 border-b border-black/10 dark:border-white/10 flex items-center justify-between">
+      <div className="px-4 py-3.5 border-b border-black/10 dark:border-white/10 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="w-4 h-4 text-[#0d0d10] dark:text-white" />
           <span className="font-bold text-xs tracking-wider uppercase">
             CONTROL PALETTE
           </span>
         </div>
-        <button
-          onClick={onToggleCollapse}
-          title="Collapse Sidebar"
-          className="p-1 rounded hover:bg-slate-800 text-slate-500 dark:text-[#9b99b8] hover:text-white transition-colors"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          {onCloseMobile ? (
+            <button
+              onClick={onCloseMobile}
+              title="Close Inspector"
+              className="lg:hidden p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-slate-500 dark:text-[#9b99b8] hover:text-[#0d0d10] dark:hover:text-white transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ) : null}
+          <button
+            onClick={onToggleCollapse}
+            title="Collapse Sidebar"
+            className="hidden lg:inline-flex p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-slate-500 dark:text-[#9b99b8] hover:text-[#0d0d10] dark:hover:text-white transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -272,14 +293,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     key={preset.id}
                     onClick={() => onSelectSolid(preset.id)}
-                    className={`p-3 rounded-lg border text-left transition-all flex items-start gap-3 ${
+                    className={`p-3 rounded-xl border text-left transition-all flex items-start gap-3 ${
                       isSelected
                         ? isDark
                           ? 'border-[var(--accent-hex)] shadow-[0_0_15px_var(--accent-glow)]'
                           : 'border-[var(--accent-hex)] shadow-sm'
-                        : isDark
-                        ? 'bg-slate-900/60 border-black/10 dark:border-white/10 hover:border-slate-700 hover:bg-slate-800/50'
-                        : 'bg-slate-50 border-slate-200 hover:border-slate-300 hover:bg-slate-100'
+                        : 'glass-card hover:border-current/25'
                     }`}
                     style={
                       isSelected
@@ -291,12 +310,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }
                   >
                     <div
-                      className={`p-2 rounded-md ${
+                      className={`p-2 rounded-lg shrink-0 ${
                         isSelected
                           ? ''
                           : isDark
-                          ? 'bg-slate-800 text-slate-500 dark:text-[#9b99b8]'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-white/[0.06] text-slate-400 dark:text-[#9b99b8]'
+                          : 'bg-black/[0.05] text-slate-600'
                       }`}
                       style={
                         isSelected
@@ -311,20 +330,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-1.5">
                         <span
                           className={`text-xs font-bold truncate ${
                             isSelected
                               ? ''
-                              : isDark
-                              ? 'text-slate-900 dark:text-[#f3f2fa]'
-                              : 'text-slate-800'
+                              : 'text-[#0d0d10] dark:text-[#f3f2fa]'
                           }`}
                           style={isSelected ? { color: 'var(--accent-hex)' } : undefined}
                         >
                           {preset.name}
                         </span>
-                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-500 dark:text-[#9b99b8]">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded-md glass-pill font-medium opacity-75 shrink-0">
                           {preset.category}
                         </span>
                       </div>
@@ -514,19 +531,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                   <input
                     type="range"
-                    min="20"
-                    max="120"
-                    step="2"
-                    value={Math.min(120, Math.max(20, dimensions.length))}
+                    min="10"
+                    max="150"
+                    step="1"
+                    value={Math.min(150, Math.max(10, dimensions.length))}
                     onChange={(e) =>
                       onUpdateDimensions({ ...dimensions, length: Number(e.target.value) })
                     }
-                    className="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-zinc-800 dark:accent-white"
+                    className="w-full cad-range"
                   />
-                  <div className="flex justify-between text-[10px] text-slate-500">
-                    <span>20 mm</span>
-                    <span>70 mm</span>
-                    <span>120 mm</span>
+                  <div className="flex justify-between text-[10px] opacity-55">
+                    <span>10 mm</span>
+                    <span>80 mm</span>
+                    <span>150 mm</span>
                   </div>
                 </div>
 
@@ -551,19 +568,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                   <input
                     type="range"
-                    min="20"
-                    max="120"
-                    step="2"
-                    value={Math.min(120, Math.max(20, dimensions.width))}
+                    min="10"
+                    max="150"
+                    step="1"
+                    value={Math.min(150, Math.max(10, dimensions.width))}
                     onChange={(e) =>
                       onUpdateDimensions({ ...dimensions, width: Number(e.target.value) })
                     }
-                    className="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-zinc-800 dark:accent-white"
+                    className="w-full cad-range"
                   />
-                  <div className="flex justify-between text-[10px] text-slate-500">
-                    <span>20 mm</span>
-                    <span>70 mm</span>
-                    <span>120 mm</span>
+                  <div className="flex justify-between text-[10px] opacity-55">
+                    <span>10 mm</span>
+                    <span>80 mm</span>
+                    <span>150 mm</span>
                   </div>
                 </div>
 
@@ -588,19 +605,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                   <input
                     type="range"
-                    min="20"
-                    max="120"
-                    step="2"
-                    value={Math.min(120, Math.max(20, dimensions.height))}
+                    min="10"
+                    max="150"
+                    step="1"
+                    value={Math.min(150, Math.max(10, dimensions.height))}
                     onChange={(e) =>
                       onUpdateDimensions({ ...dimensions, height: Number(e.target.value) })
                     }
-                    className="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-zinc-800 dark:accent-white"
+                    className="w-full cad-range"
                   />
-                  <div className="flex justify-between text-[10px] text-slate-500">
-                    <span>20 mm</span>
-                    <span>70 mm</span>
-                    <span>120 mm</span>
+                  <div className="flex justify-between text-[10px] opacity-55">
+                    <span>10 mm</span>
+                    <span>80 mm</span>
+                    <span>150 mm</span>
                   </div>
                 </div>
               </div>
@@ -668,7 +685,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="p-3.5 rounded-2xl glass-card space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold opacity-75">Tilt X (θ to HP)</span>
-                <span className="font-bold text-[#0d0d10] dark:text-white">{rotation.x}°</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={360}
+                    value={rotation.x}
+                    onChange={(e) => handleNumericRot('x', e.target.value)}
+                    className="w-14 px-1.5 py-0.5 text-right text-xs font-bold glass-input rounded-lg tabular-nums font-cad-mono"
+                  />
+                  <span className="text-[10px] opacity-60">°</span>
+                </div>
               </div>
               <input
                 type="range"
@@ -679,17 +706,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onChange={(e) =>
                   onUpdateRotation({ ...rotation, x: Number(e.target.value) })
                 }
-                className="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-zinc-800 dark:accent-white"
+                className="w-full cad-range"
               />
               <div className="flex gap-1 flex-wrap pt-1">
                 {SNAP_ANGLES.map((angle) => (
                   <button
                     key={angle}
                     onClick={() => onUpdateRotation({ ...rotation, x: angle })}
-                    className={`px-1.5 py-0.5 text-[9px] rounded ${
+                    className={`px-1.5 py-0.5 text-[9px] rounded-md font-cad-mono tabular-nums transition-colors ${
                       rotation.x === angle
-                        ? 'bg-red-500 text-white font-bold'
-                        : 'bg-slate-800 text-slate-500 dark:text-[#9b99b8] hover:text-white'
+                        ? 'bg-rose-500 text-white font-bold shadow-sm'
+                        : 'glass-pill opacity-75 hover:opacity-100'
                     }`}
                   >
                     {angle}°
@@ -702,7 +729,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="p-3.5 rounded-2xl glass-card space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold opacity-75">Spin Y (Azimuth)</span>
-                <span className="font-bold text-[#0d0d10] dark:text-white">{rotation.y}°</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={360}
+                    value={rotation.y}
+                    onChange={(e) => handleNumericRot('y', e.target.value)}
+                    className="w-14 px-1.5 py-0.5 text-right text-xs font-bold glass-input rounded-lg tabular-nums font-cad-mono"
+                  />
+                  <span className="text-[10px] opacity-60">°</span>
+                </div>
               </div>
               <input
                 type="range"
@@ -713,17 +750,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onChange={(e) =>
                   onUpdateRotation({ ...rotation, y: Number(e.target.value) })
                 }
-                className="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-zinc-800 dark:accent-white"
+                className="w-full cad-range"
               />
               <div className="flex gap-1 flex-wrap pt-1">
                 {SNAP_ANGLES.map((angle) => (
                   <button
                     key={angle}
                     onClick={() => onUpdateRotation({ ...rotation, y: angle })}
-                    className={`px-1.5 py-0.5 text-[9px] rounded ${
+                    className={`px-1.5 py-0.5 text-[9px] rounded-md font-cad-mono tabular-nums transition-colors ${
                       rotation.y === angle
-                        ? 'bg-emerald-500 text-white font-bold'
-                        : 'bg-slate-800 text-slate-500 dark:text-[#9b99b8] hover:text-white'
+                        ? 'bg-emerald-500 text-white font-bold shadow-sm'
+                        : 'glass-pill opacity-75 hover:opacity-100'
                     }`}
                   >
                     {angle}°
@@ -736,7 +773,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="p-3.5 rounded-2xl glass-card space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold opacity-75">Tilt Z (φ to VP)</span>
-                <span className="font-bold text-[#0d0d10] dark:text-white">{rotation.z}°</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={360}
+                    value={rotation.z}
+                    onChange={(e) => handleNumericRot('z', e.target.value)}
+                    className="w-14 px-1.5 py-0.5 text-right text-xs font-bold glass-input rounded-lg tabular-nums font-cad-mono"
+                  />
+                  <span className="text-[10px] opacity-60">°</span>
+                </div>
               </div>
               <input
                 type="range"
@@ -747,17 +794,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onChange={(e) =>
                   onUpdateRotation({ ...rotation, z: Number(e.target.value) })
                 }
-                className="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-zinc-800 dark:accent-white"
+                className="w-full cad-range"
               />
               <div className="flex gap-1 flex-wrap pt-1">
                 {SNAP_ANGLES.map((angle) => (
                   <button
                     key={angle}
                     onClick={() => onUpdateRotation({ ...rotation, z: angle })}
-                    className={`px-1.5 py-0.5 text-[9px] rounded ${
+                    className={`px-1.5 py-0.5 text-[9px] rounded-md font-cad-mono tabular-nums transition-colors ${
                       rotation.z === angle
-                        ? 'bg-blue-500 text-white font-bold'
-                        : 'bg-slate-800 text-slate-500 dark:text-[#9b99b8] hover:text-white'
+                        ? 'bg-sky-500 text-white font-bold shadow-sm'
+                        : 'glass-pill opacity-75 hover:opacity-100'
                     }`}
                   >
                     {angle}°
@@ -787,10 +834,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onClick={() =>
                       onUpdateDisplayOptions({ ...displayOptions, renderStyle: style })
                     }
-                    className={`py-1.5 px-2 rounded border text-[10px] uppercase font-bold transition-all ${
+                    className={`py-1.5 px-2 rounded-xl border text-[10px] uppercase font-bold transition-all cursor-pointer ${
                       displayOptions.renderStyle === style
-                        ? 'bg-sky-500 text-slate-950 border-sky-400 shadow'
-                        : 'bg-slate-800 border-slate-700 text-slate-500 dark:text-[#9b99b8] hover:text-white'
+                        ? 'glass-pill-active shadow-sm'
+                        : 'glass-pill opacity-75 hover:opacity-100'
                     }`}
                   >
                     {style}
@@ -809,10 +856,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() =>
                     onUpdateDisplayOptions({ ...displayOptions, transferMethod: 'miter' })
                   }
-                  className={`py-1.5 px-2 rounded border text-xs flex items-center justify-center gap-1.5 transition-all ${
+                  className={`py-1.5 px-2 rounded-xl border text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     displayOptions.transferMethod === 'miter'
-                      ? 'bg-sky-950 border-sky-500 text-sky-300 font-bold'
-                      : 'bg-slate-800 border-slate-700 text-slate-500 dark:text-[#9b99b8]'
+                      ? 'glass-pill-active font-semibold'
+                      : 'glass-pill opacity-75 hover:opacity-100'
                   }`}
                 >
                   <span>45° Miter Line</span>
@@ -821,10 +868,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() =>
                     onUpdateDisplayOptions({ ...displayOptions, transferMethod: 'compass' })
                   }
-                  className={`py-1.5 px-2 rounded border text-xs flex items-center justify-center gap-1.5 transition-all ${
+                  className={`py-1.5 px-2 rounded-xl border text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     displayOptions.transferMethod === 'compass'
-                      ? 'bg-sky-950 border-sky-500 text-sky-300 font-bold'
-                      : 'bg-slate-800 border-slate-700 text-slate-500 dark:text-[#9b99b8]'
+                      ? 'glass-pill-active font-semibold'
+                      : 'glass-pill opacity-75 hover:opacity-100'
                   }`}
                 >
                   <Compass className="w-3.5 h-3.5" />
@@ -989,10 +1036,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   onClick={() => theme !== 'blueprint' && onToggleTheme()}
-                  className={`p-2 rounded border text-xs flex items-center justify-center gap-1.5 transition-all ${
+                  className={`p-2 rounded-xl border text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     isDark
                       ? 'glass-pill-active font-semibold'
-                      : 'bg-slate-800 border-slate-700 text-slate-500 dark:text-[#9b99b8]'
+                      : 'glass-pill opacity-75 hover:opacity-100'
                   }`}
                 >
                   <Moon className="w-3.5 h-3.5" />
@@ -1001,10 +1048,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                 <button
                   onClick={() => theme !== 'paper' && onToggleTheme()}
-                  className={`p-2 rounded border text-xs flex items-center justify-center gap-1.5 transition-all ${
+                  className={`p-2 rounded-xl border text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     !isDark
                       ? 'glass-pill-active font-semibold'
-                      : 'bg-slate-800 border-slate-700 text-slate-500 dark:text-[#9b99b8]'
+                      : 'glass-pill opacity-75 hover:opacity-100'
                   }`}
                 >
                   <Sun className="w-3.5 h-3.5" />
@@ -1017,12 +1064,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Footer Info Box */}
-      <div className="p-3 border-t border-black/10 dark:border-white/10 text-[10px] text-slate-500 flex items-center justify-between">
+      <div className="p-3 border-t border-black/10 dark:border-white/10 text-[10px] opacity-65 flex items-center justify-between shrink-0">
         <span className="flex items-center gap-1">
           <Info className="w-3.5 h-3.5 text-[#0d0d10] dark:text-white" />
           <span>BIS SP:46 / ISO 128</span>
         </span>
-        <span>v3.0.0 • Phase 1</span>
+        <span className="font-cad-mono">VectorDesk v4.1.5</span>
       </div>
     </aside>
   );

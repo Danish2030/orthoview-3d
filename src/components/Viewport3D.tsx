@@ -773,307 +773,317 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     >
       <canvas ref={canvasRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
 
-      {/* Top Header Pill */}
-      <div className="absolute top-3.5 left-4 z-10 flex items-center gap-2">
-        <div className="px-3.5 py-1.5 rounded-full glass-pill flex items-center gap-2 text-[11px] font-semibold tracking-[-0.01em]">
-          <Box className="w-3.5 h-3.5 opacity-80" />
-          <span>3D Studio • First Quadrant</span>
+      {/* Top HUD Bar: Title + Camera Presets on left, ViewCube on right */}
+      <div className="absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
+        <div className="flex flex-col items-start gap-2 pointer-events-auto min-w-0">
+          <div className="px-3 py-1.5 rounded-full glass-pill flex items-center gap-2 text-[11px] font-semibold tracking-[-0.01em] max-w-full">
+            <Box className="w-3.5 h-3.5 opacity-80 shrink-0" />
+            <span className="truncate">
+              3D Studio<span className="hidden xl:inline"> • First Quadrant</span>
+            </span>
+          </div>
+
+          {/* Quick Camera Preset Pill Bar */}
+          <div className="flex items-center flex-wrap gap-1 p-1 rounded-full glass-pill shadow-lg">
+            <button
+              onClick={() => setCameraPreset('isometric')}
+              title="Isometric View"
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
+                cameraMode === 'isometric'
+                  ? 'glass-pill-active font-semibold'
+                  : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Iso</span>
+            </button>
+
+            <button
+              onClick={() => setCameraPreset('front')}
+              title="Direct Front View (VP)"
+              className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer ${
+                cameraMode === 'front'
+                  ? 'glass-pill-active font-semibold'
+                  : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              FV
+            </button>
+
+            <button
+              onClick={() => setCameraPreset('top')}
+              title="Direct Top View (HP)"
+              className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer ${
+                cameraMode === 'top'
+                  ? 'glass-pill-active font-semibold'
+                  : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              TV
+            </button>
+
+            <button
+              onClick={() => setCameraPreset('side')}
+              title="Direct Left Side View (RPP)"
+              className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer ${
+                cameraMode === 'side'
+                  ? 'glass-pill-active font-semibold'
+                  : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              LHSV
+            </button>
+
+            <div className="w-[1px] h-3.5 bg-current opacity-15 mx-0.5" />
+
+            <button
+              onClick={() => setCameraPreset('reset')}
+              title="Reset Camera & Orientation"
+              className="px-2 py-1 text-[11px] font-medium rounded-full opacity-70 hover:opacity-100 flex items-center gap-1 transition-all cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Reset</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 3D CAD ViewCube (Top Right) */}
+        <div className="pointer-events-auto shrink-0 scale-[0.78] sm:scale-90 lg:scale-100 origin-top-right">
+          <ViewCube
+            cameraMatrix={cameraMatrix}
+            onSelectView={(view) => {
+              if (view === 'isometric') setCameraPreset('isometric');
+              else if (view === 'front') setCameraPreset('front');
+              else if (view === 'top') setCameraPreset('top');
+              else if (view === 'left') setCameraPreset('left');
+              else if (view === 'right') setCameraPreset('right');
+              else if (view === 'back') setCameraPreset('back');
+              else if (view === 'bottom') setCameraPreset('bottom');
+            }}
+            theme={theme}
+          />
         </div>
       </div>
 
-      {/* 3D CAD ViewCube (Top Right) */}
-      <div className="absolute top-4 right-4 z-20">
-        <ViewCube
-          cameraMatrix={cameraMatrix}
-          onSelectView={(view) => {
-            if (view === 'isometric') setCameraPreset('isometric');
-            else if (view === 'front') setCameraPreset('front');
-            else if (view === 'top') setCameraPreset('top');
-            else if (view === 'left') setCameraPreset('left');
-            else if (view === 'right') setCameraPreset('right');
-            else if (view === 'back') setCameraPreset('back');
-            else if (view === 'bottom') setCameraPreset('bottom');
-          }}
-          theme={theme}
-        />
-      </div>
+      {/* Bottom HUD Stack (Non-overlapping flex column) */}
+      <div className="absolute bottom-3 left-3 right-3 z-20 flex flex-col items-center gap-2 pointer-events-none">
+        {/* Floating Section Cut Control Popover */}
+        {sectionCutOpen && (
+          <div className="pointer-events-auto w-full max-w-[300px] p-3.5 rounded-2xl glass-card shadow-2xl border border-current/15 animate-panel-pop space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold tracking-tight flex items-center gap-1.5">
+                <Scissors className="w-3.5 h-3.5" />
+                Section Cut Plane
+              </span>
+              <button
+                type="button"
+                onClick={() => setSectionCutOpen(false)}
+                className="p-1 rounded-full opacity-60 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
-      {/* Quick Camera Preset Pill Bar (Top Center) */}
-      <div className="absolute top-3.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 p-1 rounded-full glass-pill shadow-lg">
-        <button
-          onClick={() => setCameraPreset('isometric')}
-          title="Isometric View"
-          className={`px-3 py-1.5 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-            cameraMode === 'isometric'
-              ? 'glass-pill-active font-semibold'
-              : 'opacity-70 hover:opacity-100'
-          }`}
-        >
-          <Compass className="w-3.5 h-3.5" />
-          <span>Iso</span>
-        </button>
+            {/* Axis Selector */}
+            <div className="flex items-center gap-1.5 p-1 rounded-xl glass-pill text-[11px] font-semibold">
+              {(['off', 'x', 'y', 'z'] as const).map((axis) => (
+                <button
+                  key={axis}
+                  type="button"
+                  onClick={() => setSectionAxis(axis)}
+                  className={`flex-1 py-1 rounded-lg uppercase transition-all cursor-pointer ${
+                    sectionAxis === axis ? 'glass-pill-active' : 'opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  {axis}
+                </button>
+              ))}
+            </div>
 
-        <button
-          onClick={() => setCameraPreset('front')}
-          title="Direct Front View (VP)"
-          className={`px-2.5 py-1.5 text-[11px] font-medium rounded-full transition-all cursor-pointer ${
-            cameraMode === 'front'
-              ? 'glass-pill-active font-semibold'
-              : 'opacity-70 hover:opacity-100'
-          }`}
-        >
-          FV
-        </button>
+            {sectionAxis !== 'off' && (
+              <>
+                {/* Flip Direction */}
+                <div className="flex items-center justify-between text-xs">
+                  <span className="opacity-75">Flip Normal</span>
+                  <button
+                    type="button"
+                    onClick={() => setSectionFlip((prev) => !prev)}
+                    className="px-2.5 py-1 rounded-lg glass-pill text-[10px] font-semibold cursor-pointer"
+                  >
+                    {sectionFlip ? 'Inverted (-)' : 'Normal (+)'}
+                  </button>
+                </div>
 
-        <button
-          onClick={() => setCameraPreset('top')}
-          title="Direct Top View (HP)"
-          className={`px-2.5 py-1.5 text-[11px] font-medium rounded-full transition-all cursor-pointer ${
-            cameraMode === 'top'
-              ? 'glass-pill-active font-semibold'
-              : 'opacity-70 hover:opacity-100'
-          }`}
-        >
-          TV
-        </button>
+                {/* Offset Slider */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="opacity-75">Slice Coordinate</span>
+                    <span className="font-semibold tabular-nums">{sectionOffsetPct}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="-100"
+                    max="100"
+                    value={sectionOffsetPct}
+                    onChange={(e) => setSectionOffsetPct(Number(e.target.value))}
+                    className="w-full cad-range"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
-        <button
-          onClick={() => setCameraPreset('side')}
-          title="Direct Left Side View (RPP)"
-          className={`px-2.5 py-1.5 text-[11px] font-medium rounded-full transition-all cursor-pointer ${
-            cameraMode === 'side'
-              ? 'glass-pill-active font-semibold'
-              : 'opacity-70 hover:opacity-100'
-          }`}
-        >
-          LHSV
-        </button>
+        {/* Glass Box Folding Controller Bar */}
+        <div className="pointer-events-auto w-full px-3.5 py-2 rounded-[18px] glass-card flex flex-wrap items-center justify-between gap-2.5 shadow-lg">
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setIsUnfoldPlaying(!isUnfoldPlaying)}
+              className="px-3 py-1.5 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+            >
+              {isUnfoldPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              <span>{isUnfoldPlaying ? 'Pause' : 'Unfold'}</span>
+            </button>
 
-        <div className="w-[1px] h-4 bg-current opacity-15 mx-0.5" />
+            <div className="hidden lg:flex flex-col">
+              <span className="text-xs font-semibold tracking-[-0.01em] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 opacity-75" />
+                Glass Box Rotation
+              </span>
+              <span className="text-[10px] opacity-55">
+                Unfold HP &amp; RPP into 2D orthographic sheet
+              </span>
+            </div>
+          </div>
 
-        <button
-          onClick={() => setCameraPreset('reset')}
-          title="Reset Camera & Orientation"
-          className="px-2.5 py-1.5 text-[11px] font-medium rounded-full opacity-70 hover:opacity-100 flex items-center gap-1 transition-all cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Reset</span>
-        </button>
-      </div>
-
-      {/* Glass Box Folding Controller Bar */}
-      <div className="absolute bottom-16 left-4 right-4 z-10 px-4 py-2.5 rounded-[20px] glass-card flex items-center justify-between gap-4 shadow-lg">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setIsUnfoldPlaying(!isUnfoldPlaying)}
-            className="px-3.5 py-1.5 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
-          >
-            {isUnfoldPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            <span>{isUnfoldPlaying ? 'Pause' : 'Unfold Planes'}</span>
-          </button>
-
-          <div className="hidden sm:flex flex-col">
-            <span className="text-xs font-semibold tracking-[-0.01em] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 opacity-75" />
-              Glass Box Rotation
-            </span>
-            <span className="text-[10px] opacity-55">
-              Unfold HP &amp; RPP into 2D orthographic sheet
+          {/* Unfold Progress Slider */}
+          <div className="flex items-center gap-2 flex-1 min-w-[140px] max-w-[220px]">
+            <span className="text-[10px] font-medium opacity-55">3D</span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={displayOptions.unfoldProgress}
+              onChange={(e) => {
+                setIsUnfoldPlaying(false);
+                onUpdateDisplayOptions({
+                  ...displayOptions,
+                  show3DPlanes: true,
+                  unfoldProgress: Number(e.target.value),
+                });
+              }}
+              className="w-full cad-range"
+            />
+            <span className="text-[10px] font-medium opacity-55">2D</span>
+            <span className="text-[11px] font-semibold w-9 text-right tabular-nums">
+              {displayOptions.unfoldProgress}%
             </span>
           </div>
         </div>
 
-        {/* Unfold Progress Slider */}
-        <div className="flex items-center gap-2.5 flex-1 max-w-[220px]">
-          <span className="text-[10px] font-medium opacity-55">3D</span>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            value={displayOptions.unfoldProgress}
-            onChange={(e) => {
-              setIsUnfoldPlaying(false);
-              onUpdateDisplayOptions({
-                ...displayOptions,
-                show3DPlanes: true,
-                unfoldProgress: Number(e.target.value),
-              });
-            }}
-            className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-current/15"
-          />
-          <span className="text-[10px] font-medium opacity-55">2D</span>
-          <span className="text-[11px] font-semibold w-9 text-right tabular-nums">
-            {displayOptions.unfoldProgress}%
-          </span>
-        </div>
-      </div>
+        {/* Bottom Axis + CAD Toolbar + Angle Bar */}
+        <div className="pointer-events-auto w-full flex flex-wrap items-center justify-between gap-2">
+          {/* Axis Triad Legend */}
+          <div className="hidden sm:flex px-2.5 py-1.5 rounded-full glass-pill text-[11px] items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" />
+              <span className="font-medium">X</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+              <span className="font-medium">Y</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-sky-500 inline-block" />
+              <span className="font-medium">Z</span>
+            </div>
+          </div>
 
-      {/* Floating Section Cut Control Popover */}
-      {sectionCutOpen && (
-        <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 w-[300px] p-3.5 rounded-2xl glass-card shadow-2xl border border-current/15 animate-panel-pop space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold tracking-tight flex items-center gap-1.5">
-              <Scissors className="w-3.5 h-3.5" />
-              Section Cut Plane
-            </span>
+          {/* CAD Studio Toolbar */}
+          <div className="flex items-center flex-wrap justify-center gap-1 p-1 rounded-full glass-pill shadow-xl mx-auto">
             <button
               type="button"
-              onClick={() => setSectionCutOpen(false)}
-              className="p-1 rounded-full opacity-60 hover:opacity-100 cursor-pointer"
+              onClick={() => setIsWireframe((prev) => !prev)}
+              title="Toggle Wireframe"
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
+                isWireframe ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+              }`}
             >
-              <X className="w-3.5 h-3.5" />
+              <Box className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Wireframe</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsXRay((prev) => !prev)}
+              title="Toggle X-Ray Glass"
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
+                isXRay ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">X-Ray</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsAutoSpin((prev) => !prev)}
+              title="Auto-Spin 3D Solid"
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
+                isAutoSpin ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              <RotateCcw className={`w-3.5 h-3.5 ${isAutoSpin ? 'animate-spin' : ''}`} />
+              <span className="hidden xl:inline">Spin</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsExploded((prev) => !prev)}
+              title="Explode Projection Planes"
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
+                isExploded ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Explode</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSectionCutOpen((prev) => !prev)}
+              title="Section Cut Plane"
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
+                sectionAxis !== 'off' || sectionCutOpen ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              <Scissors className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Section</span>
+            </button>
+
+            <div className="w-[1px] h-3.5 bg-current opacity-15 mx-0.5" />
+
+            <button
+              type="button"
+              onClick={() => setCameraPreset('reset')}
+              title="Reset Camera & Isometric View"
+              className="px-2 py-1 text-[11px] font-medium rounded-full opacity-70 hover:opacity-100 flex items-center gap-1 transition-all cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Reset ISO</span>
             </button>
           </div>
 
-          {/* Axis Selector */}
-          <div className="flex items-center gap-1.5 p-1 rounded-xl glass-pill text-[11px] font-semibold">
-            {(['off', 'x', 'y', 'z'] as const).map((axis) => (
-              <button
-                key={axis}
-                type="button"
-                onClick={() => setSectionAxis(axis)}
-                className={`flex-1 py-1 rounded-lg uppercase transition-all cursor-pointer ${
-                  sectionAxis === axis ? 'glass-pill-active' : 'opacity-60 hover:opacity-100'
-                }`}
-              >
-                {axis}
-              </button>
-            ))}
+          {/* Real-time Orientation Readout */}
+          <div className="px-2.5 py-1.5 rounded-full glass-pill text-[11px] font-cad-mono tabular-nums shrink-0">
+            <span className="opacity-55 hidden sm:inline">Angle: </span>
+            <span className="font-semibold">X {rotation.x}°</span>
+            <span className="opacity-35 mx-1">•</span>
+            <span className="font-semibold">Y {rotation.y}°</span>
+            <span className="opacity-35 mx-1">•</span>
+            <span className="font-semibold">Z {rotation.z}°</span>
           </div>
-
-          {sectionAxis !== 'off' && (
-            <>
-              {/* Flip Direction */}
-              <div className="flex items-center justify-between text-xs">
-                <span className="opacity-75">Flip Normal</span>
-                <button
-                  type="button"
-                  onClick={() => setSectionFlip((prev) => !prev)}
-                  className="px-2.5 py-1 rounded-lg glass-pill text-[10px] font-semibold cursor-pointer"
-                >
-                  {sectionFlip ? 'Inverted (-)' : 'Normal (+)'}
-                </button>
-              </div>
-
-              {/* Offset Slider */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="opacity-75">Slice Coordinate</span>
-                  <span className="font-semibold tabular-nums">{sectionOffsetPct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="-100"
-                  max="100"
-                  value={sectionOffsetPct}
-                  onChange={(e) => setSectionOffsetPct(Number(e.target.value))}
-                  className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-current/15"
-                />
-              </div>
-            </>
-          )}
         </div>
-      )}
-
-      {/* Axis Triad Legend (Bottom Left) */}
-      <div className="absolute bottom-3 left-4 z-10 px-3 py-1.5 rounded-full glass-pill text-[11px] flex items-center gap-3">
-        <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" />
-          <span className="font-medium">X</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-          <span className="font-medium">Y</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-sky-500 inline-block" />
-          <span className="font-medium">Z</span>
-        </div>
-      </div>
-
-      {/* Floating Bottom CAD Studio Toolbar (Centered) */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 p-1 rounded-full glass-pill shadow-xl">
-        <button
-          type="button"
-          onClick={() => setIsWireframe((prev) => !prev)}
-          title="Toggle Wireframe"
-          className={`px-3 py-1.5 text-[11px] font-medium rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
-            isWireframe ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
-          }`}
-        >
-          <Box className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Wireframe</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setIsXRay((prev) => !prev)}
-          title="Toggle X-Ray Glass"
-          className={`px-3 py-1.5 text-[11px] font-medium rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
-            isXRay ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
-          }`}
-        >
-          <Eye className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">X-Ray</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setIsAutoSpin((prev) => !prev)}
-          title="Auto-Spin 3D Solid"
-          className={`px-3 py-1.5 text-[11px] font-medium rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
-            isAutoSpin ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
-          }`}
-        >
-          <RotateCcw className={`w-3.5 h-3.5 ${isAutoSpin ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">Auto-Spin</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setIsExploded((prev) => !prev)}
-          title="Explode Projection Planes"
-          className={`px-3 py-1.5 text-[11px] font-medium rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
-            isExploded ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Explode</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSectionCutOpen((prev) => !prev)}
-          title="Section Cut Plane"
-          className={`px-3 py-1.5 text-[11px] font-medium rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
-            sectionAxis !== 'off' || sectionCutOpen ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
-          }`}
-        >
-          <Scissors className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Section Cut</span>
-        </button>
-
-        <div className="w-[1px] h-4 bg-current opacity-15 mx-0.5" />
-
-        <button
-          type="button"
-          onClick={() => setCameraPreset('reset')}
-          title="Reset Camera & Isometric View"
-          className="px-2.5 py-1.5 text-[11px] font-medium rounded-full opacity-70 hover:opacity-100 flex items-center gap-1 transition-all cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Reset ISO</span>
-        </button>
-      </div>
-
-      {/* Real-time Orientation Readout */}
-      <div className="absolute bottom-3 right-4 z-10 px-3.5 py-1.5 rounded-full glass-pill text-[11px] tabular-nums">
-        <span className="opacity-55">Angle: </span>
-        <span className="font-semibold">X {rotation.x}°</span>
-        <span className="opacity-35 mx-1.5">•</span>
-        <span className="font-semibold">Y {rotation.y}°</span>
-        <span className="opacity-35 mx-1.5">•</span>
-        <span className="font-semibold">Z {rotation.z}°</span>
       </div>
     </div>
   );

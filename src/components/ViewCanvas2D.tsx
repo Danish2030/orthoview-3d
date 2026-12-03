@@ -286,27 +286,36 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
       <canvas ref={canvasRef} className="w-full h-full block relative z-0" />
 
       {/* Minimalist View Header Tag */}
-      <div className="absolute top-2.5 left-3 z-10 pointer-events-none flex flex-col gap-0.5">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-semibold tracking-[-0.01em] px-2.5 py-0.5 rounded-full glass-pill">
+      <div className="absolute top-2 left-2.5 right-16 z-10 pointer-events-none flex flex-col gap-0.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[10px] sm:text-[11px] font-semibold tracking-[-0.01em] px-2 sm:px-2.5 py-0.5 rounded-full glass-pill truncate max-w-full">
             {label}
           </span>
           <span
-            className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
+            className={`hidden sm:inline-block text-[10px] font-medium px-2 py-0.5 rounded-full ${
               isDark ? 'bg-white/10 text-zinc-300' : 'bg-black/5 text-zinc-600'
             }`}
           >
             {planeName}
           </span>
         </div>
-        <span className="text-[10px] opacity-55 pl-1 tabular-nums">
+        <span className="hidden sm:block text-[10px] opacity-55 pl-1 tabular-nums truncate">
           {sublabel} • {dimensionsSummary}
         </span>
       </div>
 
+      {/* Quadrant Indicator tucked Top-Right so X/Y Reference Badges never overlap */}
+      {quadrant && (
+        <div className="hidden sm:block absolute top-2.5 right-3 pointer-events-none z-10">
+          <span className="text-[9px] font-medium tracking-[0.14em] uppercase opacity-40">
+            {quadrant}
+          </span>
+        </div>
+      )}
+
       {/* Clean Monochrome Dimension Callouts */}
       {showDimensions && (
-        <div className="absolute inset-0 pointer-events-none z-10 flex items-center justify-center">
+        <div className="hidden sm:flex absolute inset-0 pointer-events-none z-10 items-center justify-center">
           {viewType === 'front' && (
             <>
               <div className="absolute bottom-5 flex items-center gap-1 text-[10px] font-semibold tabular-nums opacity-75">
@@ -346,13 +355,6 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
       <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-20">
         <div className="w-4 h-[1px] bg-current" />
         <div className="h-4 w-[1px] absolute bg-current" />
-      </div>
-
-      {/* Quadrant Indicator */}
-      <div className="absolute bottom-2 right-3 pointer-events-none">
-        <span className="text-[9px] font-medium tracking-[0.16em] uppercase opacity-40">
-          {quadrant}
-        </span>
       </div>
     </div>
   );

@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Lock, Sun, Moon, Box, Compass, Building2 } from 'lucide-react';
+import { ArrowUpRight, Lock, Sun, Moon, Box, Compass, Building2, CheckCircle2 } from 'lucide-react';
 import { SolidType, ThemeMode, UserProfile } from '../types';
-import { AccentId, ACCENT_THEMES, getSavedAccent, saveAccent } from '../utils/accentTheme';
+import { AccentId, ACCENT_THEMES, getResolvedAccent, getSavedAccent, saveAccent } from '../utils/accentTheme';
+import { HeroProjectionStage } from './HeroProjectionStage';
 
 interface LandingPageProps {
   theme: ThemeMode;
@@ -25,6 +26,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onEnterDashboard,
   onOpenStudio,
   onOpenTheory,
+  onSelectSolidAndOpen,
   accentId: propAccentId,
   onSelectAccent: propOnSelectAccent,
   onOpenProDashboard,
@@ -40,6 +42,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     () => ACCENT_THEMES.find((a) => a.id === accentId) || ACCENT_THEMES[0],
     [accentId]
   );
+  const resolvedAccent = useMemo(() => getResolvedAccent(accentId, isDark), [accentId, isDark]);
 
   const handleSelectAccent = (id: AccentId) => {
     saveAccent(id);
@@ -68,7 +71,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     if (user) {
       onEnterDashboard();
     } else {
-      onOpenAuth('Sign in to unlock your CAD Dashboard, Interactive 3D Lab, Photo-to-CAD Scanner, and Exam Deck.');
+      onOpenAuth('Sign in to unlock your CAD Workspace, Question-to-CAD Solver, 3D Section Cut Lab, and Exam Deck.');
     }
   };
 
@@ -78,92 +81,94 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         isDark ? 'bg-[#08080a] text-[#f4f4f6]' : 'bg-[#eceef0] text-[#0d0d10]'
       }`}
     >
-      <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-8 py-4 sm:py-7 flex-1 flex flex-col justify-center">
-        {/* Minimalist Immersive Architectural Frame */}
+      <div className="max-w-[1400px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 flex-1 flex flex-col justify-center">
+        {/* Theme-Reactive Architectural Hero Stage */}
         <section
           ref={heroRef}
           onPointerMove={handlePointerMove}
           style={{ ['--spot-x' as string]: '50%', ['--spot-y' as string]: '38%' }}
-          className="relative min-h-[82vh] rounded-[30px] sm:rounded-[36px] bg-[#0a0a0d] text-white overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.28)] border border-white/10 flex flex-col justify-between gpu-layer"
+          className={`relative min-h-[calc(100vh-2.5rem)] rounded-[28px] sm:rounded-[34px] overflow-hidden border flex flex-col justify-between gpu-layer transition-colors duration-300 ${
+            isDark
+              ? 'bg-[#0a0a0d] text-white border-white/10 shadow-[0_32px_90px_rgba(0,0,0,0.3)]'
+              : 'bg-[#f8fafc] text-[#0d0d10] border-black/10 shadow-[0_24px_70px_rgba(15,23,42,0.09)]'
+          }`}
         >
-          {/* Subtle Architectural Sphere + Contour Artwork (Lightweight Static SVG) */}
+          {/* Subtle Architectural Sphere + Contour Artwork */}
           <svg
-            className="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-90"
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-85"
             viewBox="0 0 1440 820"
             preserveAspectRatio="xMidYMid slice"
             aria-hidden="true"
           >
             <defs>
-              <radialGradient id="minGlow" cx="50%" cy="38%" r="58%">
-                <stop offset="0%" stopColor={activeAccent.hex} stopOpacity="0.24" />
-                <stop offset="50%" stopColor="#27272a" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="#09090b" stopOpacity="1" />
-              </radialGradient>
-              <radialGradient id="minSphere" cx="42%" cy="32%" r="62%">
-                <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="48%" stopColor="#a1a1aa" />
-                <stop offset="84%" stopColor="#27272a" />
-                <stop offset="100%" stopColor="#09090b" />
+              <radialGradient id="minGlow" cx="65%" cy="45%" r="58%">
+                <stop offset="0%" stopColor={resolvedAccent.hex} stopOpacity={isDark ? '0.22' : '0.12'} />
+                <stop offset="52%" stopColor={isDark ? '#27272a' : '#e2e8f0'} stopOpacity={isDark ? '0.16' : '0.35'} />
+                <stop offset="100%" stopColor={isDark ? '#09090b' : '#f8fafc'} stopOpacity="1" />
               </radialGradient>
             </defs>
-            <rect width="1440" height="820" fill="#0a0a0d" />
+            <rect width="1440" height="820" fill={isDark ? '#0a0a0d' : '#f8fafc'} />
             <rect width="1440" height="820" fill="url(#minGlow)" />
-            <circle cx="720" cy="340" r="190" fill="url(#minSphere)" opacity="0.88" />
-            <ellipse cx="720" cy="340" rx="285" ry="74" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" transform="rotate(-14 720 340)" />
-            <ellipse cx="720" cy="340" rx="240" ry="110" fill="none" stroke={activeAccent.hex} strokeOpacity="0.22" strokeWidth="1" strokeDasharray="4 6" transform="rotate(18 720 340)" />
-            <line x1="0" y1="340" x2="1440" y2="340" stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
-            <line x1="720" y1="0" x2="720" y2="820" stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
+            <line x1="0" y1="410" x2="1440" y2="410" stroke={isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.05)'} strokeWidth="1" />
+            <line x1="720" y1="0" x2="720" y2="820" stroke={isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.05)'} strokeWidth="1" />
           </svg>
 
           {/* GPU Cursor Spotlight */}
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
-              background: `radial-gradient(520px circle at var(--spot-x) var(--spot-y), ${activeAccent.glow}, transparent 65%)`,
+              background: `radial-gradient(560px circle at var(--spot-x) var(--spot-y), ${resolvedAccent.glow}, transparent 65%)`,
             }}
           />
 
           {/* Subtle A3 Corner Crop Marks */}
-          <div className="pointer-events-none hidden sm:block absolute top-5 left-5 w-4 h-4 border-t border-l border-white/25" />
-          <div className="pointer-events-none hidden sm:block absolute top-5 right-5 w-4 h-4 border-t border-r border-white/25" />
-          <div className="pointer-events-none hidden sm:block absolute bottom-5 left-5 w-4 h-4 border-b border-l border-white/25" />
-          <div className="pointer-events-none hidden sm:block absolute bottom-5 right-5 w-4 h-4 border-b border-r border-white/25" />
+          <div className={`pointer-events-none hidden sm:block absolute top-4 left-4 w-4 h-4 border-t border-l ${isDark ? 'border-white/25' : 'border-black/20'}`} />
+          <div className={`pointer-events-none hidden sm:block absolute top-4 right-4 w-4 h-4 border-t border-r ${isDark ? 'border-white/25' : 'border-black/20'}`} />
+          <div className={`pointer-events-none hidden sm:block absolute bottom-4 left-4 w-4 h-4 border-b border-l ${isDark ? 'border-white/25' : 'border-black/20'}`} />
+          <div className={`pointer-events-none hidden sm:block absolute bottom-4 right-4 w-4 h-4 border-b border-r ${isDark ? 'border-white/25' : 'border-black/20'}`} />
 
-          {/* Clean Minimal Header */}
-          <header className="relative z-10 px-6 sm:px-10 pt-6 sm:pt-8 flex items-center justify-between gap-4">
+          {/* Top Navigation Bar */}
+          <header className="relative z-10 px-5 sm:px-8 pt-5 sm:pt-6 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center">
-                <Box className="w-4 h-4" style={{ color: activeAccent.hex }} />
+              <div className={`w-8 h-8 rounded-xl border flex items-center justify-center ${isDark ? 'bg-white/10 border-white/20' : 'bg-black/[0.05] border-black/15'}`}>
+                <Box className="w-4 h-4" style={{ color: resolvedAccent.hex }} />
               </div>
-              <span className="text-sm font-semibold tracking-[-0.02em]">VectorDesk</span>
+              <div>
+                <span className="text-sm font-semibold tracking-[-0.02em] block leading-tight">VectorDesk</span>
+                <span className="text-[9px] font-cad-mono opacity-50 block">DUAL-STREAM CAD</span>
+              </div>
             </div>
 
-            <nav className="hidden md:flex items-center gap-7 text-xs text-white/65 font-medium">
-              <button onClick={onOpenStudio} className="hover:text-white transition-colors cursor-pointer">
+            <nav className={`hidden md:flex items-center gap-6 text-xs font-medium ${isDark ? 'text-white/65' : 'text-zinc-600'}`}>
+              <button onClick={onOpenStudio} className="hover:opacity-100 hover:text-current transition-colors cursor-pointer whitespace-nowrap">
                 3D Studio
               </button>
               {onOpenProDashboard && (
                 <button
                   onClick={onOpenProDashboard}
-                  className="hover:text-sky-300 text-sky-400 font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                  className={`font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                    isDark ? 'text-sky-400 hover:text-sky-300' : 'text-sky-700 hover:text-sky-900'
+                  }`}
                 >
                   <Building2 className="w-3.5 h-3.5" />
                   <span>Builders CAD</span>
-                  <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded-full bg-sky-500/20 text-sky-300 font-bold">
+                  <span className={`text-[9px] font-cad-mono uppercase px-1.5 py-0.5 rounded-full font-bold ${
+                    isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-500/15 text-sky-800'
+                  }`}>
                     PRO
                   </span>
                 </button>
               )}
-              <button onClick={onOpenTheory} className="hover:text-white transition-colors cursor-pointer">
+              <button onClick={onOpenTheory} className="hover:text-current transition-colors cursor-pointer whitespace-nowrap">
                 ISO 128
               </button>
-              <button onClick={handleEnterClick} className="hover:text-white transition-colors cursor-pointer">
+              <button onClick={handleEnterClick} className="hover:text-current transition-colors cursor-pointer whitespace-nowrap">
                 Workspace
               </button>
             </nav>
 
             <div className="flex items-center gap-2">
-              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.07] border border-white/15">
+              <div className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border ${isDark ? 'bg-white/[0.07] border-white/15' : 'bg-black/[0.04] border-black/15'}`}>
                 {ACCENT_THEMES.map((acc) => (
                   <button
                     key={acc.id}
@@ -171,7 +176,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     onClick={() => handleSelectAccent(acc.id)}
                     title={acc.label}
                     className={`w-2.5 h-2.5 rounded-full ${acc.dotClass} transition-transform cursor-pointer ${
-                      accentId === acc.id ? 'ring-2 ring-white scale-110' : 'opacity-50 hover:opacity-100'
+                      accentId === acc.id
+                        ? isDark
+                          ? 'ring-2 ring-white scale-110'
+                          : 'ring-2 ring-[#0d0d10] scale-110'
+                        : 'opacity-50 hover:opacity-100'
                     }`}
                   />
                 ))}
@@ -180,14 +189,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <button
                 onClick={onToggleTheme}
                 title="Switch Dark / Light Mode"
-                className="p-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white transition-colors cursor-pointer"
+                className={`p-2 rounded-full border transition-colors cursor-pointer ${
+                  isDark ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white' : 'bg-black/[0.05] hover:bg-black/10 border-black/15 text-[#0d0d10]'
+                }`}
               >
                 {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
               </button>
 
               <button
                 onClick={handleEnterClick}
-                className="px-4 py-2 rounded-full bg-white text-black hover:bg-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
+                }`}
               >
                 {user ? (
                   <>
@@ -204,101 +217,151 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </header>
 
-          {/* Centerpiece Minimalist Editorial Copy & Dual Stream Cards */}
-          <div className="relative z-10 px-6 sm:px-10 py-12 sm:py-16 text-center max-w-4xl mx-auto space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.07] border border-white/15 text-[10px] font-mono uppercase tracking-[0.2em] text-white/75">
-              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: activeAccent.hex }} />
-              Dual-Stream Engineering &amp; Civil CAD Studio
+          {/* Above-the-Fold 2-Column Hero Stage */}
+          <div className="relative z-10 px-5 sm:px-8 py-6 lg:py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center my-auto">
+            {/* Left Column: Headline + Value Prop + Dual Stream Cards */}
+            <div className="lg:col-span-7 space-y-5">
+              <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-cad-mono uppercase tracking-[0.2em] ${
+                isDark ? 'bg-white/[0.07] border-white/15 text-white/75' : 'bg-black/[0.04] border-black/15 text-zinc-700'
+              }`}>
+                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: resolvedAccent.hex }} />
+                Browser-Native 3D &amp; 2D CAD Workbench
+              </div>
+
+              <h1 className="text-3xl sm:text-5xl xl:text-[54px] font-semibold tracking-[-0.04em] leading-[1.04]">
+                Precision 3D, Orthographic &amp; Civil CAD.
+              </h1>
+
+              <p className={`text-sm sm:text-[15px] max-w-xl leading-relaxed ${isDark ? 'text-white/65' : 'text-zinc-600'}`}>
+                Unite university B.Tech Engineering Graphics (ISO 128 First-Angle) with a complete builders &amp; structural CAD workspace — live in your browser.
+              </p>
+
+              {/* Dual-Stream Entry Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                {/* Card 1: Academic Stream */}
+                <div className={`p-4 rounded-2xl border transition-all flex flex-col justify-between space-y-3 group ${
+                  isDark ? 'bg-white/[0.05] hover:bg-white/[0.08] border-white/12' : 'bg-black/[0.03] hover:bg-black/[0.05] border-black/10'
+                }`}>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className={`text-[10px] font-cad-mono uppercase tracking-wider font-semibold ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
+                        Academic Stream
+                      </span>
+                      <span className="text-[10px] opacity-55 font-cad-mono">24EST1004-C</span>
+                    </div>
+                    <h2 className="text-base font-semibold transition-colors">
+                      B.Tech Graphics Lab
+                    </h2>
+                    <ul className={`space-y-1 text-[11px] ${isDark ? 'text-white/65' : 'text-zinc-600'}`}>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`} />
+                        <span>ISO 128 First-Angle FV / TV / SV</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`} />
+                        <span>Live X/Y/Z Section Cuts &amp; CSG Solids</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`} />
+                        <span>Line Traces, Planometric &amp; DXF/PDF</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={onOpenStudio}
+                      className={`px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm whitespace-nowrap ${
+                        isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
+                      }`}
+                    >
+                      <span>Launch Academic Studio</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleEnterClick}
+                      className={`px-3 py-2 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                        isDark ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-black/[0.06] hover:bg-black/10 text-[#0d0d10]'
+                      }`}
+                    >
+                      {user ? 'Hub' : 'Sign In'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Card 2: Professional Stream */}
+                <div className={`p-4 rounded-2xl border transition-all flex flex-col justify-between space-y-3 group ${
+                  isDark ? 'bg-sky-500/[0.08] hover:bg-sky-500/[0.13] border-sky-400/25' : 'bg-sky-500/[0.07] hover:bg-sky-500/[0.11] border-sky-600/25'
+                }`}>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className={`text-[10px] font-cad-mono uppercase tracking-wider font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                        Professional Stream
+                      </span>
+                      <span className={`text-[10px] font-cad-mono px-2 py-0.5 rounded-full font-bold ${
+                        isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-600/15 text-sky-800'
+                      }`}>
+                        7 PRO TOOLS
+                      </span>
+                    </div>
+                    <h2 className="text-base font-semibold transition-colors">
+                      Builders &amp; Civil CAD Hub
+                    </h2>
+                    <ul className={`space-y-1 text-[11px] ${isDark ? 'text-white/65' : 'text-zinc-600'}`}>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                        <span>2D/3D Floor Plans &amp; 1/2/3BHK Presets</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                        <span>RCC Column Grids, Stairs &amp; Sections</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                        <span>MEP, FAR Compliance, BOQ &amp; GFC DXF</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={onOpenProDashboard || handleEnterClick}
+                      className="px-4 py-2 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg shadow-sky-500/20 whitespace-nowrap"
+                    >
+                      <Building2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Open Pro Builders Hub</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <h1 className="text-4xl sm:text-6xl font-semibold tracking-[-0.04em] leading-[1.04] text-white">
-              Precision 3D, Orthographic &amp; Civil CAD.
-            </h1>
-
-            <p className="text-sm sm:text-base text-white/65 max-w-xl mx-auto leading-relaxed">
-              VectorDesk unites academic B.Tech Engineering Graphics (ISO 128) with a dedicated professional CAD suite for builders, architects, and civil engineers.
-            </p>
-
-            {/* Dual Stream Selection Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left pt-2 max-w-2xl mx-auto">
-              {/* Card 1: Academic Stream */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.08] border border-white/10 transition-all flex flex-col justify-between space-y-3 group">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-sky-400 font-semibold">
-                      Academic Stream
-                    </span>
-                    <span className="text-[10px] opacity-50 font-mono">24EST1004-C</span>
-                  </div>
-                  <h3 className="text-base font-semibold text-white mt-1 group-hover:text-sky-300 transition-colors">
-                    B.Tech Graphics Lab
-                  </h3>
-                  <p className="text-xs text-white/60 mt-1 leading-relaxed">
-                    ISO 128 First-Angle projections, Line Solvers, Planometric Solids, CSG Booleans, and Title Block sheet exports.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={handleEnterClick}
-                    className="px-3.5 py-1.5 rounded-full bg-white text-black hover:bg-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
-                  >
-                    <span>Enter Lab</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenStudio}
-                    className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-all cursor-pointer"
-                  >
-                    3D View
-                  </button>
-                </div>
-              </div>
-
-              {/* Card 2: Professional Stream */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-sky-500/[0.08] hover:bg-sky-500/[0.12] border border-sky-500/25 transition-all flex flex-col justify-between space-y-3 group">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">
-                      Professional Stream
-                    </span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-sky-500/20 text-sky-300 font-bold">
-                      NEW v4.0
-                    </span>
-                  </div>
-                  <h3 className="text-base font-semibold text-white mt-1 group-hover:text-emerald-300 transition-colors">
-                    Builders &amp; Civil CAD Hub
-                  </h3>
-                  <p className="text-xs text-white/60 mt-1 leading-relaxed">
-                    2D/3D Floor Plans, RCC Column Grids, Dog-Legged Stairs, Elevation/Section, MEP Overlays, FAR &amp; BOQ Schedules.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={onOpenProDashboard || handleEnterClick}
-                    className="px-3.5 py-1.5 rounded-full bg-sky-500 hover:bg-sky-400 text-white dark:text-black text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg shadow-sky-500/20"
-                  >
-                    <Building2 className="w-3.5 h-3.5" />
-                    <span>Launch Pro Hub</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+            {/* Right Column: Live Interactive 3D Hero Stage (Sleek CAD Screen Card) */}
+            <div className="lg:col-span-5">
+              <HeroProjectionStage
+                accentHex={activeAccent.hex}
+                accentGlow={activeAccent.glow}
+                onLaunchSolid={onSelectSolidAndOpen}
+              />
             </div>
           </div>
 
           {/* Quiet Minimalist Footer Bar */}
-          <div className="relative z-10 px-6 sm:px-10 py-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-[10px] font-mono text-white/50">
+          <div className={`relative z-10 px-5 sm:px-8 py-3.5 border-t flex flex-wrap items-center justify-between gap-3 text-[10px] font-cad-mono ${
+            isDark ? 'border-white/10 text-white/50' : 'border-black/10 text-zinc-500'
+          }`}>
             <span className="flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5" />
-              VECTORDESK v4.0.0
+              VECTORDESK v4.1.5
             </span>
             <span ref={coordRef} className="tabular-nums">
               X 210 • Y 148 MM
             </span>
-            <span>DXF • SVG • PDF • STL</span>
+            <span>DXF (R12) • SVG • PDF • CSV • STL</span>
           </div>
         </section>
       </div>

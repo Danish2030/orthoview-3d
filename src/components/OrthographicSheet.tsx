@@ -67,13 +67,13 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
   return (
     <div
       id="orthographic-sheet-container"
-      className={`relative w-full h-full p-3 flex flex-col select-none transition-colors duration-200 ${
+      className={`relative w-full h-full min-h-0 p-2 sm:p-3 flex flex-col select-none transition-colors duration-200 ${
         isDark ? 'bg-transparent' : 'bg-transparent'
       }`}
     >
       {/* Outer ISO A3 Technical Drawing Sheet Border with Zone Coordinates */}
       <div
-        className={`relative flex-1 rounded-[24px] border overflow-hidden flex flex-col shadow-xl transition-colors duration-200 ${
+        className={`relative flex-1 min-h-0 rounded-[20px] sm:rounded-[24px] border overflow-hidden flex flex-col shadow-xl transition-colors duration-200 ${
           isDark
             ? 'bg-[#0b0b0e] border-white/15'
             : 'bg-[#fafafb] border-black/15'
@@ -81,13 +81,13 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
       >
         {/* ISO Standard Zone Coordinate Bar (Top: 1 - 8) + Interactive Dimension Badges */}
         <div
-          className={`h-6 border-b flex items-center justify-between px-2 text-[9px] font-bold ${
+          className={`min-h-6 py-0.5 shrink-0 border-b flex flex-wrap items-center justify-between gap-1 px-2 text-[9px] font-bold ${
             isDark
               ? 'bg-white/[0.03] border-white/10 text-zinc-500'
               : 'bg-black/[0.03] border-black/10 text-zinc-500'
           }`}
         >
-          <div className="grid grid-cols-8 flex-1 max-w-[320px] text-center">
+          <div className="grid grid-cols-8 flex-1 min-w-[160px] max-w-[320px] text-center">
             {['1', '2', '3', '4', '5', '6', '7', '8'].map((zone) => (
               <div key={zone} className="border-r border-current/10 last:border-r-0">
                 {zone}
@@ -95,7 +95,7 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 text-[10px]">
+          <div className="flex flex-wrap items-center gap-1 text-[10px] font-cad-mono tabular-nums">
             <button
               type="button"
               onMouseEnter={() => onHoverTarget?.('length')}
@@ -136,10 +136,10 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
         </div>
 
         {/* Inner Sheet Area with Left/Right Zone Coordinate Margins */}
-        <div className="relative flex-1 flex overflow-hidden">
+        <div className="relative flex-1 min-h-0 flex overflow-hidden">
           {/* Left Zone Coordinates (A - D) */}
           <div
-            className={`w-5 border-r flex flex-col justify-around text-[9px] font-bold items-center text-center ${
+            className={`w-5 shrink-0 border-r flex flex-col justify-around text-[9px] font-bold items-center text-center ${
               isDark
                 ? 'bg-white/[0.03] border-white/10 text-zinc-500'
                 : 'bg-black/[0.03] border-black/10 text-zinc-500'
@@ -151,7 +151,7 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
           </div>
 
           {/* Main 2x2 Orthographic Quadrant Drawing Workspace */}
-          <div className="relative flex-1 grid grid-cols-2 grid-rows-2">
+          <div className="relative flex-1 min-h-0 grid grid-cols-2 grid-rows-2 overflow-hidden">
             {/* Quadrant 1 (Top-Left): FRONT VIEW (Elevation on VP) */}
             <div
               onMouseEnter={() => onHoverTarget?.('fv')}
@@ -241,30 +241,35 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
 
             {/* Quadrant 4 (Bottom-Right): AutoCAD Isometric View + College Lab Title Block */}
             <div
-              className={`relative p-2.5 flex flex-col justify-between overflow-hidden ${
+              className={`relative p-1.5 sm:p-2.5 flex flex-col justify-between overflow-hidden min-h-0 ${
                 isDark ? 'bg-[#0b0b0e]' : 'bg-[#fafafb]'
               }`}
             >
-              {/* Toggle pill for Isometric vs Miter */}
-              <div className="absolute top-2 right-2.5 z-20 flex items-center gap-1 p-0.5 rounded-full glass-pill text-[9px] font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setQ4Mode('isometric')}
-                  className={`px-2 py-0.5 rounded-full cursor-pointer ${
-                    q4Mode === 'isometric' ? 'glass-pill-active' : 'opacity-60'
-                  }`}
-                >
-                  Isometric
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQ4Mode('miter')}
-                  className={`px-2 py-0.5 rounded-full cursor-pointer ${
-                    q4Mode === 'miter' ? 'glass-pill-active' : 'opacity-60'
-                  }`}
-                >
-                  45° Miter
-                </button>
+              {/* Non-overlapping Q4 Header Strip */}
+              <div className="shrink-0 flex items-center justify-between gap-1 pb-1 px-0.5 z-20">
+                <span className="text-[9px] font-semibold uppercase tracking-wider opacity-50 hidden sm:inline">
+                  Q4 • 3D / Depth
+                </span>
+                <div className="flex items-center gap-1 p-0.5 rounded-full glass-pill text-[9px] font-semibold ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setQ4Mode('isometric')}
+                    className={`px-2 py-0.5 rounded-full cursor-pointer ${
+                      q4Mode === 'isometric' ? 'glass-pill-active' : 'opacity-60'
+                    }`}
+                  >
+                    Isometric
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQ4Mode('miter')}
+                    className={`px-2 py-0.5 rounded-full cursor-pointer ${
+                      q4Mode === 'miter' ? 'glass-pill-active' : 'opacity-60'
+                    }`}
+                  >
+                    45° Miter
+                  </button>
+                </div>
               </div>
 
               <div className="relative flex-1 min-h-0 overflow-hidden">

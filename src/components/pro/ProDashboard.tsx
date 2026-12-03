@@ -19,8 +19,10 @@ import {
 import { ProModuleId, ProProjectState } from '../../types/pro';
 import { ThemeMode, UserProfile } from '../../types';
 import { AccentId, ACCENT_THEMES } from '../../utils/accentTheme';
-import { formatArea } from '../../utils/proUnits';
-import { exportProjectAsDxf, exportGfcSvgSheetFile } from '../../utils/proExport';
+import { formatArea, formatVolume } from '../../utils/proUnits';
+import { computeBuildingMetrics } from '../../utils/proMetrics';
+import { computeBoqTakeoff, exportProjectAsDxf, exportGfcSvgSheetFile } from '../../utils/proExport';
+import { ToastItem } from '../ToastHost';
 
 interface ProDashboardProps {
   project: ProProjectState;
@@ -33,6 +35,7 @@ interface ProDashboardProps {
   onBackToMainDashboard?: () => void;
   onBackToHome?: () => void;
   onOpenModule: (moduleId: ProModuleId) => void;
+  onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
 
 
@@ -132,56 +135,28 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
   onBackToMainDashboard,
   onBackToHome,
   onOpenModule,
+  onToast,
 }) => {
   const handleBack = onBackToMainDashboard || onBackToHome;
   const isDark = theme === 'blueprint';
   const [isEditingName, setIsEditingName] = useState(false);
   const [projNameInput, setProjNameInput] = useState(project.name);
 
-  // Compute live KPI metrics from project state
+  // Compute live KPI metrics from single source of truth (matches FloorPlan, Site/FAR, BOQ)
   const kpis = useMemo(() => {
-    let carpet = 0;
-    let minx = Infinity;
-    let miny = Infinity;
-    let maxx = -Infinity;
-    let maxy = -Infinity;
-
-    for (const r of project.rooms) {
-      const intW = Math.max(0, r.width - 2 * r.wallExtMm);
-      const intD = Math.max(0, r.depth - 2 * r.wallExtMm);
-      carpet += (intW * intD) / 1000000;
-
-      minx = Math.min(minx, r.x);
-      miny = Math.min(miny, r.y);
-      maxx = Math.max(maxx, r.x + r.width);
-      maxy = Math.max(maxy, r.y + r.depth);
-    }
-
-    const totalWidth = maxx - (minx === Infinity ? 0 : minx);
-    const totalDepth = maxy - (miny === Infinity ? 0 : miny);
-    const builtUp = (totalWidth * totalDepth) / 1000000;
-
-    // Site / FAR
-    const plotAreaSqM = (project.sitePlot.plotWidthMm * project.sitePlot.plotDepthMm) / 1000000;
-    const bW = Math.max(0, project.sitePlot.plotWidthMm - project.sitePlot.setbackLeftMm - project.sitePlot.setbackRightMm);
-    const bD = Math.max(0, project.sitePlot.plotDepthMm - project.sitePlot.setbackFrontMm - project.sitePlot.setbackRearMm);
-    const footprintSqM = (bW * bD) / 1000000;
-    const coveragePct = plotAreaSqM > 0 ? (footprintSqM / plotAreaSqM) * 100 : 0;
-    const achievedFar = plotAreaSqM > 0 ? (footprintSqM * project.sitePlot.proposedFloors) / plotAreaSqM : 0;
-
-    // Estimated Concrete
-    const slabVol = builtUp * ((project.buildingLevels.slabThicknessMm || 125) / 1000);
-    const totalConcreteCuM = slabVol + project.columnGrid.columns.length * 1.8;
-
+    const metrics = computeBuildingMetrics(project);
+    const takeoff = computeBoqTakeoff(project);
     const latestRev = project.gfcMeta.revisions[project.gfcMeta.revisions.length - 1] || { rev: 'R2', status: 'GFC' };
 
     return {
-      carpetAreaSqM: carpet,
-      builtUpAreaSqM: builtUp,
-      plotAreaSqM,
-      coveragePct,
-      achievedFar,
-      totalConcreteCuM,
+      numFloors: metrics.numFloors,
+      carpetAreaSqM: metrics.totalCarpetAreaSqM,
+      builtUpAreaSqM: metrics.totalBuiltUpAreaSqM,
+      builtUpPerFloorSqM: metrics.builtUpPerFloorSqM,
+      plotAreaSqM: metrics.plotAreaSqM,
+      coveragePct: metrics.groundCoveragePct,
+      achievedFar: metrics.actualPlanFar,
+      totalConcreteCuM: takeoff.totalConcreteCuM,
       latestRev,
     };
   }, [project]);
@@ -266,23 +241,23 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       }`}
     >
       {/* Top Professional Navigation Header */}
-      <header className="h-16 px-4 sm:px-8 border-b glass-panel flex items-center justify-between gap-4 z-30">
-        <div className="flex items-center gap-3">
+      <header className="min-h-16 py-2 px-4 sm:px-8 border-b glass-panel flex flex-wrap items-center justify-between gap-3 z-30 shrink-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button
             onClick={handleBack}
-            className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer hover:border-current/30"
+            className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer hover:border-current/30 shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Main Dashboard</span>
           </button>
 
-          <div className="h-5 w-[1px] bg-current opacity-15" />
+          <div className="h-5 w-[1px] bg-current opacity-15 shrink-0" />
 
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-white shadow-md">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-white shadow-md shrink-0">
               <Building2 className="w-4 h-4" />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
               {isEditingName ? (
                 <div className="flex items-center gap-1">
                   <input
@@ -290,22 +265,22 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                     value={projNameInput}
                     onChange={(e) => setProjNameInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSaveProjectName()}
-                    className="px-2 py-0.5 rounded-lg border border-current/25 bg-transparent text-sm font-bold"
+                    className="px-2 py-0.5 rounded-lg border border-current/25 bg-transparent text-sm font-bold glass-input"
                     autoFocus
                   />
-                  <button onClick={handleSaveProjectName} className="p-1 rounded-full text-emerald-400 cursor-pointer">
+                  <button onClick={handleSaveProjectName} className="p-1 rounded-full text-emerald-600 dark:text-emerald-400 cursor-pointer">
                     <Check className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-sm sm:text-base tracking-tight">{project.name}</span>
-                  <button onClick={() => setIsEditingName(true)} className="opacity-40 hover:opacity-100 cursor-pointer">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-bold text-sm sm:text-base tracking-tight truncate">{project.name}</span>
+                  <button onClick={() => setIsEditingName(true)} title="Rename project" className="opacity-45 hover:opacity-100 cursor-pointer shrink-0">
                     <Edit2 className="w-3 h-3" />
                   </button>
                 </div>
               )}
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-hex)] font-mono font-bold">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-hex)] font-cad-mono font-bold shrink-0">
                 PRO BUILDER
               </span>
             </div>
@@ -313,7 +288,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
         </div>
 
         {/* Right Settings Strip */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Unit System Toggle (Metric <-> Imperial) */}
           <div className="p-0.5 rounded-full glass-pill flex items-center text-[11px] font-semibold">
             <button
@@ -322,7 +297,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                 project.unitSystem === 'metric' ? 'glass-pill-active' : 'opacity-60 hover:opacity-100'
               }`}
             >
-              Metric (m/mm)
+              Metric
             </button>
             <button
               onClick={() => onUpdateProject({ ...project, unitSystem: 'imperial' })}
@@ -330,7 +305,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                 project.unitSystem === 'imperial' ? 'glass-pill-active' : 'opacity-60 hover:opacity-100'
               }`}
             >
-              Imperial (ft-in)
+              Imperial
             </button>
           </div>
 
@@ -354,6 +329,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           {/* Dark / Light Toggle */}
           <button
             onClick={onToggleTheme}
+            title={isDark ? 'Switch to Paper (Light)' : 'Switch to Blueprint (Dark)'}
             className="w-8 h-8 rounded-full glass-pill flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer"
           >
             {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-zinc-700" />}
@@ -362,36 +338,40 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       </header>
 
       {/* Main Body */}
-      <main className="flex-1 max-w-[1400px] w-full mx-auto p-4 sm:p-8 space-y-6 overflow-y-auto custom-scrollbar">
+      <main className="flex-1 min-h-0 max-w-[1400px] w-full mx-auto p-4 sm:p-8 space-y-6 overflow-y-auto custom-scrollbar">
         {/* KPI Strip */}
         <section className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
             <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Built-Up Area</span>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--accent-hex)] font-mono">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--accent-hex)] font-cad-mono tabular-nums">
                 {formatArea(kpis.builtUpAreaSqM, project.unitSystem)}
               </span>
-              <span className="block text-[10px] opacity-50 mt-0.5">Total plinth footprint</span>
+              <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums">
+                {kpis.numFloors > 1
+                  ? `${kpis.numFloors} storeys • ${formatArea(kpis.builtUpPerFloorSqM, project.unitSystem)}/flr`
+                  : 'Total gross floor area'}
+              </span>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
             <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Carpet Area</span>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight font-mono">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums">
                 {formatArea(kpis.carpetAreaSqM, project.unitSystem)}
               </span>
-              <span className="block text-[10px] opacity-50 mt-0.5">Internal usable space</span>
+              <span className="block text-[10px] opacity-55 mt-0.5">Internal usable space</span>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
             <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Site FAR Index</span>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight font-mono text-emerald-400">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                 {kpis.achievedFar.toFixed(2)}
               </span>
-              <span className="block text-[10px] opacity-50 mt-0.5">
+              <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums">
                 Coverage: {kpis.coveragePct.toFixed(1)}% (Max {project.sitePlot.maxGroundCoveragePct}%)
               </span>
             </div>
@@ -400,44 +380,50 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
             <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Est. Concrete</span>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight font-mono">
-                {kpis.totalConcreteCuM.toFixed(1)} m³
+              <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums">
+                {formatVolume(kpis.totalConcreteCuM, project.unitSystem)}
               </span>
-              <span className="block text-[10px] opacity-50 mt-0.5">Footings + Columns + Slabs</span>
+              <span className="block text-[10px] opacity-55 mt-0.5">Footings + Columns + Slabs</span>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between col-span-2 md:col-span-1">
             <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Release Status</span>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight font-mono text-rose-400">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono text-rose-600 dark:text-rose-400">
                 {kpis.latestRev.rev} ({kpis.latestRev.status})
               </span>
-              <span className="block text-[10px] opacity-50 mt-0.5">IS / AIA GFC Compliant</span>
+              <span className="block text-[10px] opacity-55 mt-0.5">IS / AIA GFC Compliant</span>
             </div>
           </div>
         </section>
 
         {/* 7 Professional Builders Modules Grid */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-lg sm:text-xl font-bold tracking-tight">Professional Drawing &amp; Engineering Studios</h2>
               <p className="text-xs opacity-60">Complete architectural, structural, MEP, and estimation suites</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
-                onClick={() => exportProjectAsDxf(project)}
+                onClick={() => {
+                  exportProjectAsDxf(project);
+                  onToast?.({ title: 'DXF exported', detail: `${project.name}.dxf`, tone: 'success' });
+                }}
                 className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-current/30"
               >
-                <Download className="w-3.5 h-3.5 text-sky-400" />
+                <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                 <span>Export .DXF</span>
               </button>
               <button
-                onClick={() => exportGfcSvgSheetFile(project, '<text x="100" y="100">GFC SHEET</text>', project.name)}
+                onClick={() => {
+                  exportGfcSvgSheetFile(project, 'floor-plan');
+                  onToast?.({ title: 'GFC Sheet downloaded', detail: 'Floor plan ISO sheet (.svg)', tone: 'success' });
+                }}
                 className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-current/30"
               >
-                <Printer className="w-3.5 h-3.5 text-emerald-400" />
+                <Printer className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>GFC Sheet</span>
               </button>
             </div>

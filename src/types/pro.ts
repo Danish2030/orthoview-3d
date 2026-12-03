@@ -374,6 +374,98 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
 };
 
 
+const finiteNum = (val: unknown, fallback: number, min = -Infinity, max = Infinity): number => {
+  const n = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+};
+
+/**
+ * Generates an aligned RCC column grid & footing layout directly from active floor plan rooms.
+ */
+export function buildColumnGridFromRooms(rooms: ProRoom[], existing?: Partial<ColumnGridConfig>): ColumnGridConfig {
+  const safeRooms = rooms.length > 0 ? rooms : DEFAULT_PRO_PROJECT.rooms;
+  const xsSet = new Set<number>();
+  const ysSet = new Set<number>();
+
+  for (const r of safeRooms) {
+    xsSet.add(Math.round(r.x));
+    xsSet.add(Math.round(r.x + r.width));
+    ysSet.add(Math.round(r.y));
+    ysSet.add(Math.round(r.y + r.depth));
+  }
+
+  // Collapse lines closer than 700mm to avoid redundant congested columns
+  const collapseCoords = (sorted: number[]): number[] => {
+    const out: number[] = [];
+    for (const v of sorted) {
+      if (out.length === 0 || v - out[out.length - 1] >= 700) {
+        out.push(v);
+      }
+    }
+    return out;
+  };
+
+  const xs = collapseCoords(Array.from(xsSet).sort((a, b) => a - b));
+  const ys = collapseCoords(Array.from(ysSet).sort((a, b) => a - b));
+
+  const xLabels = xs.map((_, i) => String.fromCharCode(65 + (i % 26)));
+  const yLabels = ys.map((_, i) => String(i + 1));
+
+  const xSpans: { label: string; spanMm: number }[] = [];
+  for (let i = 0; i < xs.length - 1; i++) {
+    xSpans.push({ label: `${xLabels[i]}-${xLabels[i + 1]}`, spanMm: xs[i + 1] - xs[i] });
+  }
+
+  const ySpans: { label: string; spanMm: number }[] = [];
+  for (let i = 0; i < ys.length - 1; i++) {
+    ySpans.push({ label: `${yLabels[i]}-${yLabels[i + 1]}`, spanMm: ys[i + 1] - ys[i] });
+  }
+
+  const columns: ColumnItem[] = [];
+  let colIdx = 1;
+  for (let yi = 0; yi < ys.length; yi++) {
+    for (let xi = 0; xi < xs.length; xi++) {
+      const gx = xs[xi];
+      const gy = ys[yi];
+      // Place columns near any room corner (within tolerance) so open overhangs aren't needlessly studded
+      const touchesRoomCorner = safeRooms.some(
+        (r) =>
+          (Math.abs(r.x - gx) <= 750 || Math.abs(r.x + r.width - gx) <= 750) &&
+          (Math.abs(r.y - gy) <= 750 || Math.abs(r.y + r.depth - gy) <= 750)
+      );
+      if (!touchesRoomCorner) continue;
+
+      const isInterior = xi > 0 && xi < xs.length - 1 && yi > 0 && yi < ys.length - 1;
+      columns.push({
+        id: `c${colIdx++}`,
+        gridX: xLabels[xi],
+        gridY: yLabels[yi],
+        x: gx,
+        y: gy,
+        widthMm: 230,
+        depthMm: 450,
+        footingType: 'isolated',
+        footingWidthMm: isInterior ? 1650 : 1500,
+        footingLengthMm: isInterior ? 1650 : 1500,
+        mainBarsCount: isInterior ? 8 : 6,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      });
+    }
+  }
+
+  return {
+    xSpans: xSpans.length > 0 ? xSpans : DEFAULT_PRO_PROJECT.columnGrid.xSpans,
+    ySpans: ySpans.length > 0 ? ySpans : DEFAULT_PRO_PROJECT.columnGrid.ySpans,
+    columns: columns.length > 0 ? columns : DEFAULT_PRO_PROJECT.columnGrid.columns,
+    showPlinthBeam: typeof existing?.showPlinthBeam === 'boolean' ? existing.showPlinthBeam : true,
+    beamWidthMm: finiteNum(existing?.beamWidthMm, 230, 150, 450),
+    beamDepthMm: finiteNum(existing?.beamDepthMm, 380, 200, 750),
+  };
+}
+
 export function sanitizeProProject(raw: unknown): ProProjectState {
   if (!raw || typeof raw !== 'object') {
     return DEFAULT_PRO_PROJECT;
@@ -395,30 +487,160 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
       ? obj.activeLayerIds.filter((id): id is CadLayerId => validLayerIds.has(id))
       : DEFAULT_PRO_PROJECT.activeLayerIds;
 
-  const rooms =
+  const rooms: ProRoom[] =
     Array.isArray(obj.rooms) && obj.rooms.length > 0
-      ? obj.rooms.map((r, idx) => ({
-          ...DEFAULT_PRO_PROJECT.rooms[0],
-          ...r,
-          id: r?.id || `room-recovered-${idx + 1}`,
-          doors: Array.isArray(r?.doors) ? r.doors : [],
-          windows: Array.isArray(r?.windows) ? r.windows : [],
-        }))
+      ? obj.rooms.map((r, idx) => {
+          const width = finiteNum(r?.width, 3600, 900, 30000);
+          const depth = finiteNum(r?.depth, 3000, 900, 30000);
+          return {
+            ...DEFAULT_PRO_PROJECT.rooms[0],
+            ...r,
+            id: typeof r?.id === 'string' && r.id ? r.id : `room-recovered-${idx + 1}`,
+            name: typeof r?.name === 'string' && r.name ? r.name : `Room ${idx + 1}`,
+            x: finiteNum(r?.x, 0, -50000, 50000),
+            y: finiteNum(r?.y, 0, -50000, 50000),
+            width,
+            depth,
+            wallExtMm: finiteNum(r?.wallExtMm, 230, 75, 600),
+            wallIntMm: finiteNum(r?.wallIntMm, 115, 75, 450),
+            doors: Array.isArray(r?.doors)
+              ? r.doors.map((d, di) => ({
+                  id: d?.id || `d-rec-${idx}-${di}`,
+                  wall: d?.wall === 'N' || d?.wall === 'S' || d?.wall === 'E' || d?.wall === 'W' ? d.wall : 'S',
+                  offset: finiteNum(d?.offset, 600, 0, 25000),
+                  widthMm: finiteNum(d?.widthMm, 900, 600, 3000),
+                  tag: typeof d?.tag === 'string' && d.tag ? d.tag : `D${di + 1}`,
+                }))
+              : [],
+            windows: Array.isArray(r?.windows)
+              ? r.windows.map((w, wi) => ({
+                  id: w?.id || `w-rec-${idx}-${wi}`,
+                  wall: w?.wall === 'N' || w?.wall === 'S' || w?.wall === 'E' || w?.wall === 'W' ? w.wall : 'N',
+                  offset: finiteNum(w?.offset, 600, 0, 25000),
+                  widthMm: finiteNum(w?.widthMm, 1200, 400, 4000),
+                  sillMm: finiteNum(w?.sillMm, 900, 0, 2100),
+                  heightMm: finiteNum(w?.heightMm, 1200, 400, 2400),
+                  tag: typeof w?.tag === 'string' && w.tag ? w.tag : `W${wi + 1}`,
+                }))
+              : [],
+          };
+        })
       : DEFAULT_PRO_PROJECT.rooms;
 
-  const mepNodes = Array.isArray(obj.mepNodes) ? obj.mepNodes : DEFAULT_PRO_PROJECT.mepNodes;
+  const mepNodes: MepNode[] = Array.isArray(obj.mepNodes)
+    ? obj.mepNodes.map((n, ni) => ({
+        id: typeof n?.id === 'string' && n.id ? n.id : `mep-rec-${ni + 1}`,
+        roomId: typeof n?.roomId === 'string' && n.roomId ? n.roomId : rooms[0].id,
+        type: n?.type || 'light',
+        discipline: n?.discipline === 'plumbing' || n?.discipline === 'hvac' ? n.discipline : 'electrical',
+        x: finiteNum(n?.x, rooms[0].x + 1000, -50000, 50000),
+        y: finiteNum(n?.y, rooms[0].y + 1000, -50000, 50000),
+        tag: typeof n?.tag === 'string' && n.tag ? n.tag : `MEP-${ni + 1}`,
+        specs: typeof n?.specs === 'string' ? n.specs : undefined,
+      }))
+    : DEFAULT_PRO_PROJECT.mepNodes;
 
   const rawCols = obj.columnGrid && typeof obj.columnGrid === 'object' ? obj.columnGrid : undefined;
+  const sanitizedCols: ColumnItem[] =
+    Array.isArray(rawCols?.columns) && rawCols.columns.length > 0
+      ? rawCols.columns.map((c, ci) => ({
+          id: typeof c?.id === 'string' && c.id ? c.id : `c${ci + 1}`,
+          gridX: typeof c?.gridX === 'string' && c.gridX ? c.gridX : 'A',
+          gridY: typeof c?.gridY === 'string' && c.gridY ? c.gridY : '1',
+          x: finiteNum(c?.x, 0, -50000, 50000),
+          y: finiteNum(c?.y, 0, -50000, 50000),
+          widthMm: finiteNum(c?.widthMm, 230, 150, 1200),
+          depthMm: finiteNum(c?.depthMm, 450, 150, 1500),
+          footingType: c?.footingType === 'combined' || c?.footingType === 'raft' ? c.footingType : 'isolated',
+          footingWidthMm: finiteNum(c?.footingWidthMm, 1500, 600, 6000),
+          footingLengthMm: finiteNum(c?.footingLengthMm, 1500, 600, 6000),
+          mainBarsCount: Math.round(finiteNum(c?.mainBarsCount, 6, 4, 16)),
+          mainBarsDiaMm: finiteNum(c?.mainBarsDiaMm, 16, 10, 32),
+          stirrupDiaMm: finiteNum(c?.stirrupDiaMm, 8, 6, 16),
+          stirrupSpacingMm: finiteNum(c?.stirrupSpacingMm, 150, 75, 450),
+        }))
+      : DEFAULT_PRO_PROJECT.columnGrid.columns;
+
   const columnGrid: ColumnGridConfig = {
-    ...DEFAULT_PRO_PROJECT.columnGrid,
-    ...rawCols,
-    columns: Array.isArray(rawCols?.columns) && rawCols.columns.length > 0 ? rawCols.columns : DEFAULT_PRO_PROJECT.columnGrid.columns,
+    xSpans:
+      Array.isArray(rawCols?.xSpans) && rawCols.xSpans.length > 0
+        ? rawCols.xSpans.map((s, si) => ({
+            label: typeof s?.label === 'string' && s.label ? s.label : `X${si + 1}`,
+            spanMm: finiteNum(s?.spanMm, 3500, 500, 20000),
+          }))
+        : DEFAULT_PRO_PROJECT.columnGrid.xSpans,
+    ySpans:
+      Array.isArray(rawCols?.ySpans) && rawCols.ySpans.length > 0
+        ? rawCols.ySpans.map((s, si) => ({
+            label: typeof s?.label === 'string' && s.label ? s.label : `Y${si + 1}`,
+            spanMm: finiteNum(s?.spanMm, 3500, 500, 20000),
+          }))
+        : DEFAULT_PRO_PROJECT.columnGrid.ySpans,
+    columns: sanitizedCols,
+    showPlinthBeam: typeof rawCols?.showPlinthBeam === 'boolean' ? rawCols.showPlinthBeam : true,
+    beamWidthMm: finiteNum(rawCols?.beamWidthMm, 230, 150, 450),
+    beamDepthMm: finiteNum(rawCols?.beamDepthMm, 380, 200, 750),
+  };
+
+  const rawLevels = obj.buildingLevels && typeof obj.buildingLevels === 'object' ? obj.buildingLevels : undefined;
+  const buildingLevels: BuildingLevels = {
+    plinthHeightMm: finiteNum(rawLevels?.plinthHeightMm, DEFAULT_PRO_PROJECT.buildingLevels.plinthHeightMm, 150, 2400),
+    floorHeightMm: finiteNum(rawLevels?.floorHeightMm, DEFAULT_PRO_PROJECT.buildingLevels.floorHeightMm, 2200, 6000),
+    sillLevelMm: finiteNum(rawLevels?.sillLevelMm, DEFAULT_PRO_PROJECT.buildingLevels.sillLevelMm, 0, 2000),
+    lintelLevelMm: finiteNum(rawLevels?.lintelLevelMm, DEFAULT_PRO_PROJECT.buildingLevels.lintelLevelMm, 1800, 3000),
+    slabThicknessMm: finiteNum(rawLevels?.slabThicknessMm, DEFAULT_PRO_PROJECT.buildingLevels.slabThicknessMm, 100, 400),
+    parapetHeightMm: finiteNum(rawLevels?.parapetHeightMm, DEFAULT_PRO_PROJECT.buildingLevels.parapetHeightMm, 300, 1800),
+    numFloors: Math.round(finiteNum(rawLevels?.numFloors, DEFAULT_PRO_PROJECT.buildingLevels.numFloors, 1, 12)),
+  };
+
+  const rawStair = obj.staircase && typeof obj.staircase === 'object' ? obj.staircase : undefined;
+  const staircase: StaircaseConfig = {
+    type:
+      rawStair?.type === 'l-shaped' || rawStair?.type === 'open-well'
+        ? rawStair.type
+        : 'dog-legged',
+    floorHeightMm: finiteNum(rawStair?.floorHeightMm, DEFAULT_PRO_PROJECT.staircase.floorHeightMm, 2000, 6000),
+    riserMm: finiteNum(rawStair?.riserMm, DEFAULT_PRO_PROJECT.staircase.riserMm, 100, 220),
+    treadMm: finiteNum(rawStair?.treadMm, DEFAULT_PRO_PROJECT.staircase.treadMm, 200, 400),
+    flightWidthMm: finiteNum(rawStair?.flightWidthMm, DEFAULT_PRO_PROJECT.staircase.flightWidthMm, 600, 2500),
+    waistSlabMm: finiteNum(rawStair?.waistSlabMm, DEFAULT_PRO_PROJECT.staircase.waistSlabMm, 100, 350),
+    landingWidthMm: finiteNum(rawStair?.landingWidthMm, DEFAULT_PRO_PROJECT.staircase.landingWidthMm, 600, 2500),
+    handrailHeightMm: finiteNum(rawStair?.handrailHeightMm, DEFAULT_PRO_PROJECT.staircase.handrailHeightMm, 750, 1200),
+  };
+
+  const rawSite = obj.sitePlot && typeof obj.sitePlot === 'object' ? obj.sitePlot : undefined;
+  const sitePlot: SitePlotParams = {
+    plotWidthMm: finiteNum(rawSite?.plotWidthMm, DEFAULT_PRO_PROJECT.sitePlot.plotWidthMm, 4000, 100000),
+    plotDepthMm: finiteNum(rawSite?.plotDepthMm, DEFAULT_PRO_PROJECT.sitePlot.plotDepthMm, 4000, 100000),
+    roadWidthMm: finiteNum(rawSite?.roadWidthMm, DEFAULT_PRO_PROJECT.sitePlot.roadWidthMm, 2400, 40000),
+    roadLocation:
+      rawSite?.roadLocation === 'rear' || rawSite?.roadLocation === 'left' || rawSite?.roadLocation === 'right'
+        ? rawSite.roadLocation
+        : 'front',
+    setbackFrontMm: finiteNum(rawSite?.setbackFrontMm, DEFAULT_PRO_PROJECT.sitePlot.setbackFrontMm, 0, 20000),
+    setbackRearMm: finiteNum(rawSite?.setbackRearMm, DEFAULT_PRO_PROJECT.sitePlot.setbackRearMm, 0, 20000),
+    setbackLeftMm: finiteNum(rawSite?.setbackLeftMm, DEFAULT_PRO_PROJECT.sitePlot.setbackLeftMm, 0, 20000),
+    setbackRightMm: finiteNum(rawSite?.setbackRightMm, DEFAULT_PRO_PROJECT.sitePlot.setbackRightMm, 0, 20000),
+    proposedFloors: Math.round(finiteNum(rawSite?.proposedFloors, buildingLevels.numFloors, 1, 20)),
+    maxPermissibleFar: finiteNum(rawSite?.maxPermissibleFar, DEFAULT_PRO_PROJECT.sitePlot.maxPermissibleFar, 0.2, 10),
+    maxGroundCoveragePct: finiteNum(rawSite?.maxGroundCoveragePct, DEFAULT_PRO_PROJECT.sitePlot.maxGroundCoveragePct, 10, 100),
+    northAngleDeg: finiteNum(rawSite?.northAngleDeg, 0, -360, 360),
+  };
+
+  const rawBoq = obj.boqSettings && typeof obj.boqSettings === 'object' ? obj.boqSettings : undefined;
+  const boqSettings: BoqSettings = {
+    brickType: rawBoq?.brickType === 'aac-block' ? 'aac-block' : 'clay-brick',
+    tileSizeMm: rawBoq?.tileSizeMm === 800 ? 800 : 600,
+    concreteGrade: rawBoq?.concreteGrade === 'M20' ? 'M20' : 'M25',
+    steelRateKg: finiteNum(rawBoq?.steelRateKg, DEFAULT_PRO_PROJECT.boqSettings.steelRateKg, 10, 500),
+    cementBagRate: finiteNum(rawBoq?.cementBagRate, DEFAULT_PRO_PROJECT.boqSettings.cementBagRate, 50, 2000),
   };
 
   const rawGfc = obj.gfcMeta && typeof obj.gfcMeta === 'object' ? obj.gfcMeta : undefined;
   const gfcMeta: GfcSheetMeta = {
     ...DEFAULT_PRO_PROJECT.gfcMeta,
     ...rawGfc,
+    northAngle: finiteNum(rawGfc?.northAngle, 0, -360, 360),
     revisions:
       Array.isArray(rawGfc?.revisions) && rawGfc.revisions.length > 0
         ? rawGfc.revisions
@@ -432,24 +654,12 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
     activeLayerIds,
     layers,
     rooms,
-    buildingLevels: {
-      ...DEFAULT_PRO_PROJECT.buildingLevels,
-      ...(obj.buildingLevels && typeof obj.buildingLevels === 'object' ? obj.buildingLevels : {}),
-    },
+    buildingLevels,
     columnGrid,
-    staircase: {
-      ...DEFAULT_PRO_PROJECT.staircase,
-      ...(obj.staircase && typeof obj.staircase === 'object' ? obj.staircase : {}),
-    },
-    sitePlot: {
-      ...DEFAULT_PRO_PROJECT.sitePlot,
-      ...(obj.sitePlot && typeof obj.sitePlot === 'object' ? obj.sitePlot : {}),
-    },
+    staircase,
+    sitePlot,
     mepNodes,
     gfcMeta,
-    boqSettings: {
-      ...DEFAULT_PRO_PROJECT.boqSettings,
-      ...(obj.boqSettings && typeof obj.boqSettings === 'object' ? obj.boqSettings : {}),
-    },
+    boqSettings,
   };
 }

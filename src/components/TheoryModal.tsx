@@ -29,19 +29,21 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <BookOpen className="w-5 h-5 text-sky-400" />
+            <BookOpen className="w-5 h-5 text-sky-500 dark:text-sky-400" />
             <div>
-              <h2 className="text-base font-bold font-mono tracking-tight text-slate-100">
+              <h2 className={`text-base font-bold font-mono tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 FIRST-ANGLE ORTHOGRAPHIC PROJECTION GUIDE
               </h2>
-              <p className="text-xs text-slate-400 font-mono">
+              <p className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                 ISO 128 / BIS SP:46 Engineering Graphics Theory for First-Year B.Tech
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+              isDark ? 'hover:bg-slate-800 text-slate-400 hover:text-white' : 'hover:bg-slate-200 text-slate-500 hover:text-slate-900'
+            }`}
           >
             <X className="w-5 h-5" />
           </button>
@@ -52,18 +54,18 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
           {/* Section 1: Fundamental Principle */}
           <div
             className={`p-4 rounded-xl border ${
-              isDark ? 'bg-sky-950/20 border-sky-800/50' : 'bg-blue-50/50 border-blue-200'
+              isDark ? 'bg-sky-950/20 border-sky-800/50' : 'bg-blue-50/70 border-blue-200'
             }`}
           >
-            <h3 className="text-sm font-bold font-mono text-sky-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-sky-400" />
+            <h3 className="text-sm font-bold font-mono text-sky-600 dark:text-sky-400 uppercase tracking-wider mb-2 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               1. The Golden Rule of First-Angle Projection
             </h3>
             <p className="leading-relaxed">
               In First-Angle Projection, the object is imagined to be situated in the{' '}
-              <strong className="text-sky-400">First Quadrant</strong>:
+              <strong className="text-sky-600 dark:text-sky-400">First Quadrant</strong>:
             </p>
-            <ul className="list-disc list-inside mt-2 space-y-1 font-mono text-xs text-slate-300">
+            <ul className={`list-disc list-inside mt-2 space-y-1 font-mono text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
               <li>
                 <strong>Above</strong> the Horizontal Plane (H.P.)
               </li>
@@ -74,7 +76,7 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
                 The <strong>Object lies BETWEEN the Observer and the Plane of Projection</strong>.
               </li>
             </ul>
-            <p className="mt-3 text-xs text-slate-400">
+            <p className={`mt-3 text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               When the rays of sight strike the object, its shadow or image is cast onto the plane
               behind it. Thus, each view is projected onto the opposite side of the observer!
             </p>

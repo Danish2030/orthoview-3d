@@ -154,19 +154,21 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <Trophy className="w-5 h-5 text-amber-400" />
+            <Trophy className="w-5 h-5 text-amber-500" />
             <div>
-              <h2 className="text-base font-bold font-mono tracking-tight text-slate-100">
+              <h2 className={`text-base font-bold font-mono tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 B.TECH ENGINEERING GRAPHICS QUIZ
               </h2>
-              <p className="text-xs text-slate-400 font-mono">
+              <p className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                 First-Angle Projection & Technical Drawing Conventions
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+              isDark ? 'hover:bg-slate-800 text-slate-400 hover:text-white' : 'hover:bg-slate-200 text-slate-500 hover:text-slate-900'
+            }`}
           >
             <X className="w-5 h-5" />
           </button>
@@ -178,7 +180,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
             <>
               {/* Progress Bar */}
               <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-mono text-slate-400">
+                <div className={`flex justify-between text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                   <span>
                     Question {currentIdx + 1} of {QUESTIONS.length}
                   </span>
@@ -186,9 +188,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                     Answered: {Object.keys(selectedAnswers).length} / {QUESTIONS.length}
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div className={`w-full h-2 rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
                   <div
-                    className="h-full bg-sky-400 transition-all duration-300"
+                    className="h-full bg-sky-500 transition-all duration-300"
                     style={{
                       width: `${((currentIdx + 1) / QUESTIONS.length) * 100}%`,
                     }}
@@ -202,10 +204,10 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                   isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-50 border-slate-200'
                 }`}
               >
-                <div className="text-xs font-mono font-bold text-sky-400 uppercase tracking-wider mb-1">
+                <div className="text-xs font-mono font-bold text-sky-500 dark:text-sky-400 uppercase tracking-wider mb-1">
                   Question #{q.id}
                 </div>
-                <h3 className="text-sm font-semibold leading-relaxed text-slate-100">{q.question}</h3>
+                <h3 className={`text-sm font-semibold leading-relaxed ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{q.question}</h3>
               </div>
 
               {/* Options */}
@@ -277,7 +279,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                 <button
                   disabled={currentIdx === 0}
                   onClick={() => setCurrentIdx((prev) => Math.max(0, prev - 1))}
-                  className="px-3 py-1.5 rounded-lg border border-slate-700 text-xs font-mono text-slate-400 hover:text-white disabled:opacity-30"
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-mono disabled:opacity-30 cursor-pointer ${
+                    isDark ? 'border-slate-700 text-slate-300 hover:text-white' : 'border-slate-300 text-slate-700 hover:text-black'
+                  }`}
                 >
                   Previous
                 </button>
@@ -285,7 +289,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                 {currentIdx < QUESTIONS.length - 1 ? (
                   <button
                     onClick={() => setCurrentIdx((prev) => Math.min(QUESTIONS.length - 1, prev + 1))}
-                    className="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs font-mono flex items-center gap-1"
+                    className="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white dark:text-slate-950 font-bold text-xs font-mono flex items-center gap-1 cursor-pointer"
                   >
                     <span>Next Question</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -293,7 +297,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                 ) : (
                   <button
                     onClick={() => setShowResults(true)}
-                    className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs font-mono flex items-center gap-1"
+                    className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white dark:text-slate-950 font-bold text-xs font-mono flex items-center gap-1 cursor-pointer"
                   >
                     <span>View Score Card</span>
                     <Trophy className="w-3.5 h-3.5" />
@@ -304,13 +308,13 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
           ) : (
             /* Results Screen */
             <div className="text-center py-6 space-y-4">
-              <div className="w-16 h-16 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center mx-auto">
+              <div className="w-16 h-16 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-500 flex items-center justify-center mx-auto">
                 <Trophy className="w-8 h-8" />
               </div>
 
               <div>
-                <h3 className="text-xl font-bold font-mono text-slate-100">QUIZ COMPLETE!</h3>
-                <p className="text-xs text-slate-400 font-mono mt-1">
+                <h3 className={`text-xl font-bold font-mono ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>QUIZ COMPLETE!</h3>
+                <p className={`text-xs font-mono mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                   You scored {calculateScore()} out of {QUESTIONS.length} points
                 </p>
               </div>
@@ -318,8 +322,12 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
               <div
                 className={`p-4 rounded-xl border inline-block min-w-[280px] font-mono ${
                   calculateScore() >= 4
-                    ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
-                    : 'bg-amber-950/30 border-amber-500/40 text-amber-300'
+                    ? isDark
+                      ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
+                      : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                    : isDark
+                      ? 'bg-amber-950/30 border-amber-500/40 text-amber-300'
+                      : 'bg-amber-50 border-amber-300 text-amber-800'
                 }`}
               >
                 <div className="text-2xl font-bold">
@@ -337,14 +345,16 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
               <div className="flex items-center justify-center gap-3 pt-4">
                 <button
                   onClick={resetQuiz}
-                  className="px-4 py-2 rounded-lg border border-slate-700 text-xs font-mono text-slate-300 hover:bg-slate-800 flex items-center gap-1.5"
+                  className={`px-4 py-2 rounded-lg border text-xs font-mono flex items-center gap-1.5 cursor-pointer ${
+                    isDark ? 'border-slate-700 text-slate-300 hover:bg-slate-800' : 'border-slate-300 text-slate-700 hover:bg-slate-100'
+                  }`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Retake Quiz</span>
                 </button>
                 <button
                   onClick={onClose}
-                  className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs font-mono"
+                  className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-white dark:text-slate-950 font-bold text-xs font-mono cursor-pointer"
                 >
                   Close & Return
                 </button>

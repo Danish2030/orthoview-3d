@@ -1,15 +1,15 @@
-import { computeBoqTakeoff } from '../../utils/proExport';
+import { computeBoqTakeoff, exportBoqAsCsv, printGfcSheet, buildGfcSheetSvg } from '../../utils/proExport';
 import React, { useState, useMemo } from 'react';
 import {
   Download,
   Printer,
   Sliders,
+  X,
 } from 'lucide-react';
 import { BoqSettings, CadLayerId, ProProjectState } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId } from '../../utils/accentTheme';
-import { formatArea } from '../../utils/proUnits';
-import { exportBoqAsCsv, printGfcSheet, buildGfcSheetSvg } from '../../utils/proExport';
+import { formatArea, formatLength, formatVolume } from '../../utils/proUnits';
 
 interface BoqScheduleStudioProps {
   project: ProProjectState;
@@ -19,6 +19,9 @@ interface BoqScheduleStudioProps {
   activeLayers: CadLayerId[];
 }
 
+const escapeXml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
   project,
   onUpdateProject,
@@ -27,6 +30,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
   const isDark = theme === 'blueprint';
   const settings = project.boqSettings;
   const [activeTab, setActiveTab] = useState<'boq' | 'joinery' | 'finishes'>('boq');
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
 
   const handleUpdateSettings = (updated: BoqSettings) => {
     onUpdateProject({ ...project, boqSettings: updated });
@@ -34,6 +38,30 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
 
   // Automated Construction Quantity Takeoff Calculations (Single source of truth)
   const takeoff = useMemo(() => computeBoqTakeoff(project), [project]);
+
+  // Unit-converted BOQ display rows for seamless Metric / Imperial presentation
+  const displayRows = useMemo(() => {
+    const isImp = project.unitSystem === 'imperial';
+    return takeoff.rows.map((row) => {
+      if (!isImp) return row;
+      if (row.unit === 'm³') {
+        const qty = row.qty * 35.3147;
+        const rate = Math.round(row.rate / 35.3147);
+        return { ...row, unit: 'cu.ft', qty, rate };
+      }
+      if (row.unit === 'm²') {
+        const qty = row.qty * 10.7639;
+        const rate = Math.round(row.rate / 10.7639);
+        return { ...row, unit: 'sq.ft', qty, rate };
+      }
+      if (row.unit === 'Kg') {
+        const qty = row.qty * 2.20462;
+        const rate = Math.round(row.rate / 2.20462);
+        return { ...row, unit: 'lbs', qty, rate };
+      }
+      return row;
+    });
+  }, [takeoff.rows, project.unitSystem]);
 
   // Joinery list
   const joineryList = useMemo(() => {
@@ -71,89 +99,152 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
   }, [project.rooms]);
 
   const handlePrintSheet = () => {
-    const dummySvg = `<text x="50" y="50" font-size="6" font-weight="bold">DETAILED BILL OF QUANTITIES &amp; SCHEDULE OF OPENINGS</text>
-    <text x="50" y="65" font-size="4">Total Floor Area: ${takeoff.totalFloorAreaSqM.toFixed(1)} m² • Concrete: ${takeoff.totalConcreteCuM.toFixed(1)} m³ • Steel: ${(takeoff.totalSteelKg / 1000).toFixed(2)} MT</text>`;
-    const fullSvg = buildGfcSheetSvg(project, dummySvg, 'BILL OF QUANTITIES & JOINERY SCHEDULE');
+    const rowH = 9;
+    const boqSvgRows = displayRows
+      .map((row, idx) => {
+        const y = 32 + idx * rowH;
+        const fill = idx % 2 === 0 ? '#f8fafc' : '#ffffff';
+        return `
+          <rect x="6" y="${y}" width="218" height="${rowH}" fill="${fill}" stroke="#cbd5e1" stroke-width="0.25" />
+          <text x="10" y="${y + 5.8}" font-size="3" font-weight="700" fill="#334155">${escapeXml(row.itemNo)}</text>
+          <text x="24" y="${y + 5.8}" font-size="2.9" fill="#0f172a">${escapeXml(row.desc.slice(0, 48))}</text>
+          <text x="132" y="${y + 5.8}" font-size="2.9" text-anchor="middle" fill="#475569">${escapeXml(row.unit)}</text>
+          <text x="158" y="${y + 5.8}" font-size="3" font-weight="600" text-anchor="end" fill="#0f172a">${row.qty.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</text>
+          <text x="184" y="${y + 5.8}" font-size="2.9" text-anchor="end" fill="#475569">${row.rate}</text>
+          <text x="220" y="${y + 5.8}" font-size="3" font-weight="700" text-anchor="end" fill="#0f172a">${row.amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</text>
+        `;
+      })
+      .join('');
+
+    const totalY = 32 + takeoff.rows.length * rowH;
+    const joineryRowsSvg = joineryList
+      .slice(0, 10)
+      .map((j, idx) => {
+        const y = 32 + idx * rowH;
+        const fill = idx % 2 === 0 ? '#f8fafc' : '#ffffff';
+        return `
+          <rect x="232" y="${y}" width="102" height="${rowH}" fill="${fill}" stroke="#cbd5e1" stroke-width="0.25" />
+          <text x="236" y="${y + 5.8}" font-size="3" font-weight="700" fill="#0284c7">${escapeXml(j.tag)}</text>
+          <text x="252" y="${y + 5.8}" font-size="2.9" fill="#0f172a">${escapeXml(formatLength(j.width, project.unitSystem))} x ${escapeXml(formatLength(j.height, project.unitSystem))}</text>
+          <text x="308" y="${y + 5.8}" font-size="2.9" text-anchor="middle" fill="#475569">${j.sill > 0 ? escapeXml(formatLength(j.sill, project.unitSystem)) : 'FFL'}</text>
+          <text x="330" y="${y + 5.8}" font-size="3" font-weight="700" text-anchor="end" fill="#0f172a">${j.count}</text>
+        `;
+      })
+      .join('');
+
+    const tableSvg = `
+      <svg viewBox="0 0 340 175" width="100%" height="100%">
+        <text x="6" y="10" font-size="4.8" font-weight="800" fill="#0f172a">DETAILED BILL OF QUANTITIES &amp; JOINERY SCHEDULE</text>
+        <text x="6" y="16" font-size="3.2" fill="#475569">Gross Area: ${escapeXml(formatArea(takeoff.totalFloorAreaSqM, project.unitSystem))}  |  Concrete: ${escapeXml(formatVolume(takeoff.totalConcreteCuM, project.unitSystem))}  |  Fe500 Steel: ${(takeoff.totalSteelKg / 1000).toFixed(2)} MT  |  Masonry: ${takeoff.brickCount} nos.</text>
+
+        <rect x="6" y="23" width="218" height="9" fill="#0f172a" />
+        <text x="10" y="29" font-size="2.8" font-weight="700" fill="#ffffff">ITEM</text>
+        <text x="24" y="29" font-size="2.8" font-weight="700" fill="#ffffff">WORK DESCRIPTION</text>
+        <text x="132" y="29" font-size="2.8" font-weight="700" text-anchor="middle" fill="#ffffff">UNIT</text>
+        <text x="158" y="29" font-size="2.8" font-weight="700" text-anchor="end" fill="#ffffff">QTY</text>
+        <text x="184" y="29" font-size="2.8" font-weight="700" text-anchor="end" fill="#ffffff">RATE</text>
+        <text x="220" y="29" font-size="2.8" font-weight="700" text-anchor="end" fill="#ffffff">AMOUNT (INR)</text>
+        ${boqSvgRows}
+        <rect x="6" y="${totalY}" width="218" height="10" fill="#e2e8f0" stroke="#0f172a" stroke-width="0.35" />
+        <text x="184" y="${totalY + 6.5}" font-size="3.1" font-weight="800" text-anchor="end" fill="#0f172a">GRAND TOTAL (EXCL. TAX):</text>
+        <text x="220" y="${totalY + 6.5}" font-size="3.3" font-weight="800" text-anchor="end" fill="#0284c7">INR ${takeoff.grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</text>
+
+        <rect x="232" y="23" width="102" height="9" fill="#0f172a" />
+        <text x="236" y="29" font-size="2.8" font-weight="700" fill="#ffffff">TAG</text>
+        <text x="252" y="29" font-size="2.8" font-weight="700" fill="#ffffff">SIZE (W x H)</text>
+        <text x="308" y="29" font-size="2.8" font-weight="700" text-anchor="middle" fill="#ffffff">SILL</text>
+        <text x="330" y="29" font-size="2.8" font-weight="700" text-anchor="end" fill="#ffffff">NOS</text>
+        ${joineryRowsSvg}
+      </svg>
+    `;
+    const fullSvg = buildGfcSheetSvg(project, tableSvg, 'BILL OF QUANTITIES & JOINERY SCHEDULE');
     printGfcSheet(fullSvg);
   };
 
   return (
-    <div className="w-full h-full flex flex-col lg:flex-row overflow-hidden relative">
+    <div className="w-full h-full min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
       {/* Center Stage: Tables & Schedules */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden relative">
         {/* Top Header Actions */}
-        <div className="p-4 border-b border-current/10 flex items-center justify-between gap-3 bg-current/2">
+        <div className="px-3 sm:px-4 py-3 border-b border-current/10 flex flex-wrap items-center justify-between gap-2.5 bg-current/[0.02] shrink-0">
           {/* Tab Switcher */}
-          <div className="p-1 rounded-full glass-pill flex items-center gap-1 text-[11px] font-semibold">
+          <div className="p-1 rounded-full glass-pill flex items-center gap-1 text-[11px] font-semibold overflow-x-auto scrollbar-none max-w-full">
             <button
               onClick={() => setActiveTab('boq')}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer shrink-0 ${
                 activeTab === 'boq' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
               }`}
             >
-              Material Takeoff &amp; BOQ
+              Takeoff &amp; BOQ
             </button>
             <button
               onClick={() => setActiveTab('joinery')}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer shrink-0 ${
                 activeTab === 'joinery' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
               }`}
             >
-              Door &amp; Window Joinery ({joineryList.length} Types)
+              Joinery ({joineryList.length})
             </button>
             <button
               onClick={() => setActiveTab('finishes')}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer shrink-0 ${
                 activeTab === 'finishes' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
               }`}
             >
-              Room Finish Schedule
+              Finish Schedule
             </button>
           </div>
 
           {/* Export Action Buttons */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               onClick={() => exportBoqAsCsv(project, takeoff.rows)}
               className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 hover:text-[var(--accent-hex)] cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
+              <span className="hidden sm:inline">Export CSV</span>
             </button>
             <button
               onClick={handlePrintSheet}
-              className="px-3.5 py-1.5 rounded-full glass-pill-active text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-full glass-pill-active text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print GFC Sheet</span>
+              <span>Print Sheet</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsInspectorOpen(true)}
+              className="lg:hidden px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Rates</span>
             </button>
           </div>
         </div>
 
         {/* Content Table Container */}
-        <div className="flex-1 overflow-auto p-4 sm:p-6 custom-scrollbar">
+        <div className="flex-1 min-h-0 overflow-auto p-4 sm:p-6 custom-scrollbar">
           {/* TAB 1: BOQ TABLE */}
           {activeTab === 'boq' && (
             <div className="max-w-4xl mx-auto space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold tracking-tight">Bill of Quantities (Material Estimate)</h3>
                   <p className="text-xs opacity-60">Computed live from active architectural &amp; structural model</p>
                 </div>
                 <div className="text-right">
                   <span className="text-[11px] opacity-60 block">Estimated Budget</span>
-                  <span className="text-lg font-bold font-mono text-[var(--accent-hex)]">
+                  <span className="text-lg font-bold font-cad-mono tabular-nums text-[var(--accent-hex)]">
                     ₹{takeoff.grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
                 </div>
               </div>
 
-
               {/* Visual Cost & Material Breakdown Graphic */}
               <div className="p-4 rounded-2xl border border-current/15 glass-card space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold uppercase tracking-wider opacity-70">Cost Distribution Breakdown</span>
-                  <span className="font-mono opacity-65">{takeoff.rows.length} Work Packages</span>
+                  <span className="font-cad-mono opacity-65 tabular-nums">{takeoff.rows.length} Work Packages</span>
                 </div>
 
                 {/* Stacked Proportional Cost Bar */}
@@ -184,17 +275,17 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: palette[idx % palette.length] }} />
                           <span className="truncate font-medium">{shortName}</span>
                         </span>
-                        <span className="font-mono font-bold tabular-nums">{pct.toFixed(0)}%</span>
+                        <span className="font-cad-mono font-bold tabular-nums">{pct.toFixed(0)}%</span>
                       </div>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-current/15 overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className={isDark ? 'bg-zinc-900/80' : 'bg-slate-100'}>
-                    <tr className="border-b border-current/10 text-[11px] font-bold text-slate-500 uppercase">
+              <div className="rounded-2xl border border-current/15 overflow-x-auto">
+                <table className="w-full text-left text-xs min-w-[600px]">
+                  <thead className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}>
+                    <tr className="border-b border-current/10 text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase">
                       <th className="p-3 w-16">Item</th>
                       <th className="p-3">Description of Work</th>
                       <th className="p-3 w-20 text-center">Unit</th>
@@ -204,21 +295,21 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-current/10">
-                    {takeoff.rows.map((row) => (
-                      <tr key={row.itemNo} className="hover:bg-current/2 transition-colors">
-                        <td className="p-3 font-mono font-bold opacity-60">{row.itemNo}</td>
+                    {displayRows.map((row, idx) => (
+                      <tr key={row.itemNo} className={`hover:bg-current/[0.04] transition-colors ${idx % 2 === 1 ? 'bg-current/[0.015]' : ''}`}>
+                        <td className="p-3 font-cad-mono font-bold opacity-60">{row.itemNo}</td>
                         <td className="p-3 font-medium leading-relaxed">{row.desc}</td>
                         <td className="p-3 text-center opacity-75">{row.unit}</td>
-                        <td className="p-3 text-right font-mono font-bold">{row.qty.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</td>
-                        <td className="p-3 text-right font-mono opacity-80">₹{row.rate}</td>
-                        <td className="p-3 text-right font-mono font-bold">₹{row.amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                        <td className="p-3 text-right font-cad-mono font-bold tabular-nums">{row.qty.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</td>
+                        <td className="p-3 text-right font-cad-mono opacity-80 tabular-nums">₹{row.rate}</td>
+                        <td className="p-3 text-right font-cad-mono font-bold tabular-nums">₹{row.amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
                       </tr>
                     ))}
-                    <tr className={isDark ? 'bg-zinc-900/50 font-bold' : 'bg-slate-50 font-bold'}>
+                    <tr className={isDark ? 'bg-zinc-900/60 font-bold' : 'bg-slate-100 font-bold'}>
                       <td colSpan={5} className="p-3 text-right uppercase tracking-wider text-[11px]">
                         Grand Total (Excluding Taxes):
                       </td>
-                      <td className="p-3 text-right font-mono text-sm text-[var(--accent-hex)]">
+                      <td className="p-3 text-right font-cad-mono text-sm text-[var(--accent-hex)] tabular-nums">
                         ₹{takeoff.grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </td>
                     </tr>
@@ -236,24 +327,28 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 <p className="text-xs opacity-60">Architectural opening dimensions, sill heights, and material specs</p>
               </div>
 
-              <div className="rounded-2xl border border-current/15 overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className={isDark ? 'bg-zinc-900/80' : 'bg-slate-100'}>
-                    <tr className="border-b border-current/10 text-[11px] font-bold text-slate-500 uppercase">
+              <div className="rounded-2xl border border-current/15 overflow-x-auto">
+                <table className="w-full text-left text-xs min-w-[540px]">
+                  <thead className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}>
+                    <tr className="border-b border-current/10 text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase">
                       <th className="p-3 w-16">Tag</th>
-                      <th className="p-3 w-28">Width × Height</th>
-                      <th className="p-3 w-24 text-center">Sill Level</th>
+                      <th className="p-3 w-36">Width × Height</th>
+                      <th className="p-3 w-28 text-center">Sill Level</th>
                       <th className="p-3 w-20 text-center">Count</th>
                       <th className="p-3">Specification &amp; Hardware</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-current/10">
-                    {joineryList.map((j) => (
-                      <tr key={j.tag} className="hover:bg-current/2 transition-colors">
-                        <td className="p-3 font-mono font-bold text-[var(--accent-hex)]">{j.tag}</td>
-                        <td className="p-3 font-mono font-medium">{j.width} × {j.height} mm</td>
-                        <td className="p-3 text-center font-mono opacity-75">{j.sill > 0 ? `+${j.sill} mm` : 'Floor Level (0)'}</td>
-                        <td className="p-3 text-center font-bold">{j.count} nos.</td>
+                    {joineryList.map((j, idx) => (
+                      <tr key={j.tag} className={`hover:bg-current/[0.04] transition-colors ${idx % 2 === 1 ? 'bg-current/[0.015]' : ''}`}>
+                        <td className="p-3 font-cad-mono font-bold text-[var(--accent-hex)]">{j.tag}</td>
+                        <td className="p-3 font-cad-mono font-medium tabular-nums">
+                          {formatLength(j.width, project.unitSystem)} × {formatLength(j.height, project.unitSystem)}
+                        </td>
+                        <td className="p-3 text-center font-cad-mono opacity-75 tabular-nums">
+                          {j.sill > 0 ? `+${formatLength(j.sill, project.unitSystem)}` : 'Floor Level (0)'}
+                        </td>
+                        <td className="p-3 text-center font-bold font-cad-mono tabular-nums">{j.count} nos.</td>
                         <td className="p-3 opacity-80 leading-relaxed">{j.desc}</td>
                       </tr>
                     ))}
@@ -271,10 +366,10 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 <p className="text-xs opacity-60">Flooring, internal wall finishes, and ceiling specifications per room</p>
               </div>
 
-              <div className="rounded-2xl border border-current/15 overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className={isDark ? 'bg-zinc-900/80' : 'bg-slate-100'}>
-                    <tr className="border-b border-current/10 text-[11px] font-bold text-slate-500 uppercase">
+              <div className="rounded-2xl border border-current/15 overflow-x-auto">
+                <table className="w-full text-left text-xs min-w-[560px]">
+                  <thead className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}>
+                    <tr className="border-b border-current/10 text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase">
                       <th className="p-3">Room Name</th>
                       <th className="p-3 w-32">Carpet Area</th>
                       <th className="p-3">Flooring Spec</th>
@@ -283,13 +378,16 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-current/10">
-                    {project.rooms.map((r) => {
-                      const area = ((r.width - 2 * r.wallExtMm) * (r.depth - 2 * r.wallExtMm)) / 1000000;
+                    {project.rooms.map((r, idx) => {
+                      const intW = Math.max(0, r.width - 2 * r.wallExtMm);
+                      const intD = Math.max(0, r.depth - 2 * r.wallExtMm);
+                      const area = (intW * intD) / 1000000;
+                      const tileLabel = `${formatLength(settings.tileSizeMm, project.unitSystem)} × ${formatLength(settings.tileSizeMm, project.unitSystem)}`;
                       return (
-                        <tr key={r.id} className="hover:bg-current/2 transition-colors">
+                        <tr key={r.id} className={`hover:bg-current/[0.04] transition-colors ${idx % 2 === 1 ? 'bg-current/[0.015]' : ''}`}>
                           <td className="p-3 font-bold">{r.name}</td>
-                          <td className="p-3 font-mono text-[var(--accent-hex)] font-bold">{formatArea(area, project.unitSystem)}</td>
-                          <td className="p-3 capitalize opacity-85">{r.floorType || 'Vitrified'} tiles (800×800mm)</td>
+                          <td className="p-3 font-cad-mono text-[var(--accent-hex)] font-bold tabular-nums">{formatArea(area, project.unitSystem)}</td>
+                          <td className="p-3 capitalize opacity-85">{r.floorType || 'Vitrified'} tiles ({tileLabel})</td>
                           <td className="p-3 opacity-80">Acrylic emulsion over 2 coats cement putty</td>
                           <td className="p-3 opacity-80">Cornice plaster with premium OBD ceiling paint</td>
                         </tr>
@@ -303,19 +401,41 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
         </div>
       </div>
 
+      {/* Mobile Inspector Backdrop (< lg) */}
+      {isInspectorOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
+          onClick={() => setIsInspectorOpen(false)}
+        />
+      )}
+
       {/* Right Material Rate & Specs Settings Sidebar */}
-      <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-current/10 glass-panel p-4 flex flex-col gap-4 overflow-y-auto shrink-0 custom-scrollbar">
+      <aside
+        className={`${
+          isInspectorOpen
+            ? 'fixed inset-y-0 right-0 z-40 flex w-80 max-w-[90vw] shadow-2xl'
+            : 'hidden lg:flex lg:w-80'
+        } border-l border-current/10 glass-panel p-4 flex-col gap-4 overflow-y-auto shrink-0 custom-scrollbar`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sliders className="w-4 h-4 text-[var(--accent-hex)]" />
             <span className="font-semibold text-sm">Rate Analysis</span>
           </div>
-          <span className="text-[10px] opacity-60 font-mono">DSR 2026</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] opacity-60 font-cad-mono">DSR 2026</span>
+            <button
+              type="button"
+              onClick={() => setIsInspectorOpen(false)}
+              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Rate Controls */}
         <div className="space-y-4 text-xs">
-          {/* Brick Type Toggle */}
           <div className="space-y-1">
             <label className="text-[11px] opacity-60">Wall Masonry Material</label>
             <div className="grid grid-cols-2 gap-2">
@@ -340,39 +460,37 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
             </div>
           </div>
 
-          {/* Tile Size */}
           <div className="space-y-1">
             <label className="text-[11px] opacity-60">Vitrified Tile Dimension</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => handleUpdateSettings({ ...settings, tileSizeMm: 600 })}
-                className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
+                className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer font-cad-mono ${
                   settings.tileSizeMm === 600 ? 'glass-pill-active border-[var(--accent-hex)]' : 'border-current/15 opacity-60'
                 }`}
               >
-                600 × 600 mm
+                {formatLength(600, project.unitSystem)} × {formatLength(600, project.unitSystem)}
               </button>
               <button
                 type="button"
                 onClick={() => handleUpdateSettings({ ...settings, tileSizeMm: 800 })}
-                className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
+                className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer font-cad-mono ${
                   settings.tileSizeMm === 800 ? 'glass-pill-active border-[var(--accent-hex)]' : 'border-current/15 opacity-60'
                 }`}
               >
-                800 × 800 mm
+                {formatLength(800, project.unitSystem)} × {formatLength(800, project.unitSystem)}
               </button>
             </div>
           </div>
 
-          {/* Steel Rate */}
           <div className="space-y-1">
             <label className="text-[11px] opacity-60">Steel Rate (₹/kg)</label>
             <input
               type="number"
               value={settings.steelRateKg}
-              onChange={(e) => handleUpdateSettings({ ...settings, steelRateKg: Number(e.target.value) })}
-              className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent font-medium tabular-nums"
+              onChange={(e) => handleUpdateSettings({ ...settings, steelRateKg: Math.max(20, Number(e.target.value) || 68) })}
+              className="w-full px-3 py-1.5 rounded-xl glass-input font-medium tabular-nums font-cad-mono"
             />
           </div>
 
@@ -382,19 +500,19 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
             <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px]">
               <div className="flex items-center justify-between">
                 <span className="opacity-75">Total Concrete Volume:</span>
-                <span className="font-mono font-bold">{takeoff.totalConcreteCuM.toFixed(1)} m³</span>
+                <span className="font-cad-mono font-bold tabular-nums">{formatVolume(takeoff.totalConcreteCuM, project.unitSystem)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="opacity-75">TMT Fe500 Reinforcement:</span>
-                <span className="font-mono font-bold">{(takeoff.totalSteelKg / 1000).toFixed(2)} MT</span>
+                <span className="font-cad-mono font-bold tabular-nums">{(takeoff.totalSteelKg / 1000).toFixed(2)} MT</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="opacity-75">Wall Masonry Units:</span>
-                <span className="font-mono font-bold">{takeoff.brickCount.toLocaleString('en-IN')} units</span>
+                <span className="font-cad-mono font-bold tabular-nums">{takeoff.brickCount.toLocaleString('en-IN')} units</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="opacity-75">Flooring Tile Count:</span>
-                <span className="font-mono font-bold">{takeoff.tileCount} tiles (+10%)</span>
+                <span className="font-cad-mono font-bold tabular-nums">{takeoff.tileCount} tiles (+10%)</span>
               </div>
             </div>
           </div>

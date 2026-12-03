@@ -5,10 +5,12 @@ import {
   Wind,
   Trash2,
   Sliders,
+  X,
 } from 'lucide-react';
 import { CadLayerId, MepNode, ProProjectState } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId } from '../../utils/accentTheme';
+import { formatLength } from '../../utils/proUnits';
 
 interface MepOverlayStudioProps {
   project: ProProjectState;
@@ -27,6 +29,7 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
   const isDark = theme === 'blueprint';
   const [filterDiscipline, setFilterDiscipline] = useState<'all' | 'electrical' | 'plumbing' | 'hvac'>('all');
   const [selectedNodeId, setSelectedNodeId] = useState<string>('');
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
 
   const showElec = activeLayers.includes('E-LITE') && (filterDiscipline === 'all' || filterDiscipline === 'electrical');
   const showPlumb = activeLayers.includes('P-PIPE') && (filterDiscipline === 'all' || filterDiscipline === 'plumbing');
@@ -80,8 +83,8 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
       roomId: firstRoom?.id || 'room-1',
       type,
       discipline,
-      x: firstRoom ? firstRoom.x + firstRoom.width / 2 : 2000,
-      y: firstRoom ? firstRoom.y + firstRoom.depth / 2 : 2000,
+      x: firstRoom ? Math.round(firstRoom.x + firstRoom.width / 2) : 2000,
+      y: firstRoom ? Math.round(firstRoom.y + firstRoom.depth / 2) : 2000,
       tag: `${type.toUpperCase()}-${project.mepNodes.length + 1}`,
       specs: `Standard ${type.toUpperCase()} point`,
     };
@@ -97,59 +100,91 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
 
   const selectedNode = project.mepNodes.find((n) => n.id === selectedNodeId);
 
+  // Dynamic routing coordinates scaled cleanly to active building footprint
+  const spanX = Math.max(4000, maxX - minX);
+  const spanY = Math.max(4000, maxY - minY);
+  const icX = Math.round(minX + spanX * 0.55);
+  const icY = maxY + 620;
+  const legendY = maxY + 1320;
+  const legendWidth = Math.max(5200, Math.round(spanX * 0.95));
+
+  const elecColor = isDark ? '#eab308' : '#ca8a04';
+  const plumbColor = isDark ? '#06b6d4' : '#0891b2';
+  const hvacColor = isDark ? '#a855f7' : '#7e22ce';
+
+  const plumbNodes = project.mepNodes.filter((n) => n.discipline === 'plumbing');
+  const hvacNodes = project.mepNodes.filter((n) => n.discipline === 'hvac');
+  const hvacTrunkX = hvacNodes.length > 0
+    ? Math.round(hvacNodes.reduce((s, n) => s + n.x, 0) / hvacNodes.length)
+    : Math.round(minX + spanX * 0.28);
+  const hvacTopY = minY + Math.round(spanY * 0.14);
+  const hvacBotY = maxY - Math.round(spanY * 0.14);
+
+  const lastDrainNode = plumbNodes[plumbNodes.length - 1];
+
   return (
-    <div className="w-full h-full flex flex-col lg:flex-row overflow-hidden relative">
+    <div className="w-full h-full min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
       {/* Center Stage */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
-        {/* Top Discipline Filter */}
-        <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
-          <div className="p-1 rounded-full glass-pill flex items-center gap-1 text-[11px] font-semibold shadow-lg">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden relative">
+        {/* Top Discipline Filter Bar (Zero Canvas Overlap) */}
+        <div className="px-3 sm:px-4 pt-3 pb-2 z-20 shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-current/10 bg-current/[0.02]">
+          <div className="p-1 rounded-full glass-pill flex items-center gap-1 text-[11px] font-semibold shadow-sm overflow-x-auto scrollbar-none max-w-full">
             <button
               onClick={() => setFilterDiscipline('all')}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer shrink-0 ${
                 filterDiscipline === 'all' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
               }`}
             >
-              All MEP Services
+              All Services
             </button>
             <button
               onClick={() => setFilterDiscipline('electrical')}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1 text-amber-400 ${
-                filterDiscipline === 'electrical' ? 'glass-pill-active font-bold' : 'opacity-65 hover:opacity-100'
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1 shrink-0 text-amber-600 dark:text-amber-400 ${
+                filterDiscipline === 'electrical' ? 'glass-pill-active font-bold' : 'opacity-75 hover:opacity-100'
               }`}
             >
               <Zap className="w-3 h-3" />
-              <span>Electrical (E-LITE)</span>
+              <span>Electrical</span>
             </button>
             <button
               onClick={() => setFilterDiscipline('plumbing')}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1 text-cyan-400 ${
-                filterDiscipline === 'plumbing' ? 'glass-pill-active font-bold' : 'opacity-65 hover:opacity-100'
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1 shrink-0 text-cyan-700 dark:text-cyan-400 ${
+                filterDiscipline === 'plumbing' ? 'glass-pill-active font-bold' : 'opacity-75 hover:opacity-100'
               }`}
             >
               <Droplets className="w-3 h-3" />
-              <span>Plumbing (P-PIPE)</span>
+              <span>Plumbing</span>
             </button>
             <button
               onClick={() => setFilterDiscipline('hvac')}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1 text-purple-400 ${
-                filterDiscipline === 'hvac' ? 'glass-pill-active font-bold' : 'opacity-65 hover:opacity-100'
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1 shrink-0 text-purple-700 dark:text-purple-400 ${
+                filterDiscipline === 'hvac' ? 'glass-pill-active font-bold' : 'opacity-75 hover:opacity-100'
               }`}
             >
               <Wind className="w-3 h-3" />
-              <span>HVAC (M-HVAC)</span>
+              <span>HVAC</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsInspectorOpen(true)}
+            className="lg:hidden px-3 py-1.5 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            <span>Inspector</span>
+          </button>
         </div>
 
         {/* SVG Drawing Canvas */}
-        <div className="flex-1 flex items-center justify-center h-full p-4 overflow-hidden">
+        <div className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 overflow-hidden">
           <svg
-            viewBox={`${minX - 1200} ${minY - 1200} ${maxX - minX + 2400} ${maxY - minY + 2400}`}
-            className="w-full h-full max-h-[88vh]"
+            viewBox={`${minX - 1100} ${minY - 1000} ${Math.max(5600, maxX - minX + 2200)} ${Math.max(4600, maxY - minY + 3050)}`}
+            preserveAspectRatio="xMidYMid meet"
+            className="w-full h-full max-h-[85vh]"
           >
             {/* 1. Muted Architectural Floor Plan Underlay */}
-            <g opacity="0.35">
+            <g opacity="0.38">
               {project.rooms.map((room) => (
                 <g key={`underlay-${room.id}`}>
                   <rect
@@ -162,13 +197,13 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
                     strokeWidth="40"
                   />
                   <text
-                    x={room.x + room.width / 2}
-                    y={room.y + room.depth / 2}
-                    fontSize="180"
+                    x={room.x + 180}
+                    y={room.y + 300}
+                    fontSize="125"
                     fontWeight="600"
-                    textAnchor="middle"
+                    textAnchor="start"
                     fill="currentColor"
-                    opacity="0.5"
+                    opacity="0.6"
                   >
                     {room.name}
                   </text>
@@ -176,67 +211,105 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
               ))}
             </g>
 
-            {/* 2. Plumbing Water Supply & Drainage Pipe Network (P-PIPE) */}
+            {/* 2. Dynamic Plumbing Soil Drainage Line to Exterior Inspection Chamber (P-PIPE) */}
             {showPlumb && (
               <g>
-                {/* 110mm Soil Drainage Line to Inspection Chamber with 1:60 slope */}
-                <path
-                  d="M 6700 2000 L 7800 2000 L 7800 9000 L 5200 9000 L 5200 10200"
-                  fill="none"
-                  stroke="#06b6d4"
-                  strokeWidth="70"
-                  strokeDasharray="140 40"
-                />
-                {/* Slope Direction Arrows */}
-                <text x="7900" y="5500" fontSize="160" fontWeight="bold" fill="#06b6d4" transform="rotate(90 7900 5500)">
+                {lastDrainNode && (
+                  <path
+                    d={`M ${lastDrainNode.x} ${lastDrainNode.y} L ${maxX + 450} ${lastDrainNode.y} L ${maxX + 450} ${icY} L ${icX} ${icY}`}
+                    fill="none"
+                    stroke={plumbColor}
+                    strokeWidth="55"
+                    strokeDasharray="140 50"
+                    opacity="0.82"
+                  />
+                )}
+                <text
+                  x={maxX + 620}
+                  y={(lastDrainNode ? lastDrainNode.y : minY + spanY * 0.4) + (icY - (lastDrainNode ? lastDrainNode.y : minY + spanY * 0.4)) / 2}
+                  fontSize="140"
+                  fontWeight="bold"
+                  fill={plumbColor}
+                  transform={`rotate(90 ${maxX + 620} ${(lastDrainNode ? lastDrainNode.y : minY + spanY * 0.4) + (icY - (lastDrainNode ? lastDrainNode.y : minY + spanY * 0.4)) / 2})`}
+                  textAnchor="middle"
+                >
                   SLOPE 1:60 ➤
                 </text>
-                {/* Exterior Inspection Chamber (IC) */}
-                <rect x="5000" y="10000" width="400" height="400" fill="#06b6d4" stroke="#ffffff" strokeWidth="20" />
-                <text x="5500" y="10250" fontSize="160" fontWeight="bold" fill="#06b6d4">
-                  IC-1 (450×450mm)
+                <rect x={icX - 200} y={icY - 200} width="400" height="400" fill={plumbColor} stroke="#ffffff" strokeWidth="20" />
+                <text x={icX + 270} y={icY + 50} fontSize="145" fontWeight="bold" fill={plumbColor}>
+                  IC-1 ({formatLength(450, project.unitSystem)} × {formatLength(450, project.unitSystem)})
                 </text>
               </g>
             )}
 
-            {/* 3. HVAC Main Supply Duct Run (M-HVAC) */}
+            {/* 3. Dynamic HVAC Supply Duct Trunk (M-HVAC) */}
             {showHvac && (
-              <g opacity="0.75">
-                <rect x="1800" y="2500" width="400" height="5400" fill="rgba(168, 85, 247, 0.15)" stroke="#a855f7" strokeWidth="40" strokeDasharray="80 40" />
-                <line x1="2000" y1="2500" x2="2000" y2="7900" stroke="#a855f7" strokeWidth="25" />
-                <text x="2100" y="5200" fontSize="160" fontWeight="bold" fill="#a855f7" transform="rotate(90 2100 5200)">
-                  MAIN SUPPLY DUCT 400×250mm
+              <g opacity="0.78">
+                <rect
+                  x={hvacTrunkX - 180}
+                  y={hvacTopY}
+                  width="360"
+                  height={Math.max(1200, hvacBotY - hvacTopY)}
+                  fill="rgba(168, 85, 247, 0.15)"
+                  stroke={hvacColor}
+                  strokeWidth="36"
+                  strokeDasharray="80 40"
+                />
+                <line x1={hvacTrunkX} y1={hvacTopY} x2={hvacTrunkX} y2={Math.max(hvacTopY + 1200, hvacBotY)} stroke={hvacColor} strokeWidth="22" />
+                {hvacNodes.map((hn) => (
+                  <line key={`hvac-br-${hn.id}`} x1={hvacTrunkX} y1={hn.y} x2={hn.x} y2={hn.y} stroke={hvacColor} strokeWidth="22" strokeDasharray="60 35" />
+                ))}
+                <text
+                  x={hvacTrunkX + 120}
+                  y={(hvacTopY + Math.max(hvacTopY + 1200, hvacBotY)) / 2}
+                  fontSize="140"
+                  fontWeight="bold"
+                  fill={hvacColor}
+                  textAnchor="middle"
+                  transform={`rotate(90 ${hvacTrunkX + 120} ${(hvacTopY + Math.max(hvacTopY + 1200, hvacBotY)) / 2})`}
+                >
+                  SUPPLY DUCT
                 </text>
               </g>
             )}
 
-            {/* 4. Electrical Circuit Wiring Loops (E-LITE) */}
-            {showElec && (
-              <g opacity="0.85">
-                {/* Curved wiring loop from DB to Lights */}
-                <path
-                  d="M 200 2200 Q 1200 1500 2250 900"
-                  fill="none"
-                  stroke="#eab308"
-                  strokeWidth="35"
-                  strokeDasharray="60 40"
-                />
-                <path
-                  d="M 200 2200 Q 1200 3000 2250 3900"
-                  fill="none"
-                  stroke="#eab308"
-                  strokeWidth="35"
-                  strokeDasharray="60 40"
-                />
-                <path
-                  d="M 2250 3900 Q 3300 3500 4300 3000"
-                  fill="none"
-                  stroke="#eab308"
-                  strokeWidth="35"
-                  strokeDasharray="60 40"
-                />
-              </g>
-            )}
+            {/* 4. MEP Schematic Conduit & Piping Interconnects */}
+            <g pointerEvents="none">
+              {project.mepNodes
+                .filter((n) => n.discipline === 'electrical' && n.type !== 'db')
+                .map((n) => {
+                  const db = project.mepNodes.find((d) => d.type === 'db');
+                  if (!showElec) return null;
+                  const sx = db ? db.x : minX + 350;
+                  const sy = db ? db.y : minY + 350;
+                  const mx = (sx + n.x) / 2;
+                  const my = Math.min(sy, n.y) - 380;
+                  return (
+                    <path
+                      key={`elec-arc-${n.id}`}
+                      d={`M ${sx} ${sy} Q ${mx} ${my} ${n.x} ${n.y}`}
+                      fill="none"
+                      stroke={elecColor}
+                      strokeWidth="26"
+                      strokeDasharray="110 70"
+                      opacity="0.72"
+                    />
+                  );
+                })}
+
+              {showPlumb && plumbNodes.length >= 2 &&
+                plumbNodes.slice(0, -1).map((n, idx) => {
+                  const nxt = plumbNodes[idx + 1];
+                  return (
+                    <g key={`pipe-run-${n.id}`}>
+                      <line x1={n.x} y1={n.y} x2={nxt.x} y2={nxt.y} stroke={plumbColor} strokeWidth="32" strokeDasharray="160 60" opacity="0.7" />
+                      <text x={(n.x + nxt.x) / 2} y={(n.y + nxt.y) / 2 - 90} fontSize="110" fontWeight="bold" fill={plumbColor} textAnchor="middle">
+                        SLOPE 1:60 →
+                      </text>
+                    </g>
+                  );
+                })}
+            </g>
 
             {/* 5. MEP Nodes / Fixture Glyphs */}
             {project.mepNodes.map((node) => {
@@ -247,16 +320,14 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
               if (node.discipline === 'hvac' && showHvac) isVisible = true;
               if (!isVisible) return null;
 
-              const color = node.discipline === 'electrical' ? '#eab308' : node.discipline === 'plumbing' ? '#06b6d4' : '#a855f7';
+              const color = node.discipline === 'electrical' ? elecColor : node.discipline === 'plumbing' ? plumbColor : hvacColor;
 
               return (
                 <g key={node.id} onClick={() => setSelectedNodeId(node.id)} className="cursor-pointer">
-                  {/* Selection Glow */}
                   {isSelected && (
                     <circle cx={node.x} cy={node.y} r="180" fill={color} fillOpacity="0.25" stroke={color} strokeWidth="15" />
                   )}
 
-                  {/* Fixture Glyph */}
                   {node.type === 'light' && (
                     <g>
                       <circle cx={node.x} cy={node.y} r="90" fill={color} stroke="#ffffff" strokeWidth="20" />
@@ -267,117 +338,92 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
 
                   {node.type === 'db' && (
                     <g>
-                      <rect x={node.x - 80} y={node.y - 80} width="160" height="160" fill="#0f172a" stroke="#eab308" strokeWidth="25" />
-                      <line x1={node.x - 80} y1={node.y + 80} x2={node.x + 80} y2={node.y - 80} stroke="#eab308" strokeWidth="20" />
+                      <rect x={node.x - 80} y={node.y - 80} width="160" height="160" fill="#0f172a" stroke={elecColor} strokeWidth="25" />
+                      <line x1={node.x - 80} y1={node.y + 80} x2={node.x + 80} y2={node.y - 80} stroke={elecColor} strokeWidth="20" />
                     </g>
                   )}
 
                   {node.type === 'ac' && (
                     <g>
-                      <rect x={node.x - 120} y={node.y - 60} width="240" height="120" rx="20" fill="#eab308" stroke="#ffffff" strokeWidth="15" />
+                      <rect x={node.x - 120} y={node.y - 60} width="240" height="120" rx="20" fill={elecColor} stroke="#ffffff" strokeWidth="15" />
                       <text x={node.x} y={node.y + 25} fontSize="70" fontWeight="bold" textAnchor="middle" fill="#0f172a">AC</text>
                     </g>
                   )}
 
                   {node.type === 'tap' && (
                     <g>
-                      <circle cx={node.x} cy={node.y} r="80" fill="#06b6d4" stroke="#ffffff" strokeWidth="15" />
-                      <polygon points={`${node.x},${node.y - 120} ${node.x - 40},${node.y - 60} ${node.x + 40},${node.y - 60}`} fill="#06b6d4" />
+                      <circle cx={node.x} cy={node.y} r="80" fill={plumbColor} stroke="#ffffff" strokeWidth="15" />
+                      <polygon points={`${node.x},${node.y - 120} ${node.x - 40},${node.y - 60} ${node.x + 40},${node.y - 60}`} fill={plumbColor} />
                     </g>
                   )}
 
                   {node.type === 'drain' && (
                     <g>
-                      <circle cx={node.x} cy={node.y} r="90" fill="none" stroke="#06b6d4" strokeWidth="25" />
-                      <circle cx={node.x} cy={node.y} r="40" fill="#06b6d4" />
+                      <circle cx={node.x} cy={node.y} r="90" fill="none" stroke={plumbColor} strokeWidth="25" />
+                      <circle cx={node.x} cy={node.y} r="40" fill={plumbColor} />
                     </g>
                   )}
 
                   {node.type === 'diffuser' && (
                     <g>
-                      <rect x={node.x - 90} y={node.y - 90} width="180" height="180" fill="none" stroke="#a855f7" strokeWidth="25" />
-                      <line x1={node.x - 90} y1={node.y - 90} x2={node.x + 90} y2={node.y + 90} stroke="#a855f7" strokeWidth="15" />
-                      <line x1={node.x - 90} y1={node.y + 90} x2={node.x + 90} y2={node.y - 90} stroke="#a855f7" strokeWidth="15" />
+                      <rect x={node.x - 90} y={node.y - 90} width="180" height="180" fill="none" stroke={hvacColor} strokeWidth="25" />
+                      <line x1={node.x - 90} y1={node.y - 90} x2={node.x + 90} y2={node.y + 90} stroke={hvacColor} strokeWidth="15" />
+                      <line x1={node.x - 90} y1={node.y + 90} x2={node.x + 90} y2={node.y - 90} stroke={hvacColor} strokeWidth="15" />
                     </g>
                   )}
 
-                  {/* Tag Label */}
-                  <text
-                    x={node.x + 110}
-                    y={node.y + 40}
-                    fontSize="130"
-                    fontWeight="bold"
-                    fill={color}
-                  >
+                  <text x={node.x + 110} y={node.y + 40} fontSize="130" fontWeight="bold" fill={color}>
                     {node.tag}
                   </text>
                 </g>
               );
             })}
 
-            {/* MEP Schematic Conduit & Piping Connections */}
-            <g pointerEvents="none">
-              {/* Electrical Circuit Arcs from DB to Lights / AC */}
-              {project.mepNodes
-                .filter((n) => n.discipline === 'electrical' && n.type !== 'db')
-                .map((n) => {
-                  const db = project.mepNodes.find((d) => d.type === 'db');
-                  if (!db || !showElec) return null;
-                  const mx = (db.x + n.x) / 2;
-                  const my = Math.min(db.y, n.y) - 420;
-                  return (
-                    <path
-                      key={`elec-arc-${n.id}`}
-                      d={`M ${db.x} ${db.y} Q ${mx} ${my} ${n.x} ${n.y}`}
-                      fill="none"
-                      stroke="#eab308"
-                      strokeWidth="26"
-                      strokeDasharray="110 70"
-                      opacity="0.72"
-                    />
-                  );
-                })}
-
-              {/* Plumbing Slope Drainage Run */}
-              {showPlumb && (() => {
-                const pNodes = project.mepNodes.filter((n) => n.discipline === 'plumbing');
-                if (pNodes.length < 2) return null;
-                return pNodes.slice(0, -1).map((n, idx) => {
-                  const nxt = pNodes[idx + 1];
-                  return (
-                    <g key={`pipe-run-${n.id}`}>
-                      <line x1={n.x} y1={n.y} x2={nxt.x} y2={nxt.y} stroke="#06b6d4" strokeWidth="32" strokeDasharray="160 60" opacity="0.7" />
-                      <text x={(n.x + nxt.x) / 2} y={(n.y + nxt.y) / 2 - 90} fontSize="110" fontWeight="bold" fill="#06b6d4" textAnchor="middle">
-                        SLOPE 1:60 →
-                      </text>
-                    </g>
-                  );
-                });
-              })()}
-            </g>
-
-            {/* On-Canvas MEP Legend Box */}
-            <g transform={`translate(${minX - 950}, ${maxY + 250})`}>
-              <rect x="0" y="0" width="5200" height="520" rx="90" fill={isDark ? '#141418' : '#ffffff'} fillOpacity="0.92" stroke={isDark ? '#3f3f46' : '#cbd5e1'} strokeWidth="25" />
-              <circle cx="320" cy="260" r="85" fill="#eab308" />
-              <text x="480" y="300" fontSize="145" fontWeight="bold" fill="currentColor">ELECTRICAL (E-LITE)</text>
-              <circle cx="2150" cy="260" r="85" fill="#06b6d4" />
-              <text x="2310" y="300" fontSize="145" fontWeight="bold" fill="currentColor">PLUMBING (P-PIPE)</text>
-              <rect x="3820" y="180" width="160" height="160" fill="none" stroke="#a855f7" strokeWidth="30" />
-              <text x="4060" y="300" fontSize="145" fontWeight="bold" fill="currentColor">HVAC (M-HVAC)</text>
+            {/* On-Canvas MEP Legend Box Positioned Clearly Below IC-1 */}
+            <g transform={`translate(${minX}, ${legendY})`}>
+              <rect x="0" y="0" width={legendWidth} height="480" rx="90" fill={isDark ? '#141418' : '#ffffff'} fillOpacity="0.92" stroke={isDark ? '#3f3f46' : '#cbd5e1'} strokeWidth="25" />
+              <circle cx="280" cy="240" r="80" fill={elecColor} />
+              <text x="420" y="280" fontSize="140" fontWeight="bold" fill="currentColor">ELECTRICAL (E-LITE)</text>
+              <circle cx={Math.round(legendWidth * 0.4)} cy="240" r="80" fill={plumbColor} />
+              <text x={Math.round(legendWidth * 0.4) + 140} y="280" fontSize="140" fontWeight="bold" fill="currentColor">PLUMBING (P-PIPE)</text>
+              <rect x={Math.round(legendWidth * 0.74)} y="165" width="150" height="150" fill="none" stroke={hvacColor} strokeWidth="30" />
+              <text x={Math.round(legendWidth * 0.74) + 210} y="280" fontSize="140" fontWeight="bold" fill="currentColor">HVAC (M-HVAC)</text>
             </g>
           </svg>
         </div>
       </div>
 
+      {/* Mobile Inspector Backdrop (< lg) */}
+      {isInspectorOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
+          onClick={() => setIsInspectorOpen(false)}
+        />
+      )}
+
       {/* Right Sidebar: Fixture Palette & Inspector */}
-      <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-current/10 glass-panel p-4 flex flex-col gap-4 overflow-y-auto shrink-0 custom-scrollbar">
+      <aside
+        className={`${
+          isInspectorOpen
+            ? 'fixed inset-y-0 right-0 z-40 flex w-80 max-w-[90vw] shadow-2xl'
+            : 'hidden lg:flex lg:w-80'
+        } border-l border-current/10 glass-panel p-4 flex-col gap-4 overflow-y-auto shrink-0 custom-scrollbar`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sliders className="w-4 h-4 text-[var(--accent-hex)]" />
             <span className="font-semibold text-sm">MEP Services</span>
           </div>
-          <span className="text-[10px] opacity-60 font-mono">IS 732 / NBC</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] opacity-60 font-cad-mono">IS 732 / NBC</span>
+            <button
+              type="button"
+              onClick={() => setIsInspectorOpen(false)}
+              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Fixture Add Quick Buttons */}
@@ -386,35 +432,35 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
           <div className="grid grid-cols-2 gap-2 text-xs">
             <button
               onClick={() => handleAddNode('electrical', 'light')}
-              className="p-2 rounded-xl border border-amber-500/30 hover:bg-amber-500/10 text-amber-400 font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="p-2 rounded-xl border border-amber-500/35 hover:bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Zap className="w-3.5 h-3.5" />
               <span>+ Light Point</span>
             </button>
             <button
               onClick={() => handleAddNode('electrical', 'ac')}
-              className="p-2 rounded-xl border border-amber-500/30 hover:bg-amber-500/10 text-amber-400 font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="p-2 rounded-xl border border-amber-500/35 hover:bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Zap className="w-3.5 h-3.5" />
               <span>+ AC Power</span>
             </button>
             <button
               onClick={() => handleAddNode('plumbing', 'tap')}
-              className="p-2 rounded-xl border border-cyan-500/30 hover:bg-cyan-500/10 text-cyan-400 font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="p-2 rounded-xl border border-cyan-500/35 hover:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Droplets className="w-3.5 h-3.5" />
               <span>+ Water Tap</span>
             </button>
             <button
               onClick={() => handleAddNode('plumbing', 'drain')}
-              className="p-2 rounded-xl border border-cyan-500/30 hover:bg-cyan-500/10 text-cyan-400 font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="p-2 rounded-xl border border-cyan-500/35 hover:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Droplets className="w-3.5 h-3.5" />
               <span>+ Drain Trap</span>
             </button>
             <button
               onClick={() => handleAddNode('hvac', 'diffuser')}
-              className="col-span-2 p-2 rounded-xl border border-purple-500/30 hover:bg-purple-500/10 text-purple-400 font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="col-span-2 p-2 rounded-xl border border-purple-500/35 hover:bg-purple-500/10 text-purple-700 dark:text-purple-400 font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Wind className="w-3.5 h-3.5" />
               <span>+ HVAC Supply Diffuser</span>
@@ -424,12 +470,13 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
 
         {/* Selected Node Inspector */}
         {selectedNode && (
-          <div className="p-3 rounded-2xl glass-card space-y-3 text-xs border border-current/10">
+          <div className="p-3 rounded-2xl glass-card space-y-2.5 text-xs border border-current/10">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-xs">{selectedNode.tag}</span>
+              <span className="font-bold text-xs font-cad-mono">{selectedNode.tag}</span>
               <button
                 onClick={() => handleDeleteNode(selectedNode.id)}
                 className="text-rose-500 hover:opacity-100 cursor-pointer p-0.5"
+                title="Delete Service Point"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -445,8 +492,42 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
                   );
                   onUpdateProject({ ...project, mepNodes: next });
                 }}
-                className="w-full px-2.5 py-1 rounded-lg border border-current/15 bg-transparent font-medium"
+                className="w-full px-2.5 py-1 rounded-lg glass-input font-medium"
               />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="text-[10px] opacity-60">X (mm)</label>
+                <input
+                  type="number"
+                  step="100"
+                  value={selectedNode.x}
+                  onChange={(e) => {
+                    const val = Number(e.target.value) || 0;
+                    onUpdateProject({
+                      ...project,
+                      mepNodes: project.mepNodes.map((n) => (n.id === selectedNode.id ? { ...n, x: val } : n)),
+                    });
+                  }}
+                  className="w-full px-2 py-1 rounded-lg glass-input tabular-nums font-cad-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] opacity-60">Y (mm)</label>
+                <input
+                  type="number"
+                  step="100"
+                  value={selectedNode.y}
+                  onChange={(e) => {
+                    const val = Number(e.target.value) || 0;
+                    onUpdateProject({
+                      ...project,
+                      mepNodes: project.mepNodes.map((n) => (n.id === selectedNode.id ? { ...n, y: val } : n)),
+                    });
+                  }}
+                  className="w-full px-2 py-1 rounded-lg glass-input tabular-nums font-cad-mono"
+                />
+              </div>
             </div>
           </div>
         )}
@@ -457,31 +538,31 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
           <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px]">
             <div className="flex items-center justify-between">
               <span className="opacity-75">Ceiling Lights / Lamps:</span>
-              <span className="font-bold font-mono">{fixtureStats.lights} nos.</span>
+              <span className="font-bold font-cad-mono tabular-nums">{fixtureStats.lights} nos.</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="opacity-75">Dedicated AC Points:</span>
-              <span className="font-bold font-mono">{fixtureStats.acs} nos.</span>
+              <span className="font-bold font-cad-mono tabular-nums">{fixtureStats.acs} nos.</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="opacity-75">Main Distribution Board:</span>
-              <span className="font-bold font-mono">{fixtureStats.dbs} nos.</span>
+              <span className="font-bold font-cad-mono tabular-nums">{fixtureStats.dbs} nos.</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="opacity-75">Plumbing Taps / Sinks:</span>
-              <span className="font-bold font-mono">{fixtureStats.taps} nos.</span>
+              <span className="font-bold font-cad-mono tabular-nums">{fixtureStats.taps} nos.</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="opacity-75">Drainage Traps / ICs:</span>
-              <span className="font-bold font-mono">{fixtureStats.drains} nos.</span>
+              <span className="font-bold font-cad-mono tabular-nums">{fixtureStats.drains} nos.</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="opacity-75">HVAC Air Diffusers:</span>
-              <span className="font-bold font-mono">{fixtureStats.diffusers} nos.</span>
+              <span className="font-bold font-cad-mono tabular-nums">{fixtureStats.diffusers} nos.</span>
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-current/10 font-bold">
               <span>Total Service Points:</span>
-              <span className="text-[var(--accent-hex)] font-mono">{fixtureStats.total} nos.</span>
+              <span className="text-[var(--accent-hex)] font-cad-mono tabular-nums">{fixtureStats.total} nos.</span>
             </div>
           </div>
         </div>

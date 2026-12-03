@@ -7,11 +7,13 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
+  X,
 } from 'lucide-react';
 import { CadLayerId, ProProjectState, SitePlotParams } from '../../types/pro';
 import { ThemeMode } from '../../types';
-import { AccentId, getAccentConfig } from '../../utils/accentTheme';
+import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { formatArea, formatLength, formatPlotArea } from '../../utils/proUnits';
+import { computeBuildingMetrics } from '../../utils/proMetrics';
 
 interface SitePlanFarStudioProps {
   project: ProProjectState;
@@ -29,48 +31,38 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
 }) => {
   const isDark = theme === 'blueprint';
   const site = project.sitePlot;
+  const [zoom, setZoom] = useState<number>(1);
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
+  const accentHex = getResolvedAccent(accentId, isDark).hex;
 
   const handleUpdate = (updated: SitePlotParams) => {
     onUpdateProject({ ...project, sitePlot: updated });
   };
 
-  // Calculations
+  // Single source of truth for site plot, bylaws & floor plan actuals
+  const metrics = useMemo(() => computeBuildingMetrics(project), [project]);
   const calc = useMemo(() => {
-    const pW = site.plotWidthMm;
-    const pD = site.plotDepthMm;
-    const plotAreaSqM = (pW * pD) / 1000000;
-
-    // Buildable envelope
-    const bW = Math.max(0, pW - site.setbackLeftMm - site.setbackRightMm);
-    const bD = Math.max(0, pD - site.setbackFrontMm - site.setbackRearMm);
-    const buildableFootprintSqM = (bW * bD) / 1000000;
-
-    const groundCoveragePct = plotAreaSqM > 0 ? (buildableFootprintSqM / plotAreaSqM) * 100 : 0;
-    const totalBuiltUpSqM = buildableFootprintSqM * Math.max(1, site.proposedFloors || 1);
-    const achievedFar = plotAreaSqM > 0 ? totalBuiltUpSqM / plotAreaSqM : 0;
-
-    const farCompliant = achievedFar <= site.maxPermissibleFar;
-    const coverageCompliant = groundCoveragePct <= site.maxGroundCoveragePct;
-
+    const farCompliant = metrics.achievedFar <= site.maxPermissibleFar;
+    const coverageCompliant = metrics.groundCoveragePct <= site.maxGroundCoveragePct;
     return {
-      pW,
-      pD,
-      bW,
-      bD,
-      plotAreaSqM,
-      buildableFootprintSqM,
-      groundCoveragePct,
-      totalBuiltUpSqM,
-      achievedFar,
+      pW: site.plotWidthMm,
+      pD: site.plotDepthMm,
+      bW: metrics.buildableWidthMm,
+      bD: metrics.buildableDepthMm,
+      plotAreaSqM: metrics.plotAreaSqM,
+      buildableFootprintSqM: metrics.buildableFootprintSqM,
+      groundCoveragePct: metrics.groundCoveragePct,
+      totalBuiltUpSqM: metrics.totalAllowableBuiltUpSqM,
+      achievedFar: metrics.achievedFar,
+      actualBuiltUpSqM: metrics.totalBuiltUpAreaSqM,
+      actualPlanFar: metrics.actualPlanFar,
+      hasZeroBuildableArea: metrics.hasZeroBuildableArea,
       farCompliant,
       coverageCompliant,
     };
-  }, [site]);
+  }, [metrics, site.plotWidthMm, site.plotDepthMm, site.maxPermissibleFar, site.maxGroundCoveragePct]);
 
-  const [zoom, setZoom] = useState<number>(1);
-  const accentHex = accentId === 'mono' ? (isDark ? '#38bdf8' : '#0284c7') : getAccentConfig(accentId).hex;
   const plotFormatted = formatPlotArea(calc.plotAreaSqM, project.unitSystem);
-
 
   const roadGap = 900;
   const roadTopY = -(site.roadWidthMm + roadGap);
@@ -78,38 +70,42 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
 
   const baseVbX = -4600;
   const baseVbY = roadTopY - 1400;
-  const baseVbW = site.plotWidthMm + 9200;
+  const baseVbW = Math.max(site.plotWidthMm + 9200, 14000);
   const baseVbH = site.plotDepthMm + Math.abs(roadTopY) + 3400;
   const vbW = baseVbW / zoom;
   const vbH = baseVbH / zoom;
-  const vbX = (baseVbX + baseVbW / 2) - vbW / 2;
-  const vbY = (baseVbY + baseVbH / 2) - vbH / 2;
+  const vbX = baseVbX + baseVbW / 2 - vbW / 2;
+  const vbY = baseVbY + baseVbH / 2 - vbH / 2;
 
   // Proposed building block centered inside buildable envelope
-  const proposedW = Math.min(calc.bW * 0.84, Math.max(3000, calc.bW - 1200));
-  const proposedD = Math.min(calc.bD * 0.78, Math.max(3000, calc.bD - 1400));
+  const proposedW = calc.bW > 1200 ? Math.min(calc.bW * 0.84, Math.max(3000, calc.bW - 1200)) : calc.bW * 0.84;
+  const proposedD = calc.bD > 1400 ? Math.min(calc.bD * 0.78, Math.max(3000, calc.bD - 1400)) : calc.bD * 0.78;
   const proposedX = site.setbackLeftMm + (calc.bW - proposedW) / 2;
   const proposedY = site.setbackFrontMm + (calc.bD - proposedD) / 2;
 
   return (
-    <div className="w-full h-full flex flex-col lg:flex-row overflow-hidden relative">
+    <div className="w-full h-full min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
       {/* Center Stage: Site Plan SVG */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
-        {/* Top Compliance Bar (Dedicated Strip — No Overlap) */}
-        <div className="px-4 pt-3 pb-2 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-current/10 bg-current/[0.02]">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden relative">
+        {/* Top Compliance Bar */}
+        <div className="px-3 sm:px-4 pt-3 pb-2 z-20 shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-current/10 bg-current/[0.02]">
           <div className="flex flex-wrap items-center gap-2">
             {/* Plot Area Badge */}
-            <div className="px-3.5 py-1.5 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-2">
+            <div className="px-3 py-1.5 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-2 font-cad-mono tabular-nums">
               <MapPin className="w-3.5 h-3.5 text-rose-500" />
-              <span className="opacity-70">Plot:</span>
-              <span style={{ color: accentHex }} className="font-bold tabular-nums">{plotFormatted.primary}</span>
-              <span className="opacity-65 font-normal">({plotFormatted.cents})</span>
+              <span className="opacity-70 font-sans">Plot:</span>
+              <span style={{ color: accentHex }} className="font-bold">{plotFormatted.primary}</span>
+              <span className="opacity-65 font-normal hidden sm:inline">({plotFormatted.cents})</span>
             </div>
 
             {/* FAR Status Pill */}
             <div
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
-                calc.farCompliant
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border font-cad-mono tabular-nums ${
+                calc.hasZeroBuildableArea
+                  ? isDark
+                    ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                    : 'bg-rose-500/15 border-rose-600/40 text-rose-700'
+                  : calc.farCompliant
                   ? isDark
                     ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
                     : 'bg-emerald-500/15 border-emerald-600/30 text-emerald-700'
@@ -118,42 +114,57 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                     : 'bg-rose-500/15 border-rose-600/30 text-rose-700'
               }`}
             >
-              {calc.farCompliant ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
-              <span>FAR: {calc.achievedFar.toFixed(2)} / {site.maxPermissibleFar.toFixed(2)} Permissible</span>
+              {calc.farCompliant && !calc.hasZeroBuildableArea ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+              <span>
+                {calc.hasZeroBuildableArea
+                  ? 'Zero Buildable Envelope!'
+                  : `FAR: ${calc.achievedFar.toFixed(2)} / ${site.maxPermissibleFar.toFixed(2)}`}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-full glass-pill text-[11px]">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 p-1 rounded-full glass-pill text-[11px]">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
+                title="Zoom Out"
+                className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <span className="px-1.5 font-cad-mono text-[10px] tabular-nums">{Math.round(zoom * 100)}%</span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+                title="Zoom In"
+                className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom(1)}
+                title="Reset Fit"
+                className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
-              title="Zoom Out"
-              className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
+              onClick={() => setIsInspectorOpen(true)}
+              className="lg:hidden px-3 py-1.5 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
             >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <span className="px-1.5 font-mono text-[10px] tabular-nums">{Math.round(zoom * 100)}%</span>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
-              title="Zoom In"
-              className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoom(1)}
-              title="Reset Fit"
-              className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Inspector</span>
             </button>
           </div>
         </div>
 
         {/* Site Plan Canvas */}
-        <div className="flex-1 flex items-center justify-center h-full p-4 overflow-hidden">
+        <div className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 overflow-hidden">
           <svg
             viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
             preserveAspectRatio="xMidYMid meet"
@@ -170,11 +181,9 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 stroke={isDark ? '#52525b' : '#64748b'}
                 strokeWidth="45"
               />
-              {/* Road Kerb / Footpath lines */}
               <line x1="-3200" y1={roadTopY + 550} x2={site.plotWidthMm + 3200} y2={roadTopY + 550} stroke={isDark ? '#52525b' : '#94a3b8'} strokeWidth="22" />
               <line x1="-3200" y1={-roadGap - 550} x2={site.plotWidthMm + 3200} y2={-roadGap - 550} stroke={isDark ? '#52525b' : '#94a3b8'} strokeWidth="22" />
 
-              {/* FIXED Horizontal Road Centerline (Both y1 and y2 at roadCenterY) */}
               <line
                 x1="-3200"
                 y1={roadCenterY}
@@ -198,7 +207,7 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               <text
                 x={site.plotWidthMm / 2}
                 y={roadCenterY + 80}
-                fontSize="270"
+                fontSize="260"
                 fontWeight="800"
                 textAnchor="middle"
                 fill={isDark ? '#f4f4f6' : '#0f172a'}
@@ -207,7 +216,7 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               </text>
             </g>
 
-            {/* Crisp Dual-Tone North Compass Rose (Clear of Road, High Contrast) */}
+            {/* Dual-Tone North Compass Rose */}
             <g transform={`translate(${site.plotWidthMm + 2300}, 1500) rotate(${site.northAngleDeg})`}>
               <circle cx="0" cy="0" r="850" fill={isDark ? '#141418' : '#ffffff'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="45" />
               <circle cx="0" cy="0" r="680" fill="none" stroke={isDark ? '#52525b' : '#cbd5e1'} strokeWidth="18" strokeDasharray="60 40" />
@@ -218,7 +227,7 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               </text>
             </g>
 
-            {/* Main Gate Entry Arrow from Road */}
+            {/* Main Gate Entry Arrow */}
             <g>
               <line x1={site.plotWidthMm * 0.25} y1={-roadGap} x2={site.plotWidthMm * 0.25} y2="650" stroke={accentHex} strokeWidth="55" />
               <polygon points={`${site.plotWidthMm * 0.25},820 ${site.plotWidthMm * 0.25 - 180},460 ${site.plotWidthMm * 0.25 + 180},460`} fill={accentHex} />
@@ -227,7 +236,7 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               </text>
             </g>
 
-            {/* Plot Boundary (Red Solid) */}
+            {/* Plot Boundary */}
             <rect
               x="0"
               y="0"
@@ -238,67 +247,75 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               strokeWidth="85"
             />
 
-            {/* Buildable Envelope (Setback Dashed Box) */}
-            <rect
-              x={site.setbackLeftMm}
-              y={site.setbackFrontMm}
-              width={calc.bW}
-              height={calc.bD}
-              fill={isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(2, 132, 199, 0.08)'}
-              stroke={accentHex}
-              strokeWidth="55"
-              strokeDasharray="220 120"
-            />
+            {/* Buildable Envelope or Warning Overlay */}
+            {calc.hasZeroBuildableArea ? (
+              <g transform={`translate(${site.plotWidthMm / 2}, ${site.plotDepthMm / 2})`} textAnchor="middle">
+                <rect x="-4200" y="-650" width="8400" height="1300" rx="180" fill="rgba(239, 68, 68, 0.14)" stroke="#ef4444" strokeWidth="65" strokeDasharray="180 100" />
+                <text y="-80" fontSize="360" fontWeight="900" fill="#ef4444">
+                  SETBACKS EXCEED PLOT DIMENSIONS
+                </text>
+                <text y="340" fontSize="250" fontWeight="700" fill={isDark ? '#fca5a5' : '#b91c1c'}>
+                  Reduce setbacks or increase plot width/depth
+                </text>
+              </g>
+            ) : (
+              <>
+                <rect
+                  x={site.setbackLeftMm}
+                  y={site.setbackFrontMm}
+                  width={calc.bW}
+                  height={calc.bD}
+                  fill={isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(2, 132, 199, 0.08)'}
+                  stroke={accentHex}
+                  strokeWidth="55"
+                  strokeDasharray="220 120"
+                />
 
-            {/* Proposed Building Block Preview inside Buildable Envelope */}
-            {proposedW > 0 && proposedD > 0 && (
-              <rect
-                x={proposedX}
-                y={proposedY}
-                width={proposedW}
-                height={proposedD}
-                fill={isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.05)'}
-                stroke={isDark ? '#94a3b8' : '#475569'}
-                strokeWidth="35"
-              />
+                {proposedW > 0 && proposedD > 0 && (
+                  <rect
+                    x={proposedX}
+                    y={proposedY}
+                    width={proposedW}
+                    height={proposedD}
+                    fill={isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.05)'}
+                    stroke={isDark ? '#94a3b8' : '#475569'}
+                    strokeWidth="35"
+                  />
+                )}
+
+                <g transform={`translate(${site.setbackLeftMm + calc.bW / 2}, ${site.setbackFrontMm + calc.bD / 2})`} textAnchor="middle">
+                  <text y="-160" fontSize="330" fontWeight="900" fill={isDark ? '#f4f4f6' : '#0f172a'}>
+                    MAX BUILDABLE ENVELOPE
+                  </text>
+                  <text y="210" fontSize="280" fontWeight="700" fill={isDark ? '#cbd5e1' : '#334155'}>
+                    {formatLength(calc.bW, project.unitSystem)} × {formatLength(calc.bD, project.unitSystem)}
+                  </text>
+                  <text y="560" fontSize="255" fontWeight="800" fill={accentHex}>
+                    {formatArea(calc.buildableFootprintSqM, project.unitSystem)} ({calc.groundCoveragePct.toFixed(1)}% Coverage)
+                  </text>
+                </g>
+              </>
             )}
 
-            {/* Centered High-Contrast Buildable Footprint Readout */}
-            <g transform={`translate(${site.setbackLeftMm + calc.bW / 2}, ${site.setbackFrontMm + calc.bD / 2})`} textAnchor="middle">
-              <text y="-160" fontSize="340" fontWeight="900" fill={isDark ? '#f4f4f6' : '#0f172a'}>
-                MAX BUILDABLE FOOTPRINT
-              </text>
-              <text y="210" fontSize="290" fontWeight="700" fill={isDark ? '#cbd5e1' : '#334155'}>
-                {formatLength(calc.bW, project.unitSystem)} × {formatLength(calc.bD, project.unitSystem)}
-              </text>
-              <text y="560" fontSize="260" fontWeight="800" fill={accentHex}>
-                {formatArea(calc.buildableFootprintSqM, project.unitSystem)} ({calc.groundCoveragePct.toFixed(1)}% Ground Coverage)
-              </text>
-            </g>
-
-            {/* Setback Dimension Callouts (High Contrast) */}
+            {/* Setback Dimension Callouts */}
             <g stroke={isDark ? '#94a3b8' : '#475569'} fill={isDark ? '#e2e8f0' : '#1e293b'} strokeWidth="32">
-              {/* Front Setback */}
-              <line x1={site.plotWidthMm / 2} y1="0" x2={site.plotWidthMm / 2} y2={site.setbackFrontMm} />
-              <text x={site.plotWidthMm / 2 + 160} y={site.setbackFrontMm / 2 + 70} fontSize="220" fontWeight="700" stroke="none">
+              <line x1={site.plotWidthMm / 2} y1="0" x2={site.plotWidthMm / 2} y2={Math.min(site.plotDepthMm, site.setbackFrontMm)} />
+              <text x={site.plotWidthMm / 2 + 160} y={Math.min(site.plotDepthMm / 2, site.setbackFrontMm / 2) + 70} fontSize="220" fontWeight="700" stroke="none">
                 Front: {formatLength(site.setbackFrontMm, project.unitSystem)}
               </text>
 
-              {/* Rear Setback */}
-              <line x1={site.plotWidthMm / 2} y1={site.plotDepthMm - site.setbackRearMm} x2={site.plotWidthMm / 2} y2={site.plotDepthMm} />
-              <text x={site.plotWidthMm / 2 + 160} y={site.plotDepthMm - site.setbackRearMm / 2 + 70} fontSize="220" fontWeight="700" stroke="none">
+              <line x1={site.plotWidthMm / 2} y1={Math.max(0, site.plotDepthMm - site.setbackRearMm)} x2={site.plotWidthMm / 2} y2={site.plotDepthMm} />
+              <text x={site.plotWidthMm / 2 + 160} y={site.plotDepthMm - Math.min(site.plotDepthMm / 2, site.setbackRearMm / 2) + 70} fontSize="220" fontWeight="700" stroke="none">
                 Rear: {formatLength(site.setbackRearMm, project.unitSystem)}
               </text>
 
-              {/* Left Setback */}
-              <line x1="0" y1={site.plotDepthMm / 2} x2={site.setbackLeftMm} y2={site.plotDepthMm / 2} />
-              <text x={site.setbackLeftMm / 2} y={site.plotDepthMm / 2 - 120} fontSize="210" textAnchor="middle" fontWeight="700" stroke="none">
+              <line x1="0" y1={site.plotDepthMm / 2} x2={Math.min(site.plotWidthMm, site.setbackLeftMm)} y2={site.plotDepthMm / 2} />
+              <text x={Math.min(site.plotWidthMm / 2, site.setbackLeftMm / 2)} y={site.plotDepthMm / 2 - 120} fontSize="210" textAnchor="middle" fontWeight="700" stroke="none">
                 {formatLength(site.setbackLeftMm, project.unitSystem)}
               </text>
 
-              {/* Right Setback */}
-              <line x1={site.plotWidthMm - site.setbackRightMm} y1={site.plotDepthMm / 2} x2={site.plotWidthMm} y2={site.plotDepthMm / 2} />
-              <text x={site.plotWidthMm - site.setbackRightMm / 2} y={site.plotDepthMm / 2 - 120} fontSize="210" textAnchor="middle" fontWeight="700" stroke="none">
+              <line x1={Math.max(0, site.plotWidthMm - site.setbackRightMm)} y1={site.plotDepthMm / 2} x2={site.plotWidthMm} y2={site.plotDepthMm / 2} />
+              <text x={site.plotWidthMm - Math.min(site.plotWidthMm / 2, site.setbackRightMm / 2)} y={site.plotDepthMm / 2 - 120} fontSize="210" textAnchor="middle" fontWeight="700" stroke="none">
                 {formatLength(site.setbackRightMm, project.unitSystem)}
               </text>
             </g>
@@ -323,14 +340,37 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
         </div>
       </div>
 
+      {/* Mobile Inspector Backdrop (< lg) */}
+      {isInspectorOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
+          onClick={() => setIsInspectorOpen(false)}
+        />
+      )}
+
       {/* Right Parametric Setback & FAR Inspector */}
-      <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-current/10 glass-panel p-4 flex flex-col gap-4 overflow-y-auto shrink-0 custom-scrollbar">
+      <aside
+        className={`${
+          isInspectorOpen
+            ? 'fixed inset-y-0 right-0 z-40 flex w-80 max-w-[90vw] shadow-2xl'
+            : 'hidden lg:flex lg:w-80'
+        } border-l border-current/10 glass-panel p-4 flex-col gap-4 overflow-y-auto shrink-0 custom-scrollbar`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sliders className="w-4 h-4 text-[var(--accent-hex)]" />
             <span className="font-semibold text-sm">Site &amp; Setbacks</span>
           </div>
-          <span className="text-[10px] opacity-60 font-mono">Bylaws 2026</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] opacity-60 font-cad-mono">Bylaws 2026</span>
+            <button
+              type="button"
+              onClick={() => setIsInspectorOpen(false)}
+              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Plot Dimensions */}
@@ -342,9 +382,10 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 type="number"
                 step="500"
                 value={site.plotWidthMm}
-                onChange={(e) => handleUpdate({ ...site, plotWidthMm: Math.max(5000, Number(e.target.value)) })}
-                className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                onChange={(e) => handleUpdate({ ...site, plotWidthMm: Math.max(5000, Number(e.target.value) || 5000) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
+              <span className="text-[10px] opacity-55 font-cad-mono">{formatLength(site.plotWidthMm, project.unitSystem)}</span>
             </div>
             <div className="space-y-1">
               <label className="text-[11px] opacity-60">Plot Depth (mm)</label>
@@ -352,21 +393,36 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 type="number"
                 step="500"
                 value={site.plotDepthMm}
-                onChange={(e) => handleUpdate({ ...site, plotDepthMm: Math.max(5000, Number(e.target.value)) })}
-                className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                onChange={(e) => handleUpdate({ ...site, plotDepthMm: Math.max(5000, Number(e.target.value) || 5000) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
+              <span className="text-[10px] opacity-55 font-cad-mono">{formatLength(site.plotDepthMm, project.unitSystem)}</span>
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[11px] opacity-60">Road Width (mm)</label>
-            <input
-              type="number"
-              step="500"
-              value={site.roadWidthMm}
-              onChange={(e) => handleUpdate({ ...site, roadWidthMm: Math.max(3000, Number(e.target.value)) })}
-              className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
-            />
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] opacity-60">Road Width (mm)</label>
+              <input
+                type="number"
+                step="500"
+                value={site.roadWidthMm}
+                onChange={(e) => handleUpdate({ ...site, roadWidthMm: Math.max(3000, Number(e.target.value) || 3000) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] opacity-60">Proposed Storeys</label>
+              <input
+                type="number"
+                min={1}
+                max={6}
+                step={1}
+                value={site.proposedFloors}
+                onChange={(e) => handleUpdate({ ...site, proposedFloors: Math.max(1, Math.min(6, Number(e.target.value) || 1)) })}
+                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+              />
+            </div>
           </div>
 
           {/* Mandatory Setbacks */}
@@ -379,8 +435,8 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                   type="number"
                   step="250"
                   value={site.setbackFrontMm}
-                  onChange={(e) => handleUpdate({ ...site, setbackFrontMm: Math.max(1000, Number(e.target.value)) })}
-                  className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                  onChange={(e) => handleUpdate({ ...site, setbackFrontMm: Math.max(1000, Number(e.target.value) || 1000) })}
+                  className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
               </div>
               <div className="space-y-1">
@@ -389,8 +445,8 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                   type="number"
                   step="250"
                   value={site.setbackRearMm}
-                  onChange={(e) => handleUpdate({ ...site, setbackRearMm: Math.max(1000, Number(e.target.value)) })}
-                  className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                  onChange={(e) => handleUpdate({ ...site, setbackRearMm: Math.max(1000, Number(e.target.value) || 1000) })}
+                  className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
               </div>
             </div>
@@ -402,8 +458,8 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                   type="number"
                   step="250"
                   value={site.setbackLeftMm}
-                  onChange={(e) => handleUpdate({ ...site, setbackLeftMm: Math.max(1000, Number(e.target.value)) })}
-                  className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                  onChange={(e) => handleUpdate({ ...site, setbackLeftMm: Math.max(1000, Number(e.target.value) || 1000) })}
+                  className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
               </div>
               <div className="space-y-1">
@@ -412,8 +468,8 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                   type="number"
                   step="250"
                   value={site.setbackRightMm}
-                  onChange={(e) => handleUpdate({ ...site, setbackRightMm: Math.max(1000, Number(e.target.value)) })}
-                  className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                  onChange={(e) => handleUpdate({ ...site, setbackRightMm: Math.max(1000, Number(e.target.value) || 1000) })}
+                  className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
               </div>
             </div>
@@ -429,8 +485,8 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                   type="number"
                   step="0.1"
                   value={site.maxPermissibleFar}
-                  onChange={(e) => handleUpdate({ ...site, maxPermissibleFar: Number(e.target.value) })}
-                  className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                  onChange={(e) => handleUpdate({ ...site, maxPermissibleFar: Math.max(0.5, Number(e.target.value) || 1.5) })}
+                  className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
               </div>
               <div className="space-y-1">
@@ -439,8 +495,8 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                   type="number"
                   step="5"
                   value={site.maxGroundCoveragePct}
-                  onChange={(e) => handleUpdate({ ...site, maxGroundCoveragePct: Number(e.target.value) })}
-                  className="w-full px-3 py-1.5 rounded-xl border border-current/15 bg-transparent tabular-nums"
+                  onChange={(e) => handleUpdate({ ...site, maxGroundCoveragePct: Math.max(10, Math.min(100, Number(e.target.value) || 60)) })}
+                  className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
               </div>
             </div>
@@ -451,19 +507,23 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
             <span className="font-semibold text-xs text-[var(--accent-hex)]">Compliance Report</span>
             <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px]">
               <div className="flex items-center justify-between">
-                <span className="opacity-75">Max Ground Coverage:</span>
-                <span className={`font-mono font-bold ${calc.coverageCompliant ? 'text-emerald-400' : 'text-rose-400'}`}>
-                  {calc.groundCoveragePct.toFixed(1)}% (Max {site.maxGroundCoveragePct}%)
+                <span className="opacity-75">Max Coverage:</span>
+                <span className={`font-cad-mono font-bold tabular-nums ${calc.coverageCompliant ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {calc.groundCoveragePct.toFixed(1)}% / {site.maxGroundCoveragePct}%
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="opacity-75">Total Built-Up Area:</span>
-                <span className="font-mono font-bold">{calc.totalBuiltUpSqM.toFixed(1)} m²</span>
+                <span className="opacity-75">Allowable Built-Up:</span>
+                <span className="font-cad-mono font-bold tabular-nums">{formatArea(calc.totalBuiltUpSqM, project.unitSystem)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="opacity-75">Actual Floor Plan:</span>
+                <span className="font-cad-mono font-bold tabular-nums">{formatArea(calc.actualBuiltUpSqM, project.unitSystem)} (FAR {calc.actualPlanFar.toFixed(2)})</span>
               </div>
               <div className="flex items-center justify-between pt-1 border-t border-current/10 font-bold">
-                <span>Achieved FAR:</span>
-                <span className={`font-mono ${calc.farCompliant ? 'text-emerald-400' : 'text-rose-400'}`}>
-                  {calc.achievedFar.toFixed(2)} {calc.farCompliant ? '✓ Pass' : '⚠ Exceeds'}
+                <span>Envelope FAR:</span>
+                <span className={`font-cad-mono tabular-nums ${calc.farCompliant && !calc.hasZeroBuildableArea ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {calc.achievedFar.toFixed(2)} {calc.hasZeroBuildableArea ? '✕ Invalid' : calc.farCompliant ? '✓ Pass' : '⚠ Exceeds'}
                 </span>
               </div>
             </div>

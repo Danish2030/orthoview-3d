@@ -108,9 +108,9 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
   ];
 
   return (
-    <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 overflow-hidden h-full">
+    <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 overflow-y-auto lg:overflow-hidden">
       {/* Left Control Panel */}
-      <aside className="lg:col-span-4 rounded-[24px] glass-panel border p-5 flex flex-col justify-between overflow-y-auto custom-scrollbar space-y-4">
+      <aside className="lg:col-span-4 rounded-[24px] glass-panel border p-5 flex flex-col justify-between lg:overflow-y-auto custom-scrollbar space-y-4">
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -283,7 +283,7 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
 
       {/* Right Dual Sheet: 2D Plan + 45°/45° Planometric View */}
       <section
-        className={`lg:col-span-8 rounded-[24px] border overflow-hidden flex flex-col ${
+        className={`lg:col-span-8 min-h-[380px] lg:min-h-0 rounded-[24px] border overflow-hidden flex flex-col ${
           isDark
             ? 'bg-[#0b0b0e] border-white/15 text-[#f4f4f6]'
             : 'bg-[#fafafb] border-black/15 text-[#0d0d10]'
