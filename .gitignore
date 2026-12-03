@@ -1,7 +1,14 @@
 node_modules/
 dist/
 dist-ssr/
+coverage/
+playwright-report/
+test-results/
 *.local
+*.log
+npm-debug.log*
 .DS_Store
+Thumbs.db
 .env
 .env.*
+!.env.example
