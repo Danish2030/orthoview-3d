@@ -12,9 +12,24 @@ interface HeroProjectionStageProps {
 }
 
 const SOLID_OPTIONS: { key: HeroSolidKey; label: string; solidType: SolidType; dims: string }[] = [
-  { key: 'stepped-t-block', label: 'Stepped T-Block', solidType: 'stepped-t-block', dims: '40 × 50 × 30 mm • R10 Groove' },
-  { key: 'slotted-cylinder-bracket', label: 'Slotted Cylinder', solidType: 'slotted-cylinder-bracket', dims: '140 × 50 × 50 mm • Ø40×24' },
-  { key: 'hex-prism', label: 'Hex Prism', solidType: 'hex-prism', dims: '40 × 40 × 70 mm • 6 Faces' },
+  {
+    key: 'stepped-t-block',
+    label: 'Stepped T-Block',
+    solidType: 'stepped-t-block',
+    dims: '40 × 50 × 30 mm • R10 Groove',
+  },
+  {
+    key: 'slotted-cylinder-bracket',
+    label: 'Slotted Cylinder',
+    solidType: 'slotted-cylinder-bracket',
+    dims: '140 × 50 × 50 mm • Ø40×24',
+  },
+  {
+    key: 'hex-prism',
+    label: 'Hex Prism',
+    solidType: 'hex-prism',
+    dims: '40 × 40 × 70 mm • 6 Faces',
+  },
 ];
 
 type Vec3 = [number, number, number];
@@ -27,25 +42,60 @@ interface EdgeDef {
 
 function getSolidEdges(key: HeroSolidKey): EdgeDef[] {
   const edges: EdgeDef[] = [];
-  const addBox = (cx: number, cy: number, cz: number, dx: number, dy: number, dz: number, hidden = false, accent = false) => {
-    const x0 = cx - dx / 2, x1 = cx + dx / 2;
-    const y0 = cy - dy / 2, y1 = cy + dy / 2;
-    const z0 = cz - dz / 2, z1 = cz + dz / 2;
+  const addBox = (
+    cx: number,
+    cy: number,
+    cz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    hidden = false,
+    accent = false
+  ) => {
+    const x0 = cx - dx / 2,
+      x1 = cx + dx / 2;
+    const y0 = cy - dy / 2,
+      y1 = cy + dy / 2;
+    const z0 = cz - dz / 2,
+      z1 = cz + dz / 2;
     const v: Vec3[] = [
-      [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
-      [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+      [x0, y0, z0],
+      [x1, y0, z0],
+      [x1, y1, z0],
+      [x0, y1, z0],
+      [x0, y0, z1],
+      [x1, y0, z1],
+      [x1, y1, z1],
+      [x0, y1, z1],
     ];
     const pairs = [
-      [0, 1], [1, 2], [2, 3], [3, 0],
-      [4, 5], [5, 6], [6, 7], [7, 4],
-      [0, 4], [1, 5], [2, 6], [3, 7],
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 0],
+      [4, 5],
+      [5, 6],
+      [6, 7],
+      [7, 4],
+      [0, 4],
+      [1, 5],
+      [2, 6],
+      [3, 7],
     ];
     for (const [i, j] of pairs) {
       edges.push({ a: v[i], b: v[j], hidden, accent });
     }
   };
 
-  const addRing = (cx: number, cy: number, cz: number, r: number, segs: number, hidden = false, accent = false) => {
+  const addRing = (
+    cx: number,
+    cy: number,
+    cz: number,
+    r: number,
+    segs: number,
+    hidden = false,
+    accent = false
+  ) => {
     for (let i = 0; i < segs; i++) {
       const t0 = (i / segs) * Math.PI * 2;
       const t1 = ((i + 1) / segs) * Math.PI * 2;
@@ -92,8 +142,10 @@ function getSolidEdges(key: HeroSolidKey): EdgeDef[] {
     for (let i = 0; i < 6; i++) {
       const t0 = (i / 6) * Math.PI * 2;
       const t1 = ((i + 1) / 6) * Math.PI * 2;
-      const x0 = r * Math.cos(t0), z0 = r * Math.sin(t0);
-      const x1 = r * Math.cos(t1), z1 = r * Math.sin(t1);
+      const x0 = r * Math.cos(t0),
+        z0 = r * Math.sin(t0);
+      const x1 = r * Math.cos(t1),
+        z1 = r * Math.sin(t1);
       edges.push({ a: [x0, h, z0], b: [x1, h, z1], accent: true });
       edges.push({ a: [x0, -h, z0], b: [x1, -h, z1] });
       edges.push({ a: [x0, -h, z0], b: [x0, h, z0] });
@@ -134,7 +186,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
     solidKey: 'stepped-t-block' as HeroSolidKey,
     accentHex,
     accentGlow,
-    mountTime: performance.now(),
+    mountTime: 0,
     width: 320,
     height: 260,
     visible: true,
@@ -189,9 +241,12 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
     syncSize();
     const ro = new ResizeObserver(syncSize);
     ro.observe(canvas);
-    const io = new IntersectionObserver((entries) => {
-      s0.visible = entries[0]?.isIntersecting ?? true;
-    }, { threshold: 0.05 });
+    const io = new IntersectionObserver(
+      (entries) => {
+        s0.visible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.05 }
+    );
     io.observe(canvas);
 
     let rafId = 0;
@@ -199,8 +254,10 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
     let lastHudText = '';
 
     const proj = (v: Vec3, yaw: number, pitch: number, cx: number, cy: number, scale: number) => {
-      const cyw = Math.cos(yaw), syw = Math.sin(yaw);
-      const cph = Math.cos(pitch), sph = Math.sin(pitch);
+      const cyw = Math.cos(yaw),
+        syw = Math.sin(yaw);
+      const cph = Math.cos(pitch),
+        sph = Math.sin(pitch);
       const x1 = v[0] * cyw - v[2] * syw;
       const z1 = v[0] * syw + v[2] * cyw;
       const y2 = v[1] * cph - z1 * sph;
@@ -411,7 +468,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
 
       if (hudRef.current) {
         const pDeg = Math.round((s.pitch * 180) / Math.PI);
-        const yDeg = (((Math.round((s.yaw * 180) / Math.PI) % 360) + 360) % 360);
+        const yDeg = ((Math.round((s.yaw * 180) / Math.PI) % 360) + 360) % 360;
         const txt = `α ${pDeg}° • β ${yDeg}°`;
         if (txt !== lastHudText) {
           lastHudText = txt;
@@ -486,7 +543,9 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
                 setSolidKey(opt.key);
               }}
               className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition-all cursor-pointer ${
-                solidKey === opt.key ? 'bg-white text-black shadow-sm' : 'text-white/70 hover:text-white'
+                solidKey === opt.key
+                  ? 'bg-white text-black shadow-sm'
+                  : 'text-white/70 hover:text-white'
               }`}
             >
               {opt.label}

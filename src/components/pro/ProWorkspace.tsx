@@ -66,7 +66,12 @@ export interface ProWorkspaceProps {
   onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
 
-const PRO_MODULE_TABS: { id: ProModuleId; label: string; shortLabel: string; icon: React.FC<{ className?: string }> }[] = [
+const PRO_MODULE_TABS: {
+  id: ProModuleId;
+  label: string;
+  shortLabel: string;
+  icon: React.FC<{ className?: string }>;
+}[] = [
   { id: 'floor-plan', label: 'Floor Plan', shortLabel: 'Plan', icon: Home },
   { id: 'column-grid', label: 'Column Grid', shortLabel: 'Columns', icon: Grid },
   { id: 'staircase', label: 'Staircase', shortLabel: 'Stair', icon: TrendingUp },
@@ -93,14 +98,16 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
   onToast,
 }) => {
   const isDark = theme === 'blueprint';
+  const [prevInitialModule, setPrevInitialModule] = useState<ProModuleId>(initialModule);
   const [activeModule, setActiveModule] = useState<ProModuleId>(initialModule);
   const [isLayerMenuOpen, setIsLayerMenuOpen] = useState(false);
   const [isSheetSettingsOpen, setIsSheetSettingsOpen] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
-  useEffect(() => {
+  if (initialModule !== prevInitialModule) {
+    setPrevInitialModule(initialModule);
     setActiveModule(initialModule);
-  }, [initialModule]);
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -136,7 +143,15 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [canUndo, canRedo, onUndo, onRedo, onToast]);
 
-  const activeLayers = project.activeLayerIds || ['A-WALL', 'A-DOOR', 'S-COLS', 'E-LITE', 'P-PIPE', 'M-HVAC', 'A-DIMS'];
+  const activeLayers = project.activeLayerIds || [
+    'A-WALL',
+    'A-DOOR',
+    'S-COLS',
+    'E-LITE',
+    'P-PIPE',
+    'M-HVAC',
+    'A-DIMS',
+  ];
 
   const handleToggleLayer = (layerId: CadLayerId) => {
     const nextLayers: CadLayerId[] = activeLayers.includes(layerId)
@@ -150,7 +165,8 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
     onUpdateProject({ ...project, unitSystem: nextUnit });
   };
 
-  const latestRevision = project.gfcMeta.revisions[project.gfcMeta.revisions.length - 1]?.rev || 'R1';
+  const latestRevision =
+    project.gfcMeta.revisions[project.gfcMeta.revisions.length - 1]?.rev || 'R1';
 
   return (
     <div
@@ -194,7 +210,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Undo / Redo Controls (Ctrl+Z / Ctrl+Y) */}
           {(onUndo || onRedo) && (
-            <div className={`hidden sm:flex items-center rounded-xl border p-0.5 ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-black/10 bg-black/[0.03]'}`}>
+            <div
+              className={`hidden sm:flex items-center rounded-xl border p-0.5 ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-black/10 bg-black/[0.03]'}`}
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -254,7 +272,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             title={`Active: ${project.unitSystem === 'metric' ? 'Metric (mm / m²)' : 'Imperial (ft-in / sq.ft)'} — Click to switch`}
           >
             <span className="sm:hidden">{project.unitSystem === 'metric' ? 'M' : 'FT'}</span>
-            <span className="hidden sm:inline">{project.unitSystem === 'metric' ? 'METRIC' : 'IMPERIAL'}</span>
+            <span className="hidden sm:inline">
+              {project.unitSystem === 'metric' ? 'METRIC' : 'IMPERIAL'}
+            </span>
           </button>
 
           {/* CAD Layers Popover Trigger */}
@@ -270,8 +290,8 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 isLayerMenuOpen
                   ? 'glass-pill-active'
                   : isDark
-                  ? 'border-white/10 hover:bg-white/10'
-                  : 'border-black/10 hover:bg-black/5'
+                    ? 'border-white/10 hover:bg-white/10'
+                    : 'border-black/10 hover:bg-black/5'
               }`}
               title="Toggle CAD Layers"
             >
@@ -353,7 +373,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 onClick={() => onSelectAccent(acc.id)}
                 title={acc.label}
                 className={`w-3 h-3 rounded-full ${acc.dotClass} transition-transform cursor-pointer ${
-                  accentId === acc.id ? 'ring-2 ring-offset-1 ring-current scale-110' : 'opacity-40 hover:opacity-100'
+                  accentId === acc.id
+                    ? 'ring-2 ring-offset-1 ring-current scale-110'
+                    : 'opacity-40 hover:opacity-100'
                 }`}
               />
             ))}
@@ -415,7 +437,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   onClick={() => {
                     exportProjectAsDxf(project);
                     setIsExportMenuOpen(false);
-                    onToast?.({ title: 'AutoCAD .DXF exported', detail: `${project.name}.dxf`, tone: 'success' });
+                    onToast?.({
+                      title: 'AutoCAD .DXF exported',
+                      detail: `${project.name}.dxf`,
+                      tone: 'success',
+                    });
                   }}
                   className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
@@ -433,7 +459,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   onClick={() => {
                     exportGfcSvgSheetFile(project, activeModule);
                     setIsExportMenuOpen(false);
-                    onToast?.({ title: 'GFC SVG Sheet saved', detail: `${activeModule} (${project.gfcMeta.sheetSize})`, tone: 'success' });
+                    onToast?.({
+                      title: 'GFC SVG Sheet saved',
+                      detail: `${activeModule} (${project.gfcMeta.sheetSize})`,
+                      tone: 'success',
+                    });
                   }}
                   className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
@@ -451,7 +481,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   onClick={() => {
                     exportBoqAsCsv(project);
                     setIsExportMenuOpen(false);
-                    onToast?.({ title: 'BOQ CSV exported', detail: 'Includes joinery & rates', tone: 'success' });
+                    onToast?.({
+                      title: 'BOQ CSV exported',
+                      detail: 'Includes joinery & rates',
+                      tone: 'success',
+                    });
                   }}
                   className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
@@ -471,7 +505,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   onClick={() => {
                     printGfcSheet(project, activeModule);
                     setIsExportMenuOpen(false);
-                    onToast?.({ title: 'Print sheet opened', detail: `ISO ${project.gfcMeta.sheetSize}`, tone: 'info' });
+                    onToast?.({
+                      title: 'Print sheet opened',
+                      detail: `ISO ${project.gfcMeta.sheetSize}`,
+                      tone: 'info',
+                    });
                   }}
                   className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
@@ -509,12 +547,14 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                     ? 'bg-[#f4f4f6] text-[#09090b] font-semibold shadow-sm'
                     : 'bg-[#0d0d10] text-white font-semibold shadow-sm'
                   : isDark
-                  ? 'text-white/70 hover:text-white hover:bg-white/10 font-medium'
-                  : 'text-black/70 hover:text-black hover:bg-black/5 font-medium'
+                    ? 'text-white/70 hover:text-white hover:bg-white/10 font-medium'
+                    : 'text-black/70 hover:text-black hover:bg-black/5 font-medium'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden lg:inline">{idx + 1}. {tab.label}</span>
+              <span className="hidden lg:inline">
+                {idx + 1}. {tab.label}
+              </span>
               <span className="lg:hidden">{tab.shortLabel}</span>
             </button>
           );
@@ -539,75 +579,75 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
           moduleName={PRO_MODULE_TABS.find((t) => t.id === activeModule)?.label || 'Pro Studio'}
           onResetData={() => onUpdateProject(DEFAULT_PRO_PROJECT)}
         >
-        {activeModule === 'floor-plan' && (
-          <FloorPlanStudio
-            project={project}
-            onUpdateProject={onUpdateProject}
-            theme={theme}
-            accentId={accentId}
-            activeLayers={activeLayers}
-          />
-        )}
+          {activeModule === 'floor-plan' && (
+            <FloorPlanStudio
+              project={project}
+              onUpdateProject={onUpdateProject}
+              theme={theme}
+              accentId={accentId}
+              activeLayers={activeLayers}
+            />
+          )}
 
-        {activeModule === 'column-grid' && (
-          <ColumnGridStudio
-            project={project}
-            onUpdateProject={onUpdateProject}
-            theme={theme}
-            accentId={accentId}
-            activeLayers={activeLayers}
-          />
-        )}
+          {activeModule === 'column-grid' && (
+            <ColumnGridStudio
+              project={project}
+              onUpdateProject={onUpdateProject}
+              theme={theme}
+              accentId={accentId}
+              activeLayers={activeLayers}
+            />
+          )}
 
-        {activeModule === 'staircase' && (
-          <StaircaseStudio
-            project={project}
-            onUpdateProject={onUpdateProject}
-            theme={theme}
-            accentId={accentId}
-            activeLayers={activeLayers}
-          />
-        )}
+          {activeModule === 'staircase' && (
+            <StaircaseStudio
+              project={project}
+              onUpdateProject={onUpdateProject}
+              theme={theme}
+              accentId={accentId}
+              activeLayers={activeLayers}
+            />
+          )}
 
-        {activeModule === 'elevation-section' && (
-          <ElevationSectionStudio
-            project={project}
-            onUpdateProject={onUpdateProject}
-            theme={theme}
-            accentId={accentId}
-            activeLayers={activeLayers}
-          />
-        )}
+          {activeModule === 'elevation-section' && (
+            <ElevationSectionStudio
+              project={project}
+              onUpdateProject={onUpdateProject}
+              theme={theme}
+              accentId={accentId}
+              activeLayers={activeLayers}
+            />
+          )}
 
-        {activeModule === 'mep-overlay' && (
-          <MepOverlayStudio
-            project={project}
-            onUpdateProject={onUpdateProject}
-            theme={theme}
-            accentId={accentId}
-            activeLayers={activeLayers}
-          />
-        )}
+          {activeModule === 'mep-overlay' && (
+            <MepOverlayStudio
+              project={project}
+              onUpdateProject={onUpdateProject}
+              theme={theme}
+              accentId={accentId}
+              activeLayers={activeLayers}
+            />
+          )}
 
-        {activeModule === 'site-far' && (
-          <SitePlanFarStudio
-            project={project}
-            onUpdateProject={onUpdateProject}
-            theme={theme}
-            accentId={accentId}
-            activeLayers={activeLayers}
-          />
-        )}
+          {activeModule === 'site-far' && (
+            <SitePlanFarStudio
+              project={project}
+              onUpdateProject={onUpdateProject}
+              theme={theme}
+              accentId={accentId}
+              activeLayers={activeLayers}
+            />
+          )}
 
-        {activeModule === 'boq-schedule' && (
-          <BoqScheduleStudio
-            project={project}
-            onUpdateProject={onUpdateProject}
-            theme={theme}
-            accentId={accentId}
-            activeLayers={activeLayers}
-          />
-        )}
+          {activeModule === 'boq-schedule' && (
+            <BoqScheduleStudio
+              project={project}
+              onUpdateProject={onUpdateProject}
+              theme={theme}
+              accentId={accentId}
+              activeLayers={activeLayers}
+            />
+          )}
         </ErrorBoundary>
       </main>
 
@@ -626,7 +666,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-current/10">
               <div>
                 <h3 className="text-base font-semibold">GFC Sheet &amp; Title Block Setup</h3>
-                <p className="text-xs opacity-60">Parameters displayed on official drawing title blocks and revision tables</p>
+                <p className="text-xs opacity-60">
+                  Parameters displayed on official drawing title blocks and revision tables
+                </p>
               </div>
               <button
                 type="button"
@@ -720,14 +762,32 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                   onChange={(e) =>
                     onUpdateProject({
                       ...project,
-                      gfcMeta: { ...project.gfcMeta, sheetSize: e.target.value as 'A1' | 'A2' | 'A3' },
+                      gfcMeta: {
+                        ...project.gfcMeta,
+                        sheetSize: e.target.value as 'A1' | 'A2' | 'A3',
+                      },
                     })
                   }
                   className="w-full px-3 py-2 rounded-xl glass-input text-xs"
                 >
-                  <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="A1">ISO A1 (841 × 594 mm)</option>
-                  <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="A2">ISO A2 (594 × 420 mm)</option>
-                  <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="A3">ISO A3 (420 × 297 mm)</option>
+                  <option
+                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                    value="A1"
+                  >
+                    ISO A1 (841 × 594 mm)
+                  </option>
+                  <option
+                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                    value="A2"
+                  >
+                    ISO A2 (594 × 420 mm)
+                  </option>
+                  <option
+                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                    value="A3"
+                  >
+                    ISO A3 (420 × 297 mm)
+                  </option>
                 </select>
               </div>
 
@@ -741,7 +801,12 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                     if (revs.length > 0) {
                       revs[revs.length - 1] = { ...revs[revs.length - 1], rev: e.target.value };
                     } else {
-                      revs.push({ rev: e.target.value, date: new Date().toLocaleDateString('en-GB'), description: 'GFC Release', status: 'GFC' });
+                      revs.push({
+                        rev: e.target.value,
+                        date: new Date().toLocaleDateString('en-GB'),
+                        description: 'GFC Release',
+                        status: 'GFC',
+                      });
                     }
                     onUpdateProject({
                       ...project,
@@ -773,7 +838,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 type="button"
                 onClick={() => setIsSheetSettingsOpen(false)}
                 className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
+                  isDark
+                    ? 'bg-white text-black hover:bg-zinc-200'
+                    : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
                 }`}
               >
                 <Check className="w-3.5 h-3.5" />

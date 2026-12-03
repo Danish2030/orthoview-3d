@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Award, CheckCircle2, Lock } from 'lucide-react';
 import { SavedQuestionRecord, StudioModule } from '../types';
 
@@ -40,6 +40,7 @@ export const InteractiveMasteryMeter: React.FC<InteractiveMasteryMeterProps> = (
   const [selectedSegId, setSelectedSegId] = useState<ModuleSegment['id']>('orthographic');
   const [selectedRankId, setSelectedRankId] = useState<string | null>(null);
   const [displayPct, setDisplayPct] = useState(0);
+  const displayPctRef = useRef(0);
 
   const totalPct = useMemo(() => {
     const raw = 54.0 + savedQuestions.length * 4.5 + challengeBonusPct;
@@ -49,7 +50,7 @@ export const InteractiveMasteryMeter: React.FC<InteractiveMasteryMeterProps> = (
   // Smooth count-up animation on mount / mastery change
   useEffect(() => {
     let raf = 0;
-    const start = displayPct;
+    const start = displayPctRef.current;
     const target = totalPct;
     const startTime = performance.now();
     const duration = 650;
@@ -57,7 +58,9 @@ export const InteractiveMasteryMeter: React.FC<InteractiveMasteryMeterProps> = (
     const tick = (now: number) => {
       const t = Math.min(1, (now - startTime) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      setDisplayPct(Number((start + (target - start) * eased).toFixed(1)));
+      const next = Number((start + (target - start) * eased).toFixed(1));
+      displayPctRef.current = next;
+      setDisplayPct(next);
       if (t < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -65,14 +68,17 @@ export const InteractiveMasteryMeter: React.FC<InteractiveMasteryMeterProps> = (
   }, [totalPct]);
 
   const segments: ModuleSegment[] = useMemo(() => {
-    const orthoCount = savedQuestions.filter((q) => !q.module || q.module === 'orthographic').length;
+    const orthoCount = savedQuestions.filter(
+      (q) => !q.module || q.module === 'orthographic'
+    ).length;
     const lineCount = savedQuestions.filter((q) => q.module === 'lines').length;
     const planeCount = savedQuestions.filter((q) => q.module === 'planometric').length;
-    const examCount = savedQuestions.filter((q) =>
-      q.solidType === 'slotted-cylinder-bracket' ||
-      q.solidType === 'stepped-t-block' ||
-      q.solidType === 'machined-bracket' ||
-      q.solidType === 'ribbed-block'
+    const examCount = savedQuestions.filter(
+      (q) =>
+        q.solidType === 'slotted-cylinder-bracket' ||
+        q.solidType === 'stepped-t-block' ||
+        q.solidType === 'machined-bracket' ||
+        q.solidType === 'ribbed-block'
     ).length;
 
     return [
@@ -230,7 +236,10 @@ export const InteractiveMasteryMeter: React.FC<InteractiveMasteryMeterProps> = (
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: activeSeg.color }} />
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: activeSeg.color }}
+              />
               <span className="truncate">{activeSeg.label}</span>
             </div>
             <div className="text-[10px] opacity-60 mt-0.5 tabular-nums">
@@ -241,7 +250,9 @@ export const InteractiveMasteryMeter: React.FC<InteractiveMasteryMeterProps> = (
             type="button"
             onClick={activeSeg.onAction}
             className={`px-2.5 py-1 rounded-full text-[10px] font-semibold flex items-center gap-0.5 shrink-0 transition-colors cursor-pointer ${
-              isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
+              isDark
+                ? 'bg-white text-black hover:bg-zinc-200'
+                : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
             }`}
           >
             <span>Jump</span>
