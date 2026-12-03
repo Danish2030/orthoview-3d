@@ -186,10 +186,22 @@ export function exportProjectAsDxf(project: ProProjectState): void {
   }
   const cadY = (y: number) => maxY - y;
 
-  // DXF Header
+  const isImperial = project.unitSystem === 'imperial';
+  const unitScale = isImperial ? 1 / 25.4 : 1; // Metric: mm (1:1), Imperial: inches (mm / 25.4)
+  const formatRoomDim = (mm: number) => {
+    if (!isImperial) return `${(mm / 1000).toFixed(2)}m`;
+    const totalInches = Math.round(mm / 25.4);
+    const ft = Math.floor(totalInches / 12);
+    const inches = totalInches % 12;
+    return `${ft}'-${inches}"`;
+  };
+
+  // DXF Header (Unit-Aware: Metric mm vs. Imperial inches)
   lines.push('0', 'SECTION', '2', 'HEADER');
   lines.push('9', '$ACADVER', '1', 'AC1009');
-  lines.push('9', '$INSUNITS', '70', '4'); // 4 = Millimeters
+  lines.push('9', '$INSUNITS', '70', isImperial ? '1' : '4'); // 1 = Inches, 4 = Millimeters
+  lines.push('9', '$MEASUREMENT', '70', isImperial ? '0' : '1'); // 0 = Imperial/English, 1 = Metric
+  lines.push('9', '$LUNITS', '70', isImperial ? '4' : '2'); // 4 = Architectural, 2 = Decimal
   lines.push('0', 'ENDSEC');
 
   // DXF Tables (LTYPE + LAYER)
@@ -224,11 +236,11 @@ export function exportProjectAsDxf(project: ProProjectState): void {
     lines.push(
       '0', 'LINE',
       '8', layer,
-      '10', x1.toFixed(2),
-      '20', cadY(y1).toFixed(2),
+      '10', (x1 * unitScale).toFixed(3),
+      '20', (cadY(y1) * unitScale).toFixed(3),
       '30', '0.0',
-      '11', x2.toFixed(2),
-      '21', cadY(y2).toFixed(2),
+      '11', (x2 * unitScale).toFixed(3),
+      '21', (cadY(y2) * unitScale).toFixed(3),
       '31', '0.0'
     );
   };
@@ -238,10 +250,10 @@ export function exportProjectAsDxf(project: ProProjectState): void {
     lines.push(
       '0', 'ARC',
       '8', layer,
-      '10', cx.toFixed(2),
-      '20', cadY(cy).toFixed(2),
+      '10', (cx * unitScale).toFixed(3),
+      '20', (cadY(cy) * unitScale).toFixed(3),
       '30', '0.0',
-      '40', radius.toFixed(2),
+      '40', (radius * unitScale).toFixed(3),
       '50', startDeg.toFixed(1),
       '51', endDeg.toFixed(1)
     );
@@ -252,10 +264,10 @@ export function exportProjectAsDxf(project: ProProjectState): void {
     lines.push(
       '0', 'TEXT',
       '8', layer,
-      '10', x.toFixed(2),
-      '20', cadY(y).toFixed(2),
+      '10', (x * unitScale).toFixed(3),
+      '20', (cadY(y) * unitScale).toFixed(3),
       '30', '0.0',
-      '40', height.toFixed(1),
+      '40', (height * unitScale).toFixed(2),
       '1', text
     );
   };
@@ -281,7 +293,7 @@ export function exportProjectAsDxf(project: ProProjectState): void {
       room.x + room.width * 0.25,
       room.y + room.depth * 0.5 + 240,
       110,
-      `${(room.width / 1000).toFixed(2)}m x ${(room.depth / 1000).toFixed(2)}m`
+      `${formatRoomDim(room.width)} x ${formatRoomDim(room.depth)}`
     );
 
     for (const d of room.doors) {
@@ -336,7 +348,7 @@ export function exportProjectAsDxf(project: ProProjectState): void {
 
   const dxfContent = lines.join('\r\n');
   const safeName = project.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  downloadFile(dxfContent, `${safeName}_vector_cad.dxf`, 'application/dxf');
+  downloadFile(dxfContent, `${safeName}_vector_cad_${isImperial ? 'imperial' : 'metric'}.dxf`, 'application/dxf');
 }
 
 /**
