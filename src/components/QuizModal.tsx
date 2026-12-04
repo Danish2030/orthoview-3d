@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, CheckCircle2, XCircle, Trophy, RotateCcw, ArrowRight } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ThemeMode } from '../types';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface QuizQuestion {
   id: number;
@@ -14,7 +15,8 @@ interface QuizQuestion {
 const QUESTIONS: QuizQuestion[] = [
   {
     id: 1,
-    question: 'In ISO First-Angle Projection, where is the Top View (Plan) drawn on the drawing sheet?',
+    question:
+      'In ISO First-Angle Projection, where is the Top View (Plan) drawn on the drawing sheet?',
     options: [
       'Directly BELOW the Front View, on the Horizontal Plane (H.P.)',
       'Directly ABOVE the Front View, on the Vertical Plane (V.P.)',
@@ -27,7 +29,8 @@ const QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 2,
-    question: 'When drawing a First-Angle projection, which side view is placed to the RIGHT of the Front View?',
+    question:
+      'When drawing a First-Angle projection, which side view is placed to the RIGHT of the Front View?',
     options: [
       'Left-Hand Side View (LHSV)',
       'Right-Hand Side View (RHSV)',
@@ -40,7 +43,8 @@ const QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 3,
-    question: 'What is the spatial relationship between Observer, Object, and Projection Plane in First-Angle?',
+    question:
+      'What is the spatial relationship between Observer, Object, and Projection Plane in First-Angle?',
     options: [
       'Observer → Object → Plane (Object is between observer and plane)',
       'Observer → Plane → Object (Plane is between observer and object)',
@@ -53,7 +57,8 @@ const QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 4,
-    question: 'Why are 2nd-Angle and 4th-Angle projections never utilized in engineering drawing practice?',
+    question:
+      'Why are 2nd-Angle and 4th-Angle projections never utilized in engineering drawing practice?',
     options: [
       'Rotating H.P. by 90° causes Front View and Top View to overlap, creating unreadable clutter',
       'They do not support millimeter or metric dimensioning systems',
@@ -66,7 +71,8 @@ const QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 5,
-    question: 'According to BIS SP:46 / ISO standards, what line type must represent hidden features and interior edges?',
+    question:
+      'According to BIS SP:46 / ISO standards, what line type must represent hidden features and interior edges?',
     options: [
       'Dashed medium line (Type F)',
       'Continuous thick line (Type A)',
@@ -79,7 +85,8 @@ const QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 6,
-    question: 'In the official ISO First-Angle Projection symbol, which element appears on the RIGHT side?',
+    question:
+      'In the official ISO First-Angle Projection symbol, which element appears on the RIGHT side?',
     options: [
       'Concentric circles with center crosshairs (representing cone view from smaller end)',
       'Truncated cone trapezoid with smaller end on the left',
@@ -102,6 +109,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<{ [qId: number]: number }>({});
   const [showResults, setShowResults] = useState(false);
+  const dialogRef = useFocusTrap(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -139,9 +147,20 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="Close quiz dialog"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/75 backdrop-blur-sm border-0 p-0 cursor-default"
+      />
       <div
-        className={`w-full max-w-2xl rounded-2xl border shadow-2xl flex flex-col overflow-hidden font-sans ${
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="B.Tech Engineering Graphics Quiz"
+        tabIndex={-1}
+        className={`relative z-10 w-full max-w-2xl rounded-2xl border shadow-2xl flex flex-col overflow-hidden font-sans focus:outline-none ${
           isDark
             ? 'bg-[#0f172a] border-slate-700 text-slate-200'
             : 'bg-white border-slate-300 text-slate-800'
@@ -156,7 +175,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
           <div className="flex items-center gap-2.5">
             <Trophy className="w-5 h-5 text-amber-500" />
             <div>
-              <h2 className={`text-base font-bold font-mono tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+              <h2
+                className={`text-base font-bold font-mono tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}
+              >
                 B.TECH ENGINEERING GRAPHICS QUIZ
               </h2>
               <p className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -165,9 +186,13 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close quiz dialog"
             onClick={onClose}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              isDark ? 'hover:bg-slate-800 text-slate-400 hover:text-white' : 'hover:bg-slate-200 text-slate-500 hover:text-slate-900'
+              isDark
+                ? 'hover:bg-slate-800 text-slate-400 hover:text-white'
+                : 'hover:bg-slate-200 text-slate-500 hover:text-slate-900'
             }`}
           >
             <X className="w-5 h-5" />
@@ -180,7 +205,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
             <>
               {/* Progress Bar */}
               <div className="space-y-1.5">
-                <div className={`flex justify-between text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                <div
+                  className={`flex justify-between text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
+                >
                   <span>
                     Question {currentIdx + 1} of {QUESTIONS.length}
                   </span>
@@ -188,7 +215,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                     Answered: {Object.keys(selectedAnswers).length} / {QUESTIONS.length}
                   </span>
                 </div>
-                <div className={`w-full h-2 rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
+                <div
+                  className={`w-full h-2 rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}
+                >
                   <div
                     className="h-full bg-sky-500 transition-all duration-300"
                     style={{
@@ -207,7 +236,11 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                 <div className="text-xs font-mono font-bold text-sky-500 dark:text-sky-400 uppercase tracking-wider mb-1">
                   Question #{q.id}
                 </div>
-                <h3 className={`text-sm font-semibold leading-relaxed ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{q.question}</h3>
+                <h3
+                  className={`text-sm font-semibold leading-relaxed ${isDark ? 'text-slate-100' : 'text-slate-900'}`}
+                >
+                  {q.question}
+                </h3>
               </div>
 
               {/* Options */}
@@ -263,8 +296,8 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                         ? 'bg-emerald-950/20 border-emerald-800/50 text-emerald-300'
                         : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                       : isDark
-                      ? 'bg-amber-950/20 border-amber-800/50 text-amber-300'
-                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                        ? 'bg-amber-950/20 border-amber-800/50 text-amber-300'
+                        : 'bg-amber-50 border-amber-200 text-amber-800'
                   }`}
                 >
                   <div className="font-bold font-mono uppercase mb-1 flex items-center gap-1.5">
@@ -280,7 +313,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                   disabled={currentIdx === 0}
                   onClick={() => setCurrentIdx((prev) => Math.max(0, prev - 1))}
                   className={`px-3 py-1.5 rounded-lg border text-xs font-mono disabled:opacity-30 cursor-pointer ${
-                    isDark ? 'border-slate-700 text-slate-300 hover:text-white' : 'border-slate-300 text-slate-700 hover:text-black'
+                    isDark
+                      ? 'border-slate-700 text-slate-300 hover:text-white'
+                      : 'border-slate-300 text-slate-700 hover:text-black'
                   }`}
                 >
                   Previous
@@ -288,7 +323,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
 
                 {currentIdx < QUESTIONS.length - 1 ? (
                   <button
-                    onClick={() => setCurrentIdx((prev) => Math.min(QUESTIONS.length - 1, prev + 1))}
+                    onClick={() =>
+                      setCurrentIdx((prev) => Math.min(QUESTIONS.length - 1, prev + 1))
+                    }
                     className="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white dark:text-slate-950 font-bold text-xs font-mono flex items-center gap-1 cursor-pointer"
                   >
                     <span>Next Question</span>
@@ -313,8 +350,14 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
               </div>
 
               <div>
-                <h3 className={`text-xl font-bold font-mono ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>QUIZ COMPLETE!</h3>
-                <p className={`text-xs font-mono mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                <h3
+                  className={`text-xl font-bold font-mono ${isDark ? 'text-slate-100' : 'text-slate-900'}`}
+                >
+                  QUIZ COMPLETE!
+                </h3>
+                <p
+                  className={`text-xs font-mono mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
+                >
                   You scored {calculateScore()} out of {QUESTIONS.length} points
                 </p>
               </div>
@@ -337,8 +380,8 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                   {calculateScore() === 6
                     ? 'Outstanding! University Gold Medal Grade.'
                     : calculateScore() >= 4
-                    ? 'Well Done! Clear grasp of First-Angle Projections.'
-                    : 'Review the First-Angle Theory Guide and try again!'}
+                      ? 'Well Done! Clear grasp of First-Angle Projections.'
+                      : 'Review the First-Angle Theory Guide and try again!'}
                 </div>
               </div>
 
@@ -346,7 +389,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({ isOpen, onClose, theme }) 
                 <button
                   onClick={resetQuiz}
                   className={`px-4 py-2 rounded-lg border text-xs font-mono flex items-center gap-1.5 cursor-pointer ${
-                    isDark ? 'border-slate-700 text-slate-300 hover:bg-slate-800' : 'border-slate-300 text-slate-700 hover:bg-slate-100'
+                    isDark
+                      ? 'border-slate-700 text-slate-300 hover:bg-slate-800'
+                      : 'border-slate-300 text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />

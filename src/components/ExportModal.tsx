@@ -35,6 +35,7 @@ import {
   exportSheetInFormat,
 } from '../utils/exportDrawingSheet';
 import { ToastItem } from './ToastHost';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -71,6 +72,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [busyFormat, setBusyFormat] = useState<ExportFormat | null>(null);
   const [downloadedFormat, setDownloadedFormat] = useState<ExportFormat | null>(null);
   const [showColorPicker, setShowColorPicker] = useState<boolean>(true);
+  const dialogRef = useFocusTrap(isOpen, onClose);
 
   const activeColors: LineColorPalette = useMemo(() => {
     return { ...DEFAULT_LINE_COLORS, ...(titleBlockOptions.lineColors || {}) };
@@ -262,9 +264,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-md select-text">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 select-text">
+      <button
+        type="button"
+        aria-label="Close export modal"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/65 backdrop-blur-md border-0 p-0 cursor-default"
+      />
       <div
-        className={`w-full max-w-5xl rounded-[28px] glass-modal overflow-hidden flex flex-col max-h-[94vh] ${
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Export AutoCAD Drawing Sheet & CAD Formats"
+        tabIndex={-1}
+        className={`relative z-10 w-full max-w-5xl rounded-[28px] glass-modal overflow-hidden flex flex-col max-h-[94vh] focus:outline-none ${
           isDark ? 'text-[#f4f4f6]' : 'text-[#0d0d10]'
         }`}
       >
@@ -289,6 +302,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close export modal"
             onClick={onClose}
             className="p-2 rounded-full hover:bg-current/10 transition-colors cursor-pointer"
           >
@@ -364,9 +379,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             {/* Line Colors & Palette Customizer */}
             <div className="p-3.5 rounded-2xl glass-card border border-current/10 space-y-3">
-              <div
-                className="flex items-center justify-between cursor-pointer select-none"
+              <button
+                type="button"
+                aria-expanded={showColorPicker}
                 onClick={() => setShowColorPicker(!showColorPicker)}
+                className="w-full flex items-center justify-between text-left cursor-pointer select-none"
               >
                 <div className="flex items-center gap-2">
                   <Palette className="w-4 h-4 opacity-75" />
@@ -377,17 +394,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="p-1 rounded-lg opacity-60 hover:opacity-100 transition-opacity"
-                >
+                <span className="p-1 rounded-lg opacity-60 hover:opacity-100 transition-opacity">
                   {showColorPicker ? (
                     <ChevronUp className="w-4 h-4" />
                   ) : (
                     <ChevronDown className="w-4 h-4" />
                   )}
-                </button>
-              </div>
+                </span>
+              </button>
 
               {showColorPicker && (
                 <div className="space-y-3 pt-1 border-t border-current/10">
@@ -462,9 +476,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             {/* Color picker input swatch */}
-                            <label className="relative cursor-pointer">
+                            <label
+                              className="relative cursor-pointer"
+                              aria-label={`${cat.label} line color`}
+                            >
                               <input
                                 type="color"
+                                aria-label={`${cat.label} line color`}
                                 value={activeColors[cat.key]}
                                 onChange={(e) => handleColorChange(cat.key, e.target.value)}
                                 className="w-5 h-5 rounded-full cursor-pointer p-0 bg-transparent opacity-0 absolute inset-0 z-10"
@@ -536,9 +554,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               {titleBlockOptions.enabled ? (
                 <div className="space-y-3 pt-1">
                   <div>
-                    <label className="text-[10px] font-semibold uppercase tracking-wider opacity-60 block mb-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider opacity-60 block mb-1.5">
                       Included Detail Chips (Click to Toggle)
-                    </label>
+                    </span>
                     <div className="flex flex-wrap gap-1.5">
                       {fieldChips.map(({ key, label }) => {
                         const active = titleBlockOptions.fields[key];
@@ -563,9 +581,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
                   {/* Input Fields Grid */}
                   <div>
-                    <label className="text-[10px] font-semibold uppercase tracking-wider opacity-60 block mb-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider opacity-60 block mb-1.5">
                       Student &amp; College Details
-                    </label>
+                    </span>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       {titleBlockOptions.fields.name && (
                         <div>

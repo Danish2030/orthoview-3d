@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keyboard, X } from 'lucide-react';
 import { ThemeMode } from '../types';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface ShortcutsModalProps {
   isOpen: boolean;
@@ -22,7 +23,10 @@ const SHORTCUT_GROUPS = [
     items: [
       { keys: ['Ctrl', 'Z'], desc: 'Undo last Pro CAD change (40-step stack)' },
       { keys: ['Ctrl', 'Y'], desc: 'Redo undone change (or Ctrl + Shift + Z)' },
-      { keys: ['Shift', 'Scroll'], desc: 'Horizontal scroll across Pro module bar on compact screens' },
+      {
+        keys: ['Shift', 'Scroll'],
+        desc: 'Horizontal scroll across Pro module bar on compact screens',
+      },
     ],
   },
   {
@@ -37,19 +41,27 @@ const SHORTCUT_GROUPS = [
 ];
 
 export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose, theme }) => {
+  const dialogRef = useFocusTrap(isOpen, onClose);
   if (!isOpen) return null;
   const isDark = theme === 'blueprint';
 
   return (
-    <div
-      className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-md flex items-center justify-center p-4"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="Close shortcuts overlay"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/60 backdrop-blur-md border-0 p-0 cursor-default"
+      />
       <div
-        className={`w-full max-w-lg rounded-3xl glass-modal overflow-hidden shadow-2xl animate-panel-pop ${
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="VectorDesk Keyboard Shortcuts"
+        tabIndex={-1}
+        className={`relative z-10 w-full max-w-lg rounded-3xl glass-modal overflow-hidden shadow-2xl animate-panel-pop focus:outline-none ${
           isDark ? 'text-[#f4f4f6]' : 'text-[#0d0d10]'
         }`}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-current/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -58,12 +70,15 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose,
             </div>
             <div>
               <h2 className="text-sm font-semibold tracking-tight">VectorDesk Shortcuts</h2>
-              <p className="text-[11px] opacity-60">Fast CAD studio navigation &amp; editing controls</p>
+              <p className="text-[11px] opacity-60">
+                Fast CAD studio navigation &amp; editing controls
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close shortcuts modal"
             className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
           >
             <X className="w-4 h-4" />

@@ -792,8 +792,10 @@ export function App() {
                 {/* Mobile / Tablet Slide-Over Inspector Drawer (< 1024px) */}
                 {!isDesktop && isMobileSidebarOpen && (
                   <>
-                    <div
-                      className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs"
+                    <button
+                      type="button"
+                      aria-label="Close inspector sidebar"
+                      className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs border-0 p-0 cursor-default"
                       onClick={() => setIsMobileSidebarOpen(false)}
                     />
                     <div className="fixed inset-y-0 left-0 z-40 flex h-full shadow-2xl">

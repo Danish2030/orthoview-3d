@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { X, ArrowRight, Lock, User, Mail, GraduationCap } from 'lucide-react';
 import { ThemeMode, UserProfile } from '../types';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -31,6 +32,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [branch, setBranch] = useState('B.Tech Engineering');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const baseId = useId();
+  const dialogRef = useFocusTrap(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -76,9 +79,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md select-text">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 select-text">
+      <button
+        type="button"
+        aria-label="Close sign in dialog"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/60 backdrop-blur-md border-0 p-0 cursor-default"
+      />
       <div
-        className={`w-full max-w-md rounded-[28px] overflow-hidden border shadow-2xl ${
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="VectorDesk Studio Profile"
+        tabIndex={-1}
+        className={`relative z-10 w-full max-w-md rounded-[28px] overflow-hidden border shadow-2xl focus:outline-none ${
           isDark
             ? 'bg-[#111114]/95 border-white/15 text-[#f4f4f6]'
             : 'bg-white/95 border-black/10 text-[#0d0d10]'
@@ -94,12 +108,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <h2 className="text-xl font-semibold tracking-[-0.025em]">
                 {mode === 'signin' ? 'Sign in to your workspace' : 'Create your studio profile'}
               </h2>
-              <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+              <p
+                className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}
+              >
                 {contextMessage ||
                   'Access the Question-to-Drawing Solver, saved projection sheets, and your personalized dashboard.'}
               </p>
             </div>
             <button
+              type="button"
+              aria-label="Close sign in dialog"
               onClick={onClose}
               className={`p-2 rounded-full transition-colors cursor-pointer ${
                 isDark ? 'hover:bg-white/10 text-zinc-400' : 'hover:bg-black/5 text-zinc-500'
@@ -145,10 +163,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === 'signup' && (
               <div className="space-y-1">
-                <label className="text-[11px] font-medium opacity-75">Full Name</label>
+                <label htmlFor={`${baseId}-name`} className="text-[11px] font-medium opacity-75">
+                  Full Name
+                </label>
                 <div className="relative">
                   <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-45" />
                   <input
+                    id={`${baseId}-name`}
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -160,10 +181,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             )}
 
             <div className="space-y-1">
-              <label className="text-[11px] font-medium opacity-75">Email Address</label>
+              <label htmlFor={`${baseId}-email`} className="text-[11px] font-medium opacity-75">
+                Email Address
+              </label>
               <div className="relative">
                 <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-45" />
                 <input
+                  id={`${baseId}-email`}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -175,10 +199,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             {mode === 'signup' && (
               <div className="space-y-1">
-                <label className="text-[11px] font-medium opacity-75">Engineering Branch</label>
+                <label htmlFor={`${baseId}-branch`} className="text-[11px] font-medium opacity-75">
+                  Engineering Branch
+                </label>
                 <div className="relative">
                   <GraduationCap className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-45" />
                   <input
+                    id={`${baseId}-branch`}
                     type="text"
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
@@ -190,10 +217,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             )}
 
             <div className="space-y-1">
-              <label className="text-[11px] font-medium opacity-75">Password</label>
+              <label htmlFor={`${baseId}-pass`} className="text-[11px] font-medium opacity-75">
+                Password
+              </label>
               <div className="relative">
                 <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-45" />
                 <input
+                  id={`${baseId}-pass`}
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -213,7 +243,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
               }`}
             >
-              <span>{mode === 'signin' ? 'Sign In & Open Dashboard' : 'Create Profile & Continue'}</span>
+              <span>
+                {mode === 'signin' ? 'Sign In & Open Dashboard' : 'Create Profile & Continue'}
+              </span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </form>

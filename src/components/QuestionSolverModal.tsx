@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import {
   X,
   Wand2,
@@ -23,6 +23,7 @@ import {
 } from '../types';
 import { parseEngineeringQuestion, SAMPLE_QUESTIONS } from '../utils/questionParser';
 import { EXAM_BANK_24EST1004C, ExamBankQuestion } from '../utils/examBank';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface QuestionSolverModalProps {
   isOpen: boolean;
@@ -52,6 +53,8 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'exam' | 'custom'>('exam');
   const [question, setQuestion] = useState<string>(SAMPLE_QUESTIONS[0].text);
+  const questionInputId = useId();
+  const dialogRef = useFocusTrap(isOpen, onClose);
   const isDark = theme === 'blueprint';
 
   const parsed = useMemo(() => {
@@ -101,9 +104,20 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
   const githubIssueUrl = `${REPO_ISSUES}?${issueParams.toString()}`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md select-text">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 select-text">
+      <button
+        type="button"
+        aria-label="Close question solver"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/60 backdrop-blur-md border-0 p-0 cursor-default"
+      />
       <div
-        className={`w-full max-w-3xl rounded-[28px] glass-modal overflow-hidden flex flex-col max-h-[90vh] ${
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Question Solver and Exam Bank"
+        tabIndex={-1}
+        className={`relative z-10 w-full max-w-3xl rounded-[28px] glass-modal overflow-hidden flex flex-col max-h-[90vh] focus:outline-none ${
           isDark ? 'text-[#f4f4f6]' : 'text-[#0d0d10]'
         }`}
       >
@@ -127,6 +141,8 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close question solver"
             onClick={onClose}
             className="p-2 rounded-full hover:bg-current/10 transition-colors cursor-pointer"
           >
@@ -140,7 +156,9 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
             <button
               onClick={() => setActiveTab('exam')}
               className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                activeTab === 'exam' ? 'glass-pill-active font-semibold' : 'opacity-65 hover:opacity-100'
+                activeTab === 'exam'
+                  ? 'glass-pill-active font-semibold'
+                  : 'opacity-65 hover:opacity-100'
               }`}
             >
               <BookMarked className="w-3.5 h-3.5" />
@@ -149,7 +167,9 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
             <button
               onClick={() => setActiveTab('custom')}
               className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                activeTab === 'custom' ? 'glass-pill-active font-semibold' : 'opacity-65 hover:opacity-100'
+                activeTab === 'custom'
+                  ? 'glass-pill-active font-semibold'
+                  : 'opacity-65 hover:opacity-100'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -177,10 +197,10 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
                         {q.targetModule === 'lines'
                           ? 'Line Solver'
                           : q.targetModule === 'planometric'
-                          ? 'Planometric'
-                          : q.sideViewMode === 'right'
-                          ? 'Ortho + RHSV'
-                          : 'Ortho 3D'}
+                            ? 'Planometric'
+                            : q.sideViewMode === 'right'
+                              ? 'Ortho + RHSV'
+                              : 'Ortho 3D'}
                         <ArrowUpRight className="w-3 h-3 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                       </span>
                     </div>
@@ -217,10 +237,14 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold opacity-60 uppercase tracking-wider block">
+                <label
+                  htmlFor={questionInputId}
+                  className="text-[11px] font-semibold opacity-60 uppercase tracking-wider block"
+                >
                   Paste Your Engineering Graphics Question
                 </label>
                 <textarea
+                  id={questionInputId}
                   rows={3}
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
@@ -253,7 +277,8 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
                     <div className="p-2.5 rounded-xl bg-current/5">
                       <div className="text-[10px] opacity-55">Parameters (mm)</div>
                       <div className="font-semibold tabular-nums">
-                        {parsed.dimensions.length} × {parsed.dimensions.width} × {parsed.dimensions.height}
+                        {parsed.dimensions.length} × {parsed.dimensions.width} ×{' '}
+                        {parsed.dimensions.height}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-xl bg-current/5">
@@ -301,7 +326,10 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
               isDark ? 'border-white/10 bg-white/[0.02]' : 'border-black/10 bg-white/40'
             }`}
           >
-            <button onClick={onClose} className="px-4 py-2 text-xs rounded-full glass-pill cursor-pointer">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-xs rounded-full glass-pill cursor-pointer"
+            >
               Cancel
             </button>
             <button

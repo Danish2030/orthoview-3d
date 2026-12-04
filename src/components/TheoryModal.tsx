@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, BookOpen, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { ThemeMode } from '../types';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface TheoryModalProps {
   isOpen: boolean;
@@ -9,14 +10,26 @@ interface TheoryModalProps {
 }
 
 export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme }) => {
+  const dialogRef = useFocusTrap(isOpen, onClose);
   if (!isOpen) return null;
 
   const isDark = theme === 'blueprint';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="Close theory guide"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/70 backdrop-blur-sm border-0 p-0 cursor-default"
+      />
       <div
-        className={`w-full max-w-4xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden font-sans ${
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="First-Angle Orthographic Projection Guide"
+        tabIndex={-1}
+        className={`relative z-10 w-full max-w-4xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden font-sans focus:outline-none ${
           isDark
             ? 'bg-[#0f172a] border-slate-700 text-slate-200'
             : 'bg-white border-slate-300 text-slate-800'
@@ -31,7 +44,9 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
           <div className="flex items-center gap-2.5">
             <BookOpen className="w-5 h-5 text-sky-500 dark:text-sky-400" />
             <div>
-              <h2 className={`text-base font-bold font-mono tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+              <h2
+                className={`text-base font-bold font-mono tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}
+              >
                 FIRST-ANGLE ORTHOGRAPHIC PROJECTION GUIDE
               </h2>
               <p className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -40,9 +55,13 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close theory guide"
             onClick={onClose}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              isDark ? 'hover:bg-slate-800 text-slate-400 hover:text-white' : 'hover:bg-slate-200 text-slate-500 hover:text-slate-900'
+              isDark
+                ? 'hover:bg-slate-800 text-slate-400 hover:text-white'
+                : 'hover:bg-slate-200 text-slate-500 hover:text-slate-900'
             }`}
           >
             <X className="w-5 h-5" />
@@ -65,7 +84,9 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
               In First-Angle Projection, the object is imagined to be situated in the{' '}
               <strong className="text-sky-600 dark:text-sky-400">First Quadrant</strong>:
             </p>
-            <ul className={`list-disc list-inside mt-2 space-y-1 font-mono text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+            <ul
+              className={`list-disc list-inside mt-2 space-y-1 font-mono text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
+            >
               <li>
                 <strong>Above</strong> the Horizontal Plane (H.P.)
               </li>
@@ -101,7 +122,8 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
                   <code className="text-amber-400 font-bold">X — Y</code>.
                 </p>
                 <div className="text-[11px] text-slate-400 mt-2">
-                  • Shows: <strong>Length (L)</strong> along horizontal and <strong>Height (H)</strong> along vertical.
+                  • Shows: <strong>Length (L)</strong> along horizontal and{' '}
+                  <strong>Height (H)</strong> along vertical.
                 </div>
               </div>
 
@@ -119,7 +141,8 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
                   <code className="text-amber-400 font-bold">X₁ — Y₁</code>.
                 </p>
                 <div className="text-[11px] text-slate-400 mt-2">
-                  • Shows: <strong>Width/Depth (W)</strong> along horizontal and <strong>Height (H)</strong> along vertical.
+                  • Shows: <strong>Width/Depth (W)</strong> along horizontal and{' '}
+                  <strong>Height (H)</strong> along vertical.
                 </div>
               </div>
 
@@ -133,10 +156,12 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   Drawn on the Horizontal Plane (H.P.) <strong>BELOW</strong> the reference line{' '}
-                  <code className="text-amber-400 font-bold">X — Y</code>, aligned directly under the Front View.
+                  <code className="text-amber-400 font-bold">X — Y</code>, aligned directly under
+                  the Front View.
                 </p>
                 <div className="text-[11px] text-slate-400 mt-2">
-                  • Shows: <strong>Length (L)</strong> along horizontal and <strong>Width/Depth (W)</strong> along vertical.
+                  • Shows: <strong>Length (L)</strong> along horizontal and{' '}
+                  <strong>Width/Depth (W)</strong> along vertical.
                 </div>
               </div>
 
@@ -149,8 +174,8 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
                   BOTTOM-RIGHT: 45° MITER LINE & TITLE BLOCK
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  A 45° construction line drawn from the intersection of X-Y and X₁-Y₁ that transfers
-                  depth dimensions from the Top View directly up into the Side View.
+                  A 45° construction line drawn from the intersection of X-Y and X₁-Y₁ that
+                  transfers depth dimensions from the Top View directly up into the Side View.
                 </p>
                 <div className="text-[11px] text-slate-400 mt-2">
                   • Accommodates the official First-Angle Projection symbol and drawing credentials.
@@ -170,21 +195,21 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
               3. Classic Exam Question: Why are 2nd & 4th Angle Projections NOT used?
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              When preparing an orthographic projection sheet, the Horizontal Plane (H.P.) is rotated{' '}
-              <strong>90° clockwise</strong> about the reference line X-Y to bring it into the same
-              plane as the Vertical Plane (V.P.):
+              When preparing an orthographic projection sheet, the Horizontal Plane (H.P.) is
+              rotated <strong>90° clockwise</strong> about the reference line X-Y to bring it into
+              the same plane as the Vertical Plane (V.P.):
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
               <div className="p-2.5 rounded bg-black/20 text-xs">
                 <span className="font-bold text-amber-300">In the 2nd Quadrant:</span> The H.P. is
                 above the reference line. When rotated 90° clockwise, the H.P. swings upward and{' '}
-                <strong>overlaps directly with the V.P.</strong> The Front View and Top View lie on top of
-                one another, resulting in an unintelligible mess of overlapping lines!
+                <strong>overlaps directly with the V.P.</strong> The Front View and Top View lie on
+                top of one another, resulting in an unintelligible mess of overlapping lines!
               </div>
               <div className="p-2.5 rounded bg-black/20 text-xs">
                 <span className="font-bold text-amber-300">In the 4th Quadrant:</span> Both V.P. and
-                H.P. end up <strong>below</strong> the reference line after rotation. Again, the Front View
-                and Top View overlap each other, making the drawing unusable.
+                H.P. end up <strong>below</strong> the reference line after rotation. Again, the
+                Front View and Top View overlap each other, making the drawing unusable.
               </div>
             </div>
           </div>
@@ -215,7 +240,9 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
                     <td className="py-2 text-amber-400 font-bold">- - - -</td>
                     <td className="py-2">Dashed Medium (Type F)</td>
                     <td className="py-2">0.3 mm</td>
-                    <td className="py-2 text-slate-300">Hidden outlines & edges (occluded features)</td>
+                    <td className="py-2 text-slate-300">
+                      Hidden outlines & edges (occluded features)
+                    </td>
                   </tr>
                   <tr>
                     <td className="py-2 text-slate-400 font-bold">─ · ─ ·</td>
@@ -227,7 +254,9 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
                     <td className="py-2 text-sky-300/60 font-bold">······</td>
                     <td className="py-2">Continuous / Faint Thin (Type B)</td>
                     <td className="py-2">0.2 mm</td>
-                    <td className="py-2 text-slate-300">Projectors, dimension lines, 45° miter line</td>
+                    <td className="py-2 text-slate-300">
+                      Projectors, dimension lines, 45° miter line
+                    </td>
                   </tr>
                 </tbody>
               </table>

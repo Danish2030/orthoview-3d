@@ -3,30 +3,19 @@ import { Home } from 'lucide-react';
 
 interface ViewCubeProps {
   cameraMatrix: number[];
-  onSelectView: (view: 'front' | 'top' | 'left' | 'right' | 'back' | 'bottom' | 'isometric') => void;
+  onSelectView: (
+    view: 'front' | 'top' | 'left' | 'right' | 'back' | 'bottom' | 'isometric'
+  ) => void;
   theme: 'blueprint' | 'paper';
 }
 
 export const ViewCube: React.FC<ViewCubeProps> = ({ cameraMatrix, onSelectView, theme }) => {
   const isDark = theme === 'blueprint';
 
-  const [
-    m0, m1, m2, ,
-    m4, m5, m6, ,
-    m8, m9, m10, ,
-  ] = cameraMatrix.length === 16 ? cameraMatrix : [
-    1, 0, 0, 0,
-    0, 1, 0, 0,
-    0, 0, 1, 0,
-    0, 0, 0, 1
-  ];
+  const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10, ,] =
+    cameraMatrix.length === 16 ? cameraMatrix : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
-  const cssMatrix = [
-    m0, m4, m8, 0,
-    -m1, -m5, -m9, 0,
-    m2, m6, m10, 0,
-    0, 0, 0, 1,
-  ];
+  const cssMatrix = [m0, m4, m8, 0, -m1, -m5, -m9, 0, m2, m6, m10, 0, 0, 0, 0, 1];
 
   const transformStyle = `matrix3d(${cssMatrix.join(',')})`;
 
@@ -41,17 +30,16 @@ export const ViewCube: React.FC<ViewCubeProps> = ({ cameraMatrix, onSelectView, 
   return (
     <div className="relative flex flex-col items-center">
       <button
+        type="button"
         onClick={() => onSelectView('isometric')}
         title="Isometric Home Orientation"
+        aria-label="Reset ViewCube to Isometric Home view"
         className="absolute -top-2 -left-2 p-1.5 rounded-full glass-pill transition-all z-20 cursor-pointer"
       >
         <Home className="w-3.5 h-3.5" />
       </button>
 
-      <div
-        className="w-24 h-24 flex items-center justify-center"
-        style={{ perspective: '400px' }}
-      >
+      <div className="w-24 h-24 flex items-center justify-center" style={{ perspective: '400px' }}>
         <div
           className="relative w-[64px] h-[64px] transition-transform duration-75"
           style={{
@@ -59,27 +47,63 @@ export const ViewCube: React.FC<ViewCubeProps> = ({ cameraMatrix, onSelectView, 
             transform: transformStyle,
           }}
         >
-          <div onClick={() => onSelectView('front')} className={faceBaseClass} style={{ transform: `translateZ(${halfSize}px)` }}>
+          <button
+            type="button"
+            aria-label="Front view (Vertical Plane)"
+            onClick={() => onSelectView('front')}
+            className={faceBaseClass}
+            style={{ transform: `translateZ(${halfSize}px)` }}
+          >
             <span>FRONT</span>
             <span className="text-[8px] opacity-60">V.P.</span>
-          </div>
-          <div onClick={() => onSelectView('back')} className={faceBaseClass} style={{ transform: `rotateY(180deg) translateZ(${halfSize}px)` }}>
+          </button>
+          <button
+            type="button"
+            aria-label="Back view"
+            onClick={() => onSelectView('back')}
+            className={faceBaseClass}
+            style={{ transform: `rotateY(180deg) translateZ(${halfSize}px)` }}
+          >
             <span>BACK</span>
-          </div>
-          <div onClick={() => onSelectView('top')} className={faceBaseClass} style={{ transform: `rotateX(90deg) translateZ(${halfSize}px)` }}>
+          </button>
+          <button
+            type="button"
+            aria-label="Top view (Horizontal Plane)"
+            onClick={() => onSelectView('top')}
+            className={faceBaseClass}
+            style={{ transform: `rotateX(90deg) translateZ(${halfSize}px)` }}
+          >
             <span>TOP</span>
             <span className="text-[8px] opacity-60">H.P.</span>
-          </div>
-          <div onClick={() => onSelectView('bottom')} className={faceBaseClass} style={{ transform: `rotateX(-90deg) translateZ(${halfSize}px)` }}>
+          </button>
+          <button
+            type="button"
+            aria-label="Bottom view"
+            onClick={() => onSelectView('bottom')}
+            className={faceBaseClass}
+            style={{ transform: `rotateX(-90deg) translateZ(${halfSize}px)` }}
+          >
             <span>BOTTOM</span>
-          </div>
-          <div onClick={() => onSelectView('right')} className={faceBaseClass} style={{ transform: `rotateY(90deg) translateZ(${halfSize}px)` }}>
+          </button>
+          <button
+            type="button"
+            aria-label="Right view"
+            onClick={() => onSelectView('right')}
+            className={faceBaseClass}
+            style={{ transform: `rotateY(90deg) translateZ(${halfSize}px)` }}
+          >
             <span>RIGHT</span>
-          </div>
-          <div onClick={() => onSelectView('left')} className={faceBaseClass} style={{ transform: `rotateY(-90deg) translateZ(${halfSize}px)` }}>
+          </button>
+          <button
+            type="button"
+            aria-label="Left view (Profile Plane)"
+            onClick={() => onSelectView('left')}
+            className={faceBaseClass}
+            style={{ transform: `rotateY(-90deg) translateZ(${halfSize}px)` }}
+          >
             <span>LEFT</span>
             <span className="text-[8px] opacity-60">R.P.P.</span>
-          </div>
+          </button>
         </div>
       </div>
 

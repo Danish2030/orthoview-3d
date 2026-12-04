@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import {
   Home,
   Box,
@@ -68,17 +69,41 @@ interface DashboardProps {
   onOpenProModule?: (mod: ProModuleId) => void;
 }
 
-const MiniWireframeBadge: React.FC<{ solidType: SolidType; module?: StudioModule; accentHex: string }> = ({
-  solidType,
-  module,
-  accentHex,
-}) => {
+const MiniWireframeBadge: React.FC<{
+  solidType: SolidType;
+  module?: StudioModule;
+  accentHex: string;
+}> = ({ solidType, module, accentHex }) => {
   if (module === 'lines') {
     return (
       <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0">
-        <line x1="3" y1="14" x2="25" y2="14" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1" />
-        <line x1="6" y1="11" x2="22" y2="5" stroke={accentHex} strokeWidth="1.7" strokeLinecap="round" />
-        <line x1="6" y1="17" x2="22" y2="23" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <line
+          x1="3"
+          y1="14"
+          x2="25"
+          y2="14"
+          stroke="currentColor"
+          strokeOpacity="0.35"
+          strokeWidth="1"
+        />
+        <line
+          x1="6"
+          y1="11"
+          x2="22"
+          y2="5"
+          stroke={accentHex}
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+        <line
+          x1="6"
+          y1="17"
+          x2="22"
+          y2="23"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
       </svg>
     );
   }
@@ -86,11 +111,21 @@ const MiniWireframeBadge: React.FC<{ solidType: SolidType; module?: StudioModule
     return (
       <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0">
         <polygon points="14,4 24,10 14,16 4,10" fill="none" stroke={accentHex} strokeWidth="1.4" />
-        <polygon points="14,12 24,18 14,24 4,18" fill="none" stroke="currentColor" strokeOpacity="0.55" strokeWidth="1.2" />
+        <polygon
+          points="14,12 24,18 14,24 4,18"
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.55"
+          strokeWidth="1.2"
+        />
       </svg>
     );
   }
-  if (solidType === 'slotted-cylinder-bracket' || solidType === 'counterbore' || solidType === 'cylinder-hole') {
+  if (
+    solidType === 'slotted-cylinder-bracket' ||
+    solidType === 'counterbore' ||
+    solidType === 'cylinder-hole'
+  ) {
     return (
       <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0">
         <ellipse cx="14" cy="9" rx="7" ry="3.2" fill="none" stroke={accentHex} strokeWidth="1.4" />
@@ -102,7 +137,12 @@ const MiniWireframeBadge: React.FC<{ solidType: SolidType; module?: StudioModule
   }
   return (
     <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0">
-      <polygon points="14,4 23,9 23,19 14,24 5,19 5,9" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <polygon
+        points="14,4 23,9 23,19 14,24 5,19 5,9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+      />
       <polyline points="5,9 14,14 23,9" fill="none" stroke={accentHex} strokeWidth="1.4" />
       <line x1="14" y1="14" x2="14" y2="24" stroke={accentHex} strokeWidth="1.4" />
     </svg>
@@ -198,6 +238,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
   // Command Palette (Ctrl+K / Cmd+K)
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState('');
+  const paletteInputRef = useRef<HTMLInputElement | null>(null);
+  const paletteDialogRef = useFocusTrap(
+    isPaletteOpen,
+    () => setIsPaletteOpen(false),
+    paletteInputRef
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -214,7 +260,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const paletteItems = useMemo(() => {
     const q = paletteQuery.trim().toLowerCase();
-    const actions: { id: string; group: string; title: string; subtitle: string; run: () => void }[] = [
+    const actions: {
+      id: string;
+      group: string;
+      title: string;
+      subtitle: string;
+      run: () => void;
+    }[] = [
       {
         id: 'act-studio',
         group: 'Quick Actions',
@@ -289,7 +341,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
         item.subtitle.toLowerCase().includes(q) ||
         item.group.toLowerCase().includes(q)
     );
-  }, [paletteQuery, isDark, onOpenStudio, onOpenExport, onOpenProDashboard, onToggleTheme, onSelectSolidAndOpen]);
+  }, [
+    paletteQuery,
+    isDark,
+    onOpenStudio,
+    onOpenExport,
+    onOpenProDashboard,
+    onToggleTheme,
+    onSelectSolidAndOpen,
+  ]);
 
   const activePreset = SOLID_PRESETS.find((p) => p.id === currentSolid) || SOLID_PRESETS[0];
 
@@ -312,7 +372,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     year: 'numeric',
   });
 
-  const effectiveAccentHex = accentId === 'mono' ? (isDark ? '#f4f4f6' : '#0d0d10') : activeAccent.hex;
+  const effectiveAccentHex =
+    accentId === 'mono' ? (isDark ? '#f4f4f6' : '#0d0d10') : activeAccent.hex;
 
   return (
     <div
@@ -348,7 +409,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </div>
                 <div>
                   <div className="text-sm font-semibold tracking-[-0.02em]">VectorDesk</div>
-                  <div className="text-[10px] opacity-55 font-mono">CAD Studio {APP_VERSION_TAG}</div>
+                  <div className="text-[10px] opacity-55 font-mono">
+                    CAD Studio {APP_VERSION_TAG}
+                  </div>
                 </div>
               </button>
 
@@ -361,7 +424,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     onClick={() => handleSelectAccent(acc.id)}
                     title={acc.label}
                     className={`w-4 h-4 rounded-full ${acc.dotClass} transition-transform cursor-pointer ${
-                      accentId === acc.id ? 'ring-2 ring-offset-2 ring-current scale-110' : 'opacity-55 hover:opacity-100'
+                      accentId === acc.id
+                        ? 'ring-2 ring-offset-2 ring-current scale-110'
+                        : 'opacity-55 hover:opacity-100'
                     }`}
                   />
                 ))}
@@ -420,7 +485,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 onClick={() => onOpenStudio('orthographic')}
                 className={`px-3.5 py-2.5 rounded-full flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  isDark ? 'text-zinc-400 hover:bg-white/10 hover:text-white' : 'text-zinc-600 hover:bg-black/5 hover:text-black'
+                  isDark
+                    ? 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                    : 'text-zinc-600 hover:bg-black/5 hover:text-black'
                 }`}
               >
                 <Sliders className="w-4 h-4 shrink-0" />
@@ -429,7 +496,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 onClick={() => onOpenStudio('lines')}
                 className={`px-3.5 py-2.5 rounded-full flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  isDark ? 'text-zinc-400 hover:bg-white/10 hover:text-white' : 'text-zinc-600 hover:bg-black/5 hover:text-black'
+                  isDark
+                    ? 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                    : 'text-zinc-600 hover:bg-black/5 hover:text-black'
                 }`}
               >
                 <Ruler className="w-4 h-4 shrink-0" />
@@ -438,7 +507,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 onClick={() => onOpenStudio('planometric')}
                 className={`px-3.5 py-2.5 rounded-full flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  isDark ? 'text-zinc-400 hover:bg-white/10 hover:text-white' : 'text-zinc-600 hover:bg-black/5 hover:text-black'
+                  isDark
+                    ? 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                    : 'text-zinc-600 hover:bg-black/5 hover:text-black'
                 }`}
               >
                 <Layers className="w-4 h-4 shrink-0" />
@@ -447,7 +518,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 onClick={onOpenSolverModal}
                 className={`px-3.5 py-2.5 rounded-full flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  isDark ? 'text-zinc-400 hover:bg-white/10 hover:text-white' : 'text-zinc-600 hover:bg-black/5 hover:text-black'
+                  isDark
+                    ? 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                    : 'text-zinc-600 hover:bg-black/5 hover:text-black'
                 }`}
               >
                 <Wand2 className="w-4 h-4 shrink-0" />
@@ -456,7 +529,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 onClick={onOpenTheory}
                 className={`px-3.5 py-2.5 rounded-full flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  isDark ? 'text-zinc-400 hover:bg-white/10 hover:text-white' : 'text-zinc-600 hover:bg-black/5 hover:text-black'
+                  isDark
+                    ? 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                    : 'text-zinc-600 hover:bg-black/5 hover:text-black'
                 }`}
               >
                 <BookOpen className="w-4 h-4 shrink-0" />
@@ -465,7 +540,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 onClick={onOpenQuiz}
                 className={`px-3.5 py-2.5 rounded-full flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  isDark ? 'text-zinc-400 hover:bg-white/10 hover:text-white' : 'text-zinc-600 hover:bg-black/5 hover:text-black'
+                  isDark
+                    ? 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                    : 'text-zinc-600 hover:bg-black/5 hover:text-black'
                 }`}
               >
                 <Sparkles className="w-4 h-4 shrink-0" />
@@ -506,9 +583,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           {/* Top Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]">
-                Workspace
-              </h1>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]">Workspace</h1>
               <p className="text-xs opacity-60 mt-0.5">
                 Welcome back, {user.name} • {todayLabel}
               </p>
@@ -590,7 +665,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 onClick={onOpenSolverModal}
                 title="Open Question Solver"
                 className={`p-2.5 rounded-full cursor-pointer transition-colors ${
-                  isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
+                  isDark
+                    ? 'bg-white text-black hover:bg-zinc-200'
+                    : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
                 }`}
               >
                 <Wand2 className="w-4 h-4" />
@@ -617,7 +694,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   activeTab === 'lab' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
                 }`}
               >
-                <Zap className="w-3.5 h-3.5" style={{ color: activeTab === 'lab' ? undefined : effectiveAccentHex }} />
+                <Zap
+                  className="w-3.5 h-3.5"
+                  style={{ color: activeTab === 'lab' ? undefined : effectiveAccentHex }}
+                />
                 <span>Interactive CAD Lab</span>
               </button>
             </div>
@@ -652,346 +732,358 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           ) : (
             <>
-          {/* Professional CAD Stream Promo / Launch Banner */}
-          {onOpenProDashboard && (
-            <div
-              className={`rounded-[24px] p-5 border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all ${
-                isDark
-                  ? 'border-sky-500/25 bg-gradient-to-r from-sky-950/40 via-black/50 to-emerald-950/20'
-                  : 'border-sky-500/30 bg-gradient-to-r from-sky-50 via-white to-emerald-50/50'
-              }`}
-            >
-              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0 text-sky-500">
-                  <Building2 className="w-6 h-6" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                      PRO BUILDERS SUITE • {APP_VERSION_TAG}
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold">
-                      7 Pro Builder Modules
-                    </span>
-                  </div>
-                  <h3 className="text-base sm:text-lg font-semibold tracking-tight mt-0.5">
-                    Professional Stream — Builders, Civil &amp; Architectural CAD
-                  </h3>
-                  <p className="text-xs opacity-70 mt-0.5 line-clamp-1">
-                    Interactive 2D/3D Floor Plans, RCC Column Grid, Dog-Legged Stairs, Elevation/Section, MEP Overlay, FAR, &amp; BOQ.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={onOpenProDashboard}
-                className="px-5 py-2.5 rounded-full bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 font-semibold text-xs flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-lg shadow-sky-500/20"
-              >
-                <span>Open Pro Dashboard</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {/* TOP BENTO ROW (3 Columns) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-            {/* 1. Recent Drawings Timeline Card with Live Wireframe Thumbnails */}
-            <section className="xl:col-span-5 rounded-[24px] glass-card p-5 flex flex-col justify-between space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-medium opacity-75">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>Recent Projection Sessions</span>
-                </div>
-                <span className="text-[11px] px-2.5 py-1 rounded-full border border-current/15 opacity-70">
-                  1st Angle ISO
-                </span>
-              </div>
-
-              <div className="space-y-2.5 py-0.5">
-                {filteredRecords.slice(0, 4).map((rec) => (
-                  <div
-                    key={rec.id}
-                    className={`group rounded-2xl p-2.5 border flex items-center justify-between gap-2.5 transition-all ${
-                      isDark
-                        ? 'border-white/10 bg-white/[0.03] hover:bg-white/[0.07]'
-                        : 'border-black/10 bg-white/75 hover:bg-white'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onLoadRecord(rec)}
-                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
-                    >
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                          isDark ? 'bg-black/40 border-white/10' : 'bg-black/[0.04] border-black/10'
-                        }`}
-                      >
-                        <MiniWireframeBadge
-                          solidType={rec.solidType}
-                          module={rec.module}
-                          accentHex={effectiveAccentHex}
-                        />
+              {/* Professional CAD Stream Promo / Launch Banner */}
+              {onOpenProDashboard && (
+                <div
+                  className={`rounded-[24px] p-5 border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all ${
+                    isDark
+                      ? 'border-sky-500/25 bg-gradient-to-r from-sky-950/40 via-black/50 to-emerald-950/20'
+                      : 'border-sky-500/30 bg-gradient-to-r from-sky-50 via-white to-emerald-50/50'
+                  }`}
+                >
+                  <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                    <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0 text-sky-500">
+                      <Building2 className="w-6 h-6" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                          PRO BUILDERS SUITE • {APP_VERSION_TAG}
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold">
+                          7 Pro Builder Modules
+                        </span>
                       </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold truncate">{rec.title}</div>
-                        <div className="text-[10px] opacity-60 tabular-nums mt-0.5">
-                          {rec.dimensions.length}×{rec.dimensions.width}×{rec.dimensions.height} mm •{' '}
-                          {rec.createdAt}
-                        </div>
-                      </div>
-                    </button>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onLoadRecord(rec)}
-                        title="Open in 3D Studio"
-                        className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-                          isDark ? 'hover:bg-white/15' : 'hover:bg-black/10'
-                        }`}
-                      >
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </button>
-                      {onOpenExport && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onLoadRecord(rec);
-                            onOpenExport();
-                          }}
-                          title="Quick Export Sheet"
-                          className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-                            isDark ? 'hover:bg-white/15' : 'hover:bg-black/10'
-                          }`}
-                        >
-                          <Download className="w-3.5 h-3.5 opacity-75" />
-                        </button>
-                      )}
-                      {onDeleteRecord && (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteRecord(rec.id)}
-                          title="Delete saved session"
-                          className="p-1.5 rounded-full hover:bg-rose-500/15 hover:text-rose-400 transition-colors cursor-pointer opacity-60 hover:opacity-100"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                      <h3 className="text-base sm:text-lg font-semibold tracking-tight mt-0.5">
+                        Professional Stream — Builders, Civil &amp; Architectural CAD
+                      </h3>
+                      <p className="text-xs opacity-70 mt-0.5 line-clamp-1">
+                        Interactive 2D/3D Floor Plans, RCC Column Grid, Dog-Legged Stairs,
+                        Elevation/Section, MEP Overlay, FAR, &amp; BOQ.
+                      </p>
                     </div>
                   </div>
-                ))}
-              </div>
 
-              <div className="pt-2 border-t border-current/10 flex items-center justify-between text-[11px] opacity-55">
-                <span>Tap any wireframe card to open</span>
-                <span>{savedQuestions.length} saved</span>
-              </div>
-            </section>
+                  <button
+                    type="button"
+                    onClick={onOpenProDashboard}
+                    className="px-5 py-2.5 rounded-full bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 font-semibold text-xs flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-lg shadow-sky-500/20"
+                  >
+                    <span>Open Pro Dashboard</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
 
-            {/* 2. Interactive Segmented Mastery Meter Card */}
-            <section className="xl:col-span-3 rounded-[24px] glass-card p-5">
-              <InteractiveMasteryMeter
-                savedQuestions={savedQuestions}
-                challengeBonusPct={solvedChallengeIds.length * 2.5}
-                accentHex={effectiveAccentHex}
-                isDark={isDark}
-                onOpenStudio={onOpenStudio}
-                onOpenQuiz={onOpenQuiz}
-              />
-            </section>
-
-            {/* 3. Interactive 360° CAD Sphere Card (Obsidian Contrast) */}
-            <section className="xl:col-span-4 rounded-[24px] bg-[#0a0a0c] text-white p-5 relative overflow-hidden flex flex-col justify-between border border-white/10 min-h-[300px]">
-              <div
-                className="absolute inset-0 pointer-events-none opacity-80 transition-all duration-500"
-                style={{
-                  background: `radial-gradient(circle at 52% 45%, ${activeAccent.glow} 0%, rgba(161,161,170,0.06) 36%, transparent 68%)`,
-                }}
-              />
-              <div className="relative z-10 flex items-center justify-between">
-                <span className="text-xs font-medium text-white/80 flex items-center gap-1.5">
-                  <Box className="w-3.5 h-3.5" style={{ color: activeAccent.hex }} />
-                  Interactive 360° CAD Sphere
-                </span>
-                <button
-                  onClick={() => onOpenStudio('orthographic')}
-                  className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                >
-                  <span>Studio</span>
-                  <ArrowUpRight className="w-3 h-3" />
-                </button>
-              </div>
-
-              {/* True Free-Rotation 3D Sphere */}
-              <InteractiveOrb
-                accentHex={activeAccent.hex}
-                accentGlow={activeAccent.glow}
-                solidLabel={activePreset.name}
-              />
-
-              <div className="relative z-10 flex items-center justify-between gap-2 pt-2.5 border-t border-white/10">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold truncate">{activePreset.name}</div>
-                  <div className="text-[11px] text-white/55 tabular-nums">
-                    {dimensions.length} × {dimensions.width} × {dimensions.height} mm • Drag to orbit
+              {/* TOP BENTO ROW (3 Columns) */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                {/* 1. Recent Drawings Timeline Card with Live Wireframe Thumbnails */}
+                <section className="xl:col-span-5 rounded-[24px] glass-card p-5 flex flex-col justify-between space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs font-medium opacity-75">
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>Recent Projection Sessions</span>
+                    </div>
+                    <span className="text-[11px] px-2.5 py-1 rounded-full border border-current/15 opacity-70">
+                      1st Angle ISO
+                    </span>
                   </div>
-                </div>
-                <div className="text-[10px] text-white/60 shrink-0">2× tap = ISO</div>
-              </div>
-            </section>
-          </div>
 
-          {/* BOTTOM BENTO ROW (2 Columns) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-            {/* 4. 60-Second "Spot the View" Daily Challenge Card */}
-            <section className="xl:col-span-5 rounded-[24px] glass-card p-5 flex flex-col justify-between space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                  <Zap className="w-4 h-4" style={{ color: effectiveAccentHex }} />
-                  <span>Spot the View — Daily Challenge</span>
-                </div>
-                <span className="text-[10px] px-2.5 py-0.5 rounded-full border border-current/15 opacity-75 tabular-nums">
-                  +{solvedChallengeIds.length * 2.5}% Mastery
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="text-[10px] uppercase tracking-wider opacity-55 font-semibold">
-                  {currentChallenge.solidHint}
-                </div>
-                <p className="text-xs font-medium leading-relaxed">{currentChallenge.prompt}</p>
-
-                <div className="space-y-1.5">
-                  {currentChallenge.options.map((opt, idx) => {
-                    const isPicked = selectedOption === idx;
-                    const isAnswer = idx === currentChallenge.correctIdx;
-                    let btnStyle = isDark
-                      ? 'border-white/10 bg-white/[0.03] hover:bg-white/[0.09]'
-                      : 'border-black/10 bg-white/80 hover:bg-white';
-
-                    if (selectedOption !== null) {
-                      if (isAnswer) {
-                        btnStyle = 'border-emerald-500/60 bg-emerald-500/15 text-emerald-500 dark:text-emerald-300';
-                      } else if (isPicked) {
-                        btnStyle = 'border-rose-500/60 bg-rose-500/15 text-rose-500 dark:text-rose-300';
-                      }
-                    }
-
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => handleAnswerChallenge(idx)}
-                        className={`w-full px-3.5 py-2 rounded-2xl border text-left text-xs flex items-center justify-between gap-2 transition-all cursor-pointer ${btnStyle}`}
+                  <div className="space-y-2.5 py-0.5">
+                    {filteredRecords.slice(0, 4).map((rec) => (
+                      <div
+                        key={rec.id}
+                        className={`group rounded-2xl p-2.5 border flex items-center justify-between gap-2.5 transition-all ${
+                          isDark
+                            ? 'border-white/10 bg-white/[0.03] hover:bg-white/[0.07]'
+                            : 'border-black/10 bg-white/75 hover:bg-white'
+                        }`}
                       >
-                        <span>{opt}</span>
-                        {selectedOption !== null && isAnswer && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
+                        <button
+                          type="button"
+                          onClick={() => onLoadRecord(rec)}
+                          className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <div
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                              isDark
+                                ? 'bg-black/40 border-white/10'
+                                : 'bg-black/[0.04] border-black/10'
+                            }`}
+                          >
+                            <MiniWireframeBadge
+                              solidType={rec.solidType}
+                              module={rec.module}
+                              accentHex={effectiveAccentHex}
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold truncate">{rec.title}</div>
+                            <div className="text-[10px] opacity-60 tabular-nums mt-0.5">
+                              {rec.dimensions.length}×{rec.dimensions.width}×{rec.dimensions.height}{' '}
+                              mm • {rec.createdAt}
+                            </div>
+                          </div>
+                        </button>
 
-                {selectedOption !== null && (
-                  <div className="pt-1 flex items-center justify-between gap-2">
-                    <p className="text-[11px] opacity-75 leading-snug">
-                      {isCurrentCorrect ? 'Spot on! ' : 'Not quite — '}
-                      {currentChallenge.explanation}
-                    </p>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onLoadRecord(rec)}
+                            title="Open in 3D Studio"
+                            className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                              isDark ? 'hover:bg-white/15' : 'hover:bg-black/10'
+                            }`}
+                          >
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          </button>
+                          {onOpenExport && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onLoadRecord(rec);
+                                onOpenExport();
+                              }}
+                              title="Quick Export Sheet"
+                              className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                                isDark ? 'hover:bg-white/15' : 'hover:bg-black/10'
+                              }`}
+                            >
+                              <Download className="w-3.5 h-3.5 opacity-75" />
+                            </button>
+                          )}
+                          {onDeleteRecord && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteRecord(rec.id)}
+                              title="Delete saved session"
+                              className="p-1.5 rounded-full hover:bg-rose-500/15 hover:text-rose-400 transition-colors cursor-pointer opacity-60 hover:opacity-100"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 border-t border-current/10 flex items-center justify-between text-[11px] opacity-55">
+                    <span>Tap any wireframe card to open</span>
+                    <span>{savedQuestions.length} saved</span>
+                  </div>
+                </section>
+
+                {/* 2. Interactive Segmented Mastery Meter Card */}
+                <section className="xl:col-span-3 rounded-[24px] glass-card p-5">
+                  <InteractiveMasteryMeter
+                    savedQuestions={savedQuestions}
+                    challengeBonusPct={solvedChallengeIds.length * 2.5}
+                    accentHex={effectiveAccentHex}
+                    isDark={isDark}
+                    onOpenStudio={onOpenStudio}
+                    onOpenQuiz={onOpenQuiz}
+                  />
+                </section>
+
+                {/* 3. Interactive 360° CAD Sphere Card (Obsidian Contrast) */}
+                <section className="xl:col-span-4 rounded-[24px] bg-[#0a0a0c] text-white p-5 relative overflow-hidden flex flex-col justify-between border border-white/10 min-h-[300px]">
+                  <div
+                    className="absolute inset-0 pointer-events-none opacity-80 transition-all duration-500"
+                    style={{
+                      background: `radial-gradient(circle at 52% 45%, ${activeAccent.glow} 0%, rgba(161,161,170,0.06) 36%, transparent 68%)`,
+                    }}
+                  />
+                  <div className="relative z-10 flex items-center justify-between">
+                    <span className="text-xs font-medium text-white/80 flex items-center gap-1.5">
+                      <Box className="w-3.5 h-3.5" style={{ color: activeAccent.hex }} />
+                      Interactive 360° CAD Sphere
+                    </span>
                     <button
-                      type="button"
-                      onClick={handleNextChallenge}
-                      className={`px-3 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer ${
-                        isDark ? 'bg-white text-black' : 'bg-[#0d0d10] text-white'
-                      }`}
+                      onClick={() => onOpenStudio('orthographic')}
+                      className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
                     >
-                      <span>Next</span>
-                      <ChevronRight className="w-3 h-3" />
+                      <span>Studio</span>
+                      <ArrowUpRight className="w-3 h-3" />
                     </button>
                   </div>
-                )}
-              </div>
-            </section>
 
-            {/* 5. Obsidian Contrast Quick Question-to-CAD Solver */}
-            <section className="xl:col-span-7 rounded-[24px] bg-[#0a0a0c] text-white p-5 sm:p-6 relative overflow-hidden border border-white/10 flex flex-col justify-between space-y-5">
-              <div
-                className="absolute inset-0 pointer-events-none opacity-45"
-                style={{
-                  background: `radial-gradient(ellipse 70% 60% at 85% 90%, ${activeAccent.glow} 0%, transparent 65%)`,
-                }}
-              />
+                  {/* True Free-Rotation 3D Sphere */}
+                  <InteractiveOrb
+                    accentHex={activeAccent.hex}
+                    accentGlow={activeAccent.glow}
+                    solidLabel={activePreset.name}
+                  />
 
-              <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <div className="text-sm font-semibold tracking-[-0.02em]">
-                    Ask an Engineering Graphics Question
+                  <div className="relative z-10 flex items-center justify-between gap-2 pt-2.5 border-t border-white/10">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold truncate">{activePreset.name}</div>
+                      <div className="text-[11px] text-white/55 tabular-nums">
+                        {dimensions.length} × {dimensions.width} × {dimensions.height} mm • Drag to
+                        orbit
+                      </div>
+                    </div>
+                    <div className="text-[10px] text-white/60 shrink-0">2× tap = ISO</div>
                   </div>
-                  <div className="text-[11px] text-white/55 mt-0.5">
-                    Type your problem statement below to generate the exact 3D model &amp; First-Angle 2D sheet
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-4 text-xs">
-                  <div>
-                    <div className="text-[10px] text-white/50">Solids</div>
-                    <div className="font-semibold tabular-nums">{SOLID_PRESETS.length}</div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-white/50">Solved</div>
-                    <div className="font-semibold tabular-nums">{savedQuestions.length}</div>
-                  </div>
-                </div>
+                </section>
               </div>
 
-              {/* Inline Question Composer */}
-              <form onSubmit={handleInlineSolve} className="relative z-10 flex flex-col sm:flex-row gap-2.5">
-                <input
-                  type="text"
-                  value={quickQuestion}
-                  onChange={(e) => setQuickQuestion(e.target.value)}
-                  placeholder="e.g. Hexagonal prism of base 40mm and height 75mm inclined at 30 degrees to HP..."
-                  className="flex-1 px-4 py-3 rounded-full bg-white/[0.08] border border-white/15 text-xs text-white placeholder-white/45 focus:outline-none focus:border-white/40"
-                />
-                <button
-                  type="submit"
-                  className="px-5 py-3 rounded-full bg-white text-black hover:bg-zinc-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Solve &amp; Draw</span>
-                </button>
-              </form>
+              {/* BOTTOM BENTO ROW (2 Columns) */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                {/* 4. 60-Second "Spot the View" Daily Challenge Card */}
+                <section className="xl:col-span-5 rounded-[24px] glass-card p-5 flex flex-col justify-between space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold">
+                      <Zap className="w-4 h-4" style={{ color: effectiveAccentHex }} />
+                      <span>Spot the View — Daily Challenge</span>
+                    </div>
+                    <span className="text-[10px] px-2.5 py-0.5 rounded-full border border-current/15 opacity-75 tabular-nums">
+                      +{solvedChallengeIds.length * 2.5}% Mastery
+                    </span>
+                  </div>
 
-              {/* Sample Prompts */}
-              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    'Square pyramid base 50mm height 70mm',
-                    'Stepped L-block 80x45x60mm',
-                    'Hollow cylinder diameter 55mm height 65mm',
-                  ].map((sample) => (
+                  <div className="space-y-2.5">
+                    <div className="text-[10px] uppercase tracking-wider opacity-55 font-semibold">
+                      {currentChallenge.solidHint}
+                    </div>
+                    <p className="text-xs font-medium leading-relaxed">{currentChallenge.prompt}</p>
+
+                    <div className="space-y-1.5">
+                      {currentChallenge.options.map((opt, idx) => {
+                        const isPicked = selectedOption === idx;
+                        const isAnswer = idx === currentChallenge.correctIdx;
+                        let btnStyle = isDark
+                          ? 'border-white/10 bg-white/[0.03] hover:bg-white/[0.09]'
+                          : 'border-black/10 bg-white/80 hover:bg-white';
+
+                        if (selectedOption !== null) {
+                          if (isAnswer) {
+                            btnStyle =
+                              'border-emerald-500/60 bg-emerald-500/15 text-emerald-500 dark:text-emerald-300';
+                          } else if (isPicked) {
+                            btnStyle =
+                              'border-rose-500/60 bg-rose-500/15 text-rose-500 dark:text-rose-300';
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => handleAnswerChallenge(idx)}
+                            className={`w-full px-3.5 py-2 rounded-2xl border text-left text-xs flex items-center justify-between gap-2 transition-all cursor-pointer ${btnStyle}`}
+                          >
+                            <span>{opt}</span>
+                            {selectedOption !== null && isAnswer && (
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {selectedOption !== null && (
+                      <div className="pt-1 flex items-center justify-between gap-2">
+                        <p className="text-[11px] opacity-75 leading-snug">
+                          {isCurrentCorrect ? 'Spot on! ' : 'Not quite — '}
+                          {currentChallenge.explanation}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleNextChallenge}
+                          className={`px-3 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer ${
+                            isDark ? 'bg-white text-black' : 'bg-[#0d0d10] text-white'
+                          }`}
+                        >
+                          <span>Next</span>
+                          <ChevronRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                {/* 5. Obsidian Contrast Quick Question-to-CAD Solver */}
+                <section className="xl:col-span-7 rounded-[24px] bg-[#0a0a0c] text-white p-5 sm:p-6 relative overflow-hidden border border-white/10 flex flex-col justify-between space-y-5">
+                  <div
+                    className="absolute inset-0 pointer-events-none opacity-45"
+                    style={{
+                      background: `radial-gradient(ellipse 70% 60% at 85% 90%, ${activeAccent.glow} 0%, transparent 65%)`,
+                    }}
+                  />
+
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-semibold tracking-[-0.02em]">
+                        Ask an Engineering Graphics Question
+                      </div>
+                      <div className="text-[11px] text-white/55 mt-0.5">
+                        Type your problem statement below to generate the exact 3D model &amp;
+                        First-Angle 2D sheet
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 text-xs">
+                      <div>
+                        <div className="text-[10px] text-white/50">Solids</div>
+                        <div className="font-semibold tabular-nums">{SOLID_PRESETS.length}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-white/50">Solved</div>
+                        <div className="font-semibold tabular-nums">{savedQuestions.length}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Inline Question Composer */}
+                  <form
+                    onSubmit={handleInlineSolve}
+                    className="relative z-10 flex flex-col sm:flex-row gap-2.5"
+                  >
+                    <input
+                      type="text"
+                      value={quickQuestion}
+                      onChange={(e) => setQuickQuestion(e.target.value)}
+                      placeholder="e.g. Hexagonal prism of base 40mm and height 75mm inclined at 30 degrees to HP..."
+                      className="flex-1 px-4 py-3 rounded-full bg-white/[0.08] border border-white/15 text-xs text-white placeholder-white/45 focus:outline-none focus:border-white/40"
+                    />
                     <button
-                      key={sample}
-                      type="button"
-                      onClick={() => setQuickQuestion(sample)}
-                      className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[10px] text-white/75 transition-colors cursor-pointer"
+                      type="submit"
+                      className="px-5 py-3 rounded-full bg-white text-black hover:bg-zinc-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
                     >
-                      {sample}
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Solve &amp; Draw</span>
                     </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenSolverModal}
-                  className="text-[11px] text-white/65 hover:text-white flex items-center gap-1 cursor-pointer"
-                >
-                  <FileText className="w-3 h-3" />
-                  <span>Exam Bank</span>
-                </button>
+                  </form>
+
+                  {/* Sample Prompts */}
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        'Square pyramid base 50mm height 70mm',
+                        'Stepped L-block 80x45x60mm',
+                        'Hollow cylinder diameter 55mm height 65mm',
+                      ].map((sample) => (
+                        <button
+                          key={sample}
+                          type="button"
+                          onClick={() => setQuickQuestion(sample)}
+                          className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[10px] text-white/75 transition-colors cursor-pointer"
+                        >
+                          {sample}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenSolverModal}
+                      className="text-[11px] text-white/65 hover:text-white flex items-center gap-1 cursor-pointer"
+                    >
+                      <FileText className="w-3 h-3" />
+                      <span>Exam Bank</span>
+                    </button>
+                  </div>
+                </section>
               </div>
-            </section>
-          </div>
             </>
           )}
         </main>
@@ -1051,19 +1143,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* COMMAND PALETTE MODAL (Ctrl + K) */}
       {isPaletteOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-start justify-center pt-16 sm:pt-24 px-4"
-          onClick={() => setIsPaletteOpen(false)}
-        >
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4">
+          <button
+            type="button"
+            aria-label="Close command palette"
+            onClick={() => setIsPaletteOpen(false)}
+            className="fixed inset-0 bg-black/55 backdrop-blur-sm border-0 p-0 cursor-default"
+          />
           <div
-            className="w-full max-w-lg rounded-3xl glass-modal overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            ref={paletteDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command palette"
+            tabIndex={-1}
+            className="relative z-10 w-full max-w-lg rounded-3xl glass-modal overflow-hidden shadow-2xl focus:outline-none"
           >
             <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-current/10">
               <Search className="w-4 h-4 opacity-55 shrink-0" />
               <input
+                ref={paletteInputRef}
                 type="text"
-                autoFocus
+                aria-label="Jump to any solid, solver, or export"
                 value={paletteQuery}
                 onChange={(e) => setPaletteQuery(e.target.value)}
                 placeholder="Jump to any solid, solver, or export..."
@@ -1071,6 +1171,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               />
               <button
                 type="button"
+                aria-label="Close command palette"
                 onClick={() => setIsPaletteOpen(false)}
                 className="p-1 rounded-full hover:bg-current/10 cursor-pointer"
               >
