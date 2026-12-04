@@ -1,10 +1,7 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
-import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import React, { useState, useMemo } from 'react';
 import {
   Plus,
   Trash2,
-  Box,
   DoorOpen,
   Sliders,
   LayoutTemplate,
@@ -16,6 +13,7 @@ import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { PRO_STARTER_PRESETS, ProPresetId, applyStarterPreset } from '../../utils/proPresets';
 import { formatLength, formatArea } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
+import { FloorPlan3DCanvas } from './FloorPlan3DCanvas';
 
 interface FloorPlanStudioProps {
   project: ProProjectState;
@@ -96,10 +94,6 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
 
-  // 3D Three.js canvas ref
-  const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
-  const container3dRef = useRef<HTMLDivElement | null>(null);
-
   const selectedRoom = useMemo(
     () => project.rooms.find((r) => r.id === selectedRoomId) || project.rooms[0],
     [project.rooms, selectedRoomId]
@@ -160,160 +154,6 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
     onUpdateProject({ ...project, rooms: next });
     if (selectedRoomId === id) setSelectedRoomId(next[0].id);
   };
-
-  // 3D Extrusion Effect with Three.js
-  useEffect(() => {
-    if (viewMode === '2d') return;
-    const canvas = canvas3dRef.current;
-    const container = container3dRef.current;
-    if (!canvas || !container) return;
-
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(isDark ? 0x09090b : 0xf8fafc);
-
-    const handleContextLost = (e: Event) => {
-      e.preventDefault();
-    };
-    canvas.addEventListener('webglcontextlost', handleContextLost, false);
-
-    const spanMax = Math.max(4000, maxX - minX, maxY - minY);
-    const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 50, 80000);
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
-    camera.position.set(centerX + spanMax * 0.95, spanMax * 1.1, centerY + spanMax * 1.25);
-    camera.lookAt(centerX, 0, centerY);
-
-    const controls = new OrbitControls(camera, canvas);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.target.set(centerX, 0, centerY);
-
-    // Lights
-    const ambientLight = new THREE.AmbientLight(0xffffff, isDark ? 0.9 : 1.2);
-    scene.add(ambientLight);
-
-    const dirLight = new THREE.DirectionalLight(0xfffaed, isDark ? 1.6 : 1.4);
-    dirLight.position.set(centerX + 6000, 12000, centerY + 8000);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
-    scene.add(dirLight);
-
-    // Ground Grid
-    const groundGrid = new THREE.GridHelper(30000, 30, isDark ? 0x27272a : 0xc7d2fe, isDark ? 0x18181b : 0xe2e8f0);
-    groundGrid.position.set(centerX, -10, centerY);
-    scene.add(groundGrid);
-
-    // Build 3D Walls & Floor Slabs from rooms
-    const wallMaterial = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x27272a : 0xf1f5f9,
-      roughness: 0.35,
-      metalness: 0.1,
-    });
-    const floorMaterial = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x1e293b : 0xe2e8f0,
-      roughness: 0.6,
-      metalness: 0.1,
-      polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1,
-    });
-
-    const wallHeight = project.buildingLevels.floorHeightMm || 3000;
-    const meshesToDispose: THREE.Mesh[] = [];
-    const geomsToDispose: THREE.BufferGeometry[] = [];
-
-    project.rooms.forEach((r) => {
-      // Floor Slab Mesh
-      const floorGeom = new THREE.BoxGeometry(r.width, 100, r.depth);
-      geomsToDispose.push(floorGeom);
-      const floorMesh = new THREE.Mesh(floorGeom, floorMaterial);
-      floorMesh.position.set(r.x + r.width / 2, 50, r.y + r.depth / 2);
-      floorMesh.receiveShadow = true;
-      scene.add(floorMesh);
-      meshesToDispose.push(floorMesh);
-
-      // 4 Perimeter Extruded Walls (Synced with A-WALL CAD layer)
-      if (!activeLayers.includes('A-WALL')) return;
-      const t = r.wallExtMm;
-      // North Wall
-      const nGeom = new THREE.BoxGeometry(r.width, wallHeight, t);
-      geomsToDispose.push(nGeom);
-      const nMesh = new THREE.Mesh(nGeom, wallMaterial);
-      nMesh.position.set(r.x + r.width / 2, 100 + wallHeight / 2, r.y + r.depth - t / 2);
-      nMesh.castShadow = true;
-      nMesh.receiveShadow = true;
-      scene.add(nMesh);
-      meshesToDispose.push(nMesh);
-
-      // South Wall
-      const sGeom = new THREE.BoxGeometry(r.width, wallHeight, t);
-      geomsToDispose.push(sGeom);
-      const sMesh = new THREE.Mesh(sGeom, wallMaterial);
-      sMesh.position.set(r.x + r.width / 2, 100 + wallHeight / 2, r.y + t / 2);
-      sMesh.castShadow = true;
-      sMesh.receiveShadow = true;
-      scene.add(sMesh);
-      meshesToDispose.push(sMesh);
-
-      // West Wall
-      const wGeom = new THREE.BoxGeometry(t, wallHeight, Math.max(0, r.depth - 2 * t));
-      geomsToDispose.push(wGeom);
-      const wMesh = new THREE.Mesh(wGeom, wallMaterial);
-      wMesh.position.set(r.x + t / 2, 100 + wallHeight / 2, r.y + r.depth / 2);
-      wMesh.castShadow = true;
-      wMesh.receiveShadow = true;
-      scene.add(wMesh);
-      meshesToDispose.push(wMesh);
-
-      // East Wall
-      const eGeom = new THREE.BoxGeometry(t, wallHeight, Math.max(0, r.depth - 2 * t));
-      geomsToDispose.push(eGeom);
-      const eMesh = new THREE.Mesh(eGeom, wallMaterial);
-      eMesh.position.set(r.x + r.width - t / 2, 100 + wallHeight / 2, r.y + r.depth / 2);
-      eMesh.castShadow = true;
-      eMesh.receiveShadow = true;
-      scene.add(eMesh);
-      meshesToDispose.push(eMesh);
-    });
-
-    let animId: number;
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
-
-    const handleResize = () => {
-      if (!container) return;
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      if (w === 0 || h === 0) return;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-    const observer = new ResizeObserver(handleResize);
-    observer.observe(container);
-
-    return () => {
-      canvas.removeEventListener('webglcontextlost', handleContextLost);
-      observer.disconnect();
-      cancelAnimationFrame(animId);
-      controls.dispose();
-      renderer.dispose();
-      wallMaterial.dispose();
-      floorMaterial.dispose();
-      geomsToDispose.forEach((g) => g.dispose());
-    };
-  }, [viewMode, project.rooms, project.buildingLevels.floorHeightMm, isDark, minX, maxX, minY, maxY, activeLayers]);
 
   // 2D Viewport Bounding centered & zoom-driven in SVG viewBox (zero CSS clipping)
   const rawW = Math.max(4000, maxX - minX);
@@ -639,18 +479,17 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
 
           {/* 3D Extrusion Canvas */}
           {(viewMode === '3d' || viewMode === 'split') && (
-            <div
-              ref={container3dRef}
-              className={`relative min-h-0 overflow-hidden ${
-                viewMode === 'split' ? 'w-full lg:w-1/2 h-1/2 lg:h-full' : 'w-full h-full'
-              }`}
-            >
-              <canvas ref={canvas3dRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
-              <div className="absolute top-3 right-3 z-10 px-3 py-1.5 rounded-full glass-pill text-[11px] flex items-center gap-2">
-                <Box className="w-3.5 h-3.5 opacity-75" />
-                <span>Extruded 3D Orbit View</span>
-              </div>
-            </div>
+            <FloorPlan3DCanvas
+              rooms={project.rooms}
+              floorHeightMm={project.buildingLevels.floorHeightMm || 3000}
+              isDark={isDark}
+              minX={minX}
+              maxX={maxX}
+              minY={minY}
+              maxY={maxY}
+              showWalls={activeLayers.includes('A-WALL')}
+              isSplit={viewMode === 'split'}
+            />
           )}
         </div>
       </div>
