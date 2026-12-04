@@ -45,7 +45,11 @@ describe('storage helper', () => {
 
   it('notifies onQuotaExceeded when localStorage throws QuotaExceededError', () => {
     const onQuotaExceeded = vi.fn();
-    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+    const storageTarget =
+      typeof Storage !== 'undefined' && localStorage instanceof Storage
+        ? Storage.prototype
+        : localStorage;
+    const setItemSpy = vi.spyOn(storageTarget, 'setItem').mockImplementation(() => {
       const err = new Error('Quota exceeded');
       err.name = 'QuotaExceededError';
       throw err;
