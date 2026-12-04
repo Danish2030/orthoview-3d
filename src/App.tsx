@@ -132,14 +132,68 @@ export function App() {
   const [lineParams, setLineParams] = useState<LineProblemParams>(Q1_DEFAULT_LINE);
   const [planometricParams, setPlanometricParams] = useState<PlanometricParams>(Q2_DEFAULT_PLANOMETRIC);
 
-  // Module 2 & 5 State: Orthographic & Solids
-  const [currentSolid, setCurrentSolid] = useState<SolidType>('l-block');
-  const [dimensions, setDimensions] = useState<SolidDimensions>({
-    length: 60,
-    width: 40,
-    height: 50,
-  });
-  const [rotation, setRotation] = useState<SolidRotation>({ x: 0, y: 0, z: 0 });
+  // Module 2 & 5 State: Orthographic & Solids + Title Block Meta (Undo/Redo tracked via useHistory)
+  const academicHistory = useHistory<{
+    currentSolid: SolidType;
+    dimensions: SolidDimensions;
+    rotation: SolidRotation;
+    titleBlockMeta: TitleBlockMeta;
+  }>(
+    () => {
+      let savedMeta: TitleBlockMeta = {
+        name: user?.name || 'Student Name',
+        className: user?.branch || 'Section A',
+        rollNo: '01',
+        dwgNo: 'EXP-01',
+        date: new Date().toLocaleDateString('en-GB'),
+        scale: '1:1',
+        grade: '',
+        valuedBy: '',
+      };
+      try {
+        const raw = localStorage.getItem('orthoview-titleblock-meta');
+        if (raw) savedMeta = JSON.parse(raw) as TitleBlockMeta;
+      } catch {
+        // ignore
+      }
+      return {
+        currentSolid: 'l-block',
+        dimensions: { length: 60, width: 40, height: 50 },
+        rotation: { x: 0, y: 0, z: 0 },
+        titleBlockMeta: savedMeta,
+      };
+    },
+    { limit: 40 }
+  );
+
+  const { currentSolid, dimensions, rotation, titleBlockMeta } = academicHistory.present;
+
+  const setDimensions = useCallback(
+    (nextDims: SolidDimensions) => {
+      academicHistory.set((prev) => ({ ...prev, dimensions: nextDims }), {
+        coalesceKey: 'academic-dimensions',
+      });
+    },
+    [academicHistory]
+  );
+
+  const setRotation = useCallback(
+    (nextRot: SolidRotation) => {
+      academicHistory.set((prev) => ({ ...prev, rotation: nextRot }), {
+        coalesceKey: 'academic-rotation',
+      });
+    },
+    [academicHistory]
+  );
+
+  const setTitleBlockMeta = useCallback(
+    (nextMeta: TitleBlockMeta) => {
+      academicHistory.set((prev) => ({ ...prev, titleBlockMeta: nextMeta }), {
+        coalesceKey: 'academic-titleblock',
+      });
+    },
+    [academicHistory]
+  );
 
   // Theme & Modals
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -174,7 +228,7 @@ export function App() {
   const [accentId, setAccentId] = useState<AccentId>(getSavedAccent);
   const resolvedAccent = useMemo(() => getResolvedAccent(accentId, isDark), [accentId, isDark]);
 
-  // Global keyboard shortcuts ('?' toggles ShortcutsModal, 'Esc' closes active overlays)
+  // Global keyboard shortcuts ('?' toggles ShortcutsModal, 'Esc' closes overlays, Ctrl+Z/Y handles Academic undo/redo)
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -192,6 +246,26 @@ export function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
         return;
       }
+      const isMod = e.ctrlKey || e.metaKey;
+      if (isMod && view === 'studio') {
+        const key = e.key.toLowerCase();
+        if (key === 'z' && !e.shiftKey) {
+          if (academicHistory.canUndo) {
+            e.preventDefault();
+            academicHistory.undo();
+            pushToast({ title: 'Undid change', tone: 'info' });
+          }
+          return;
+        }
+        if (key === 'y' || (key === 'z' && e.shiftKey)) {
+          if (academicHistory.canRedo) {
+            e.preventDefault();
+            academicHistory.redo();
+            pushToast({ title: 'Redid change', tone: 'info' });
+          }
+          return;
+        }
+      }
       if (e.key === '?' || (e.shiftKey && e.key === '/')) {
         e.preventDefault();
         setIsShortcutsOpen((prev) => !prev);
@@ -199,7 +273,7 @@ export function App() {
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, []);
+  }, [view, academicHistory, pushToast]);
 
   const handleSelectAccent = (id: AccentId) => {
     setAccentId(id);
@@ -247,24 +321,6 @@ export function App() {
   const [compositeSpec, setCompositeSpec] = useState<CompositePartSpec>(DEFAULT_SLOTTED_CYLINDER_SPEC);
   const [universalBlueprint, setUniversalBlueprint] = useState<UniversalPartBlueprint | undefined>(undefined);
   const [customPartName, setCustomPartName] = useState<string | null>(null);
-  const [titleBlockMeta, setTitleBlockMeta] = useState<TitleBlockMeta>(() => {
-    try {
-      const saved = localStorage.getItem('orthoview-titleblock-meta');
-      if (saved) return JSON.parse(saved) as TitleBlockMeta;
-    } catch {
-      // ignore
-    }
-    return {
-      name: user?.name || 'Student Name',
-      className: user?.branch || 'Section A',
-      rollNo: '01',
-      dwgNo: 'EXP-01',
-      date: new Date().toLocaleDateString('en-GB'),
-      scale: '1:1',
-      grade: '',
-      valuedBy: '',
-    };
-  });
 
   const [titleBlockOptions, setTitleBlockOptions] = useState<TitleBlockOptions>(() => {
     try {
@@ -459,12 +515,13 @@ export function App() {
   const handleSelectSolid = (type: SolidType) => {
     setCustomPartName(null);
     setUniversalBlueprint(undefined);
-    setCurrentSolid(type);
     const preset = SOLID_PRESETS.find((p) => p.id === type);
-    if (preset) {
-      setDimensions(preset.defaultDimensions);
-      setRotation({ x: 0, y: 0, z: 0 });
-    }
+    academicHistory.set((prev) => ({
+      ...prev,
+      currentSolid: type,
+      dimensions: preset ? preset.defaultDimensions : prev.dimensions,
+      rotation: preset ? { x: 0, y: 0, z: 0 } : prev.rotation,
+    }));
   };
 
   const handleApplyQuestionSolution = ({
@@ -498,9 +555,12 @@ export function App() {
     } else if (targetModule === 'planometric' && nextPlano) {
       setPlanometricParams(nextPlano);
     } else {
-      setCurrentSolid(solidType);
-      setDimensions(nextDims);
-      setRotation(nextRot);
+      academicHistory.set((prev) => ({
+        ...prev,
+        currentSolid: solidType,
+        dimensions: nextDims,
+        rotation: nextRot,
+      }));
       if (sideViewMode) {
         setDisplayOptions((prev) => ({ ...prev, sideViewMode }));
       }
@@ -572,9 +632,12 @@ export function App() {
         setCompositeSpec(record.compositeSpec);
       }
       setUniversalBlueprint(record.universalBlueprint);
-      setCurrentSolid(record.solidType);
-      setDimensions(record.dimensions);
-      setRotation(record.rotation);
+      academicHistory.set((prev) => ({
+        ...prev,
+        currentSolid: record.solidType,
+        dimensions: record.dimensions,
+        rotation: record.rotation,
+      }));
       if (record.sideViewMode) {
         setDisplayOptions((prev) => ({ ...prev, sideViewMode: record.sideViewMode! }));
       }
@@ -706,6 +769,16 @@ export function App() {
             onOpenSolver={handleOpenSolverGated}
             onExportSheet={handleExportSheet}
             onOpenShortcuts={() => setIsShortcutsOpen(true)}
+            canUndo={academicHistory.canUndo}
+            canRedo={academicHistory.canRedo}
+            onUndo={() => {
+              academicHistory.undo();
+              pushToast({ title: 'Undid change', tone: 'info' });
+            }}
+            onRedo={() => {
+              academicHistory.redo();
+              pushToast({ title: 'Redid change', tone: 'info' });
+            }}
             isExporting={false}
             accentId={accentId}
             onSelectAccent={handleSelectAccent}

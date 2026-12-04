@@ -15,6 +15,8 @@ import {
   Ruler,
   Layers,
   HelpCircle,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { SolidDimensions, StudioModule, ThemeMode, UserProfile } from '../types';
 import { AccentId, ACCENT_THEMES } from '../utils/accentTheme';
@@ -37,6 +39,10 @@ interface HeaderProps {
   onOpenSolver: () => void;
   onExportSheet: () => void;
   onOpenShortcuts?: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
   isExporting: boolean;
 }
 
@@ -57,6 +63,10 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSolver,
   onExportSheet,
   onOpenShortcuts,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
   isExporting,
 }) => {
   const isDark = theme === 'blueprint';
@@ -217,6 +227,31 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <HelpCircle className="w-3.5 h-3.5" />
           </button>
+        )}
+
+        {(onUndo || onRedo) && (
+          <div className="hidden md:flex items-center p-0.5 rounded-full glass-pill gap-0.5">
+            <button
+              type="button"
+              onClick={onUndo}
+              disabled={!canUndo}
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo"
+              className="p-1.5 rounded-full hover:bg-current/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onRedo}
+              disabled={!canRedo}
+              title="Redo (Ctrl+Y)"
+              aria-label="Redo"
+              className="p-1.5 rounded-full hover:bg-current/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
         )}
 
         <button
