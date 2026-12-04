@@ -1,0 +1,171 @@
+export interface DxfHeaderOptions {
+  acadVersion?: string;
+  insUnits: number;
+  measurement: number;
+  lunits: number;
+}
+
+export interface DxfLayerDef {
+  name: string;
+  color: number;
+  lineType?: string;
+  isOn?: boolean;
+}
+
+export interface DxfLineTypeDef {
+  name: string;
+  description: string;
+  patternLengths?: number[];
+}
+
+/**
+ * Shared AutoCAD R12 (`AC1009`) DXF primitive writer supporting headers, LTYPE & LAYER
+ * tables, 2D `LINE`, `ARC`, `CIRCLE`, and `TEXT` entities with unit scaling.
+ */
+export class DxfR12Writer {
+  private readonly lines: string[] = [];
+
+  pushRaw(...tokens: string[]): void {
+    this.lines.push(...tokens);
+  }
+
+  writeHeader(opts: DxfHeaderOptions): void {
+    this.lines.push('0', 'SECTION', '2', 'HEADER');
+    this.lines.push('9', '$ACADVER', '1', opts.acadVersion ?? 'AC1009');
+    this.lines.push('9', '$INSUNITS', '70', String(opts.insUnits));
+    this.lines.push('9', '$MEASUREMENT', '70', String(opts.measurement));
+    this.lines.push('9', '$LUNITS', '70', String(opts.lunits));
+    this.lines.push('0', 'ENDSEC');
+  }
+
+  beginTables(): void {
+    this.lines.push('0', 'SECTION', '2', 'TABLES');
+  }
+
+  writeLineTypesTable(lineTypes: DxfLineTypeDef[]): void {
+    this.lines.push('0', 'TABLE', '2', 'LTYPE', '70', String(lineTypes.length));
+    for (const lt of lineTypes) {
+      const pattern = lt.patternLengths ?? [];
+      const totalLen = pattern.reduce((sum, len) => sum + Math.abs(len), 0);
+      this.lines.push(
+        '0',
+        'LTYPE',
+        '2',
+        lt.name,
+        '70',
+        '0',
+        '3',
+        lt.description,
+        '72',
+        '65',
+        '73',
+        String(pattern.length),
+        '40',
+        totalLen.toFixed(1)
+      );
+      for (const segLen of pattern) {
+        this.lines.push('49', String(segLen));
+      }
+    }
+    this.lines.push('0', 'ENDTAB');
+  }
+
+  writeLayersTable(layers: DxfLayerDef[]): void {
+    this.lines.push('0', 'TABLE', '2', 'LAYER', '70', String(layers.length));
+    for (const layer of layers) {
+      const colorCode = layer.isOn === false ? -Math.abs(layer.color) : Math.abs(layer.color);
+      this.lines.push(
+        '0',
+        'LAYER',
+        '2',
+        layer.name,
+        '70',
+        '0',
+        '62',
+        String(colorCode),
+        '6',
+        layer.lineType ?? 'CONTINUOUS'
+      );
+    }
+    this.lines.push('0', 'ENDTAB');
+  }
+
+  endTables(): void {
+    this.lines.push('0', 'ENDSEC');
+  }
+
+  beginEntities(): void {
+    this.lines.push('0', 'SECTION', '2', 'ENTITIES');
+  }
+
+  addLine(layer: string, x1: number, y1: number, x2: number, y2: number, lineType?: string): void {
+    this.lines.push('0', 'LINE', '8', layer);
+    if (lineType) this.lines.push('6', lineType);
+    this.lines.push(
+      '10',
+      x1.toFixed(3),
+      '20',
+      y1.toFixed(3),
+      '30',
+      '0.0',
+      '11',
+      x2.toFixed(3),
+      '21',
+      y2.toFixed(3),
+      '31',
+      '0.0'
+    );
+  }
+
+  addArc(
+    layer: string,
+    cx: number,
+    cy: number,
+    radius: number,
+    startDeg: number,
+    endDeg: number
+  ): void {
+    this.lines.push(
+      '0',
+      'ARC',
+      '8',
+      layer,
+      '10',
+      cx.toFixed(3),
+      '20',
+      cy.toFixed(3),
+      '30',
+      '0.0',
+      '40',
+      radius.toFixed(3),
+      '50',
+      startDeg.toFixed(1),
+      '51',
+      endDeg.toFixed(1)
+    );
+  }
+
+  addText(layer: string, x: number, y: number, height: number, text: string): void {
+    this.lines.push(
+      '0',
+      'TEXT',
+      '8',
+      layer,
+      '10',
+      x.toFixed(3),
+      '20',
+      y.toFixed(3),
+      '30',
+      '0.0',
+      '40',
+      height.toFixed(2),
+      '1',
+      text
+    );
+  }
+
+  finalize(lineEnding: '\r\n' | '\n' = '\r\n'): string {
+    this.lines.push('0', 'ENDSEC', '0', 'EOF');
+    return this.lines.join(lineEnding);
+  }
+}

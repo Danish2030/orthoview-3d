@@ -1,3 +1,5 @@
+import { triggerTextDownload } from '../core/download';
+import { DxfR12Writer } from '../core/dxfWriter';
 import { CadLayerId, ProProjectState } from '../types/pro';
 
 export interface BoqRow {
@@ -158,24 +160,12 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
 /**
  * Downloads arbitrary text as a file in the browser
  */
-function downloadFile(content: string, filename: string, mimeType: string): void {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
 /**
  * Generates an AutoCAD R12 (AC1009) compliant DXF string with valid group codes (10/20/11/21),
  * LTYPE + LAYER tables, active-layer filtering, door swing ARCs, and room TEXT labels.
  */
 export function buildProProjectDxf(project: ProProjectState): string {
-  const lines: string[] = [];
+  const writer = new DxfR12Writer();
   const activeSet = new Set<CadLayerId>(project.activeLayerIds || []);
   const isLayerOn = (id: CadLayerId) => activeSet.size === 0 || activeSet.has(id);
 
@@ -196,21 +186,16 @@ export function buildProProjectDxf(project: ProProjectState): string {
     return `${ft}'-${inches}"`;
   };
 
-  // DXF Header (Unit-Aware: Metric mm vs. Imperial inches)
-  lines.push('0', 'SECTION', '2', 'HEADER');
-  lines.push('9', '$ACADVER', '1', 'AC1009');
-  lines.push('9', '$INSUNITS', '70', isImperial ? '1' : '4'); // 1 = Inches, 4 = Millimeters
-  lines.push('9', '$MEASUREMENT', '70', isImperial ? '0' : '1'); // 0 = Imperial/English, 1 = Metric
-  lines.push('9', '$LUNITS', '70', isImperial ? '4' : '2'); // 4 = Architectural, 2 = Decimal
-  lines.push('0', 'ENDSEC');
+  writer.writeHeader({
+    acadVersion: 'AC1009',
+    insUnits: isImperial ? 1 : 4,
+    measurement: isImperial ? 0 : 1,
+    lunits: isImperial ? 4 : 2,
+  });
 
-  // DXF Tables (LTYPE + LAYER)
-  lines.push('0', 'SECTION', '2', 'TABLES');
-  lines.push('0', 'TABLE', '2', 'LTYPE', '70', '1');
-  lines.push('0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0.0');
-  lines.push('0', 'ENDTAB');
+  writer.beginTables();
+  writer.writeLineTypesTable([{ name: 'CONTINUOUS', description: 'Solid line' }]);
 
-  lines.push('0', 'TABLE', '2', 'LAYER', '70', '7');
   const layerDefs: { name: CadLayerId; color: number }[] = [
     { name: 'A-WALL', color: 4 },
     { name: 'A-DOOR', color: 2 },
@@ -220,56 +205,30 @@ export function buildProProjectDxf(project: ProProjectState): string {
     { name: 'M-HVAC', color: 3 },
     { name: 'A-DIMS', color: 8 },
   ];
-
-  for (const l of layerDefs) {
-    // Negative color in DXF marks layer as turned off in AutoCAD
-    const colorCode = isLayerOn(l.name) ? l.color : -l.color;
-    lines.push('0', 'LAYER', '2', l.name, '70', '0', '62', colorCode.toString(), '6', 'CONTINUOUS');
-  }
-  lines.push('0', 'ENDTAB', '0', 'ENDSEC');
-
-  // DXF Entities
-  lines.push('0', 'SECTION', '2', 'ENTITIES');
+  writer.writeLayersTable(
+    layerDefs.map((l) => ({
+      name: l.name,
+      color: l.color,
+      lineType: 'CONTINUOUS',
+      isOn: isLayerOn(l.name),
+    }))
+  );
+  writer.endTables();
+  writer.beginEntities();
 
   const addLine = (layer: CadLayerId, x1: number, y1: number, x2: number, y2: number) => {
     if (!isLayerOn(layer)) return;
-    lines.push(
-      '0', 'LINE',
-      '8', layer,
-      '10', (x1 * unitScale).toFixed(3),
-      '20', (cadY(y1) * unitScale).toFixed(3),
-      '30', '0.0',
-      '11', (x2 * unitScale).toFixed(3),
-      '21', (cadY(y2) * unitScale).toFixed(3),
-      '31', '0.0'
-    );
+    writer.addLine(layer, x1 * unitScale, cadY(y1) * unitScale, x2 * unitScale, cadY(y2) * unitScale);
   };
 
   const addArc = (layer: CadLayerId, cx: number, cy: number, radius: number, startDeg: number, endDeg: number) => {
     if (!isLayerOn(layer)) return;
-    lines.push(
-      '0', 'ARC',
-      '8', layer,
-      '10', (cx * unitScale).toFixed(3),
-      '20', (cadY(cy) * unitScale).toFixed(3),
-      '30', '0.0',
-      '40', (radius * unitScale).toFixed(3),
-      '50', startDeg.toFixed(1),
-      '51', endDeg.toFixed(1)
-    );
+    writer.addArc(layer, cx * unitScale, cadY(cy) * unitScale, radius * unitScale, startDeg, endDeg);
   };
 
   const addText = (layer: CadLayerId, x: number, y: number, height: number, text: string) => {
     if (!isLayerOn(layer)) return;
-    lines.push(
-      '0', 'TEXT',
-      '8', layer,
-      '10', (x * unitScale).toFixed(3),
-      '20', (cadY(y) * unitScale).toFixed(3),
-      '30', '0.0',
-      '40', (height * unitScale).toFixed(2),
-      '1', text
-    );
+    writer.addText(layer, x * unitScale, cadY(y) * unitScale, height * unitScale, text);
   };
 
   const addRect = (layer: CadLayerId, x: number, y: number, w: number, h: number) => {
@@ -344,16 +303,14 @@ export function buildProProjectDxf(project: ProProjectState): string {
     addText(layer, node.x + 110, node.y, 100, node.tag);
   }
 
-  lines.push('0', 'ENDSEC', '0', 'EOF');
-
-  return lines.join('\r\n');
+  return writer.finalize('\r\n');
 }
 
 export function exportProjectAsDxf(project: ProProjectState): void {
   const isImperial = project.unitSystem === 'imperial';
   const dxfContent = buildProProjectDxf(project);
   const safeName = project.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  downloadFile(
+  triggerTextDownload(
     dxfContent,
     `${safeName}_vector_cad_${isImperial ? 'imperial' : 'metric'}.dxf`,
     'application/dxf'
@@ -442,7 +399,8 @@ function resolveGfcDrawingViewport(
 export function buildGfcSheetSvg(
   project: ProProjectState,
   innerSvgOrModule: string,
-  sheetTitle: string
+  sheetTitle: string,
+  issueDate?: string
 ): string {
   const gfc = project.gfcMeta;
   const isA1 = gfc.sheetSize === 'A1';
@@ -541,7 +499,7 @@ export function buildGfcSheetSvg(
 
     <g transform="translate(${tbWidth - 52}, 55)">
       <text x="0" y="0" class="cad-txt-label">DATE OF ISSUE</text>
-      <text x="0" y="5.5" class="cad-txt-md">${new Date().toLocaleDateString('en-GB')}</text>
+      <text x="0" y="5.5" class="cad-txt-md">${issueDate ?? new Date().toLocaleDateString('en-GB')}</text>
     </g>
   </g>
 </svg>`;
@@ -558,7 +516,7 @@ export function exportGfcSvgSheetFile(project: ProProjectState, innerSvgOrModule
       : 'GFC WORKING DRAWING');
   const fullSvg = buildGfcSheetSvg(project, innerSvgOrModule || '', sheetTitle);
   const safeName = sheetTitle.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  downloadFile(fullSvg, `${safeName}_gfc_sheet.svg`, 'image/svg+xml');
+  triggerTextDownload(fullSvg, `${safeName}_gfc_sheet.svg`, 'image/svg+xml');
 }
 
 /**
@@ -627,7 +585,7 @@ export function buildBoqCsv(
 export function exportBoqAsCsv(project: ProProjectState, boqRows?: BoqRow[]): void {
   const csvContent = buildBoqCsv(project, boqRows);
   const safeName = project.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  downloadFile(csvContent, `${safeName}_boq_schedule.csv`, 'text/csv;charset=utf-8;');
+  triggerTextDownload(csvContent, `${safeName}_boq_schedule.csv`, 'text/csv;charset=utf-8;');
 }
 
 /**

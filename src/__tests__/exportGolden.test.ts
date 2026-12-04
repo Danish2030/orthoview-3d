@@ -89,7 +89,7 @@ describe('exportDrawingSheet & proExport golden snapshots', () => {
     expect(dxfImperial).not.toContain('NaN');
     expect(dxfImperial).toMatchSnapshot();
 
-    const gfcSvg = buildGfcSheetSvg(DEFAULT_PRO_PROJECT, '', 'FLOOR PLAN');
+    const gfcSvg = buildGfcSheetSvg(DEFAULT_PRO_PROJECT, '', 'FLOOR PLAN', '04/12/2026');
     expect(gfcSvg).toContain('<svg');
     expect(gfcSvg).toContain(DEFAULT_PRO_PROJECT.gfcMeta.projectTitle);
     expect(gfcSvg).not.toContain('NaN');

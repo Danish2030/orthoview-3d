@@ -10,6 +10,10 @@ import type {
 } from '../types/index.ts';
 import { DEFAULT_TITLE_BLOCK_OPTIONS, DEFAULT_LINE_COLORS } from '../types/index.ts';
 
+import { triggerBlobDownload } from '../core/download';
+import { buildAsciiStl } from '../core/stlWriter';
+import { escapeXml } from '../core/svgPrimitives';
+
 export type ExportFormat = 'png' | 'pdf' | 'dxf' | 'svg' | 'stl';
 
 export interface SheetExportParams {
@@ -815,14 +819,6 @@ function mapOrthographicView(
   };
 }
 
-function escapeXml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 /**
  * Generates an exact AutoCAD-style pure white A3 4-quadrant vector SVG sheet
  * matching college lab drawing standards with strict First-Angle alignment,
@@ -1600,48 +1596,7 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
  * Generates an ASCII STL 3D mesh for AutoCAD 3D, Fusion 360, SolidWorks, or 3D printing.
  */
 export function buildSTL(geometry: THREE.BufferGeometry, solidName: string): string {
-  const nonIdx = geometry.index ? geometry.toNonIndexed() : geometry;
-  const pos = nonIdx.getAttribute('position');
-  const out: string[] = [`solid ${solidName.replace(/\W+/g, '_')}`];
-
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  const ab = new THREE.Vector3();
-  const ac = new THREE.Vector3();
-  const n = new THREE.Vector3();
-
-  for (let i = 0; i < pos.count; i += 3) {
-    a.fromBufferAttribute(pos, i);
-    b.fromBufferAttribute(pos, i + 1);
-    c.fromBufferAttribute(pos, i + 2);
-    ab.subVectors(b, a);
-    ac.subVectors(c, a);
-    n.crossVectors(ab, ac).normalize();
-
-    out.push(`  facet normal ${n.x.toFixed(5)} ${n.y.toFixed(5)} ${n.z.toFixed(5)}`);
-    out.push('    outer loop');
-    out.push(`      vertex ${a.x.toFixed(4)} ${a.y.toFixed(4)} ${a.z.toFixed(4)}`);
-    out.push(`      vertex ${b.x.toFixed(4)} ${b.y.toFixed(4)} ${b.z.toFixed(4)}`);
-    out.push(`      vertex ${c.x.toFixed(4)} ${c.y.toFixed(4)} ${c.z.toFixed(4)}`);
-    out.push('    endloop');
-    out.push('  endfacet');
-  }
-
-  out.push(`endsolid ${solidName.replace(/\W+/g, '_')}`);
-  if (nonIdx !== geometry) nonIdx.dispose();
-  return out.join('\n');
-}
-
-function triggerDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return buildAsciiStl(geometry, solidName);
 }
 
 export async function exportSheetInFormat(
@@ -1653,20 +1608,20 @@ export async function exportSheetInFormat(
 
   if (format === 'dxf') {
     const dxf = buildAutoCADDXF(params);
-    triggerDownload(new Blob([dxf], { type: 'application/dxf' }), `${baseFilename}.dxf`);
+    triggerBlobDownload(new Blob([dxf], { type: 'application/dxf' }), `${baseFilename}.dxf`);
     return;
   }
 
   if (format === 'stl') {
     const stl = buildSTL(params.geometry, params.solidName);
-    triggerDownload(new Blob([stl], { type: 'model/stl' }), `${baseFilename}.stl`);
+    triggerBlobDownload(new Blob([stl], { type: 'model/stl' }), `${baseFilename}.stl`);
     return;
   }
 
   const svgStr = buildAutoCADSheetSVG(params);
 
   if (format === 'svg') {
-    triggerDownload(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), `${baseFilename}.svg`);
+    triggerBlobDownload(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), `${baseFilename}.svg`);
     return;
   }
 
@@ -1691,7 +1646,7 @@ export async function exportSheetInFormat(
       win.document.close();
     } else {
       // Fallback if pop-up blocked: download SVG
-      triggerDownload(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), `${baseFilename}.svg`);
+      triggerBlobDownload(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), `${baseFilename}.svg`);
     }
     return;
   }
@@ -1713,7 +1668,7 @@ export async function exportSheetInFormat(
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           canvas.toBlob((pngBlob) => {
-            if (pngBlob) triggerDownload(pngBlob, `${baseFilename}_AutoCAD_Sheet.png`);
+            if (pngBlob) triggerBlobDownload(pngBlob, `${baseFilename}_AutoCAD_Sheet.png`);
             URL.revokeObjectURL(url);
             resolve();
           }, 'image/png');
