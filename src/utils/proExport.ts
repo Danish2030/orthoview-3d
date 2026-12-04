@@ -710,13 +710,6 @@ export function buildGfcPrintHtml(
       </head>
       <body>
         ${safeSvg}
-        <script>
-          window.onload = function() {
-            setTimeout(function() {
-              window.print();
-            }, 300);
-          };
-        </script>
       </body>
     </html>
   `;
@@ -752,4 +745,8 @@ export function printGfcSheet(
 
   printWindow.document.write(buildGfcPrintHtml(svgString, pageSize, docTitle));
   printWindow.document.close();
+  printWindow.focus();
+  setTimeout(() => {
+    printWindow.print();
+  }, 300);
 }

@@ -1761,7 +1761,6 @@ export function buildAcademicPrintHtml(svgStr: string, documentTitle: string): s
   </head>
   <body>
     ${safeSvg}
-    <script>window.onload = () => { setTimeout(() => window.print(), 250); };</script>
   </body>
 </html>`;
 }
@@ -1800,6 +1799,10 @@ export async function exportSheetInFormat(
     if (win) {
       win.document.write(buildAcademicPrintHtml(svgStr, `${baseFilename} — A3 AutoCAD Sheet`));
       win.document.close();
+      win.focus();
+      setTimeout(() => {
+        win.print();
+      }, 250);
     } else {
       // Fallback if pop-up blocked: download SVG
       triggerBlobDownload(

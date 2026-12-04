@@ -1,0 +1,49 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+interface VercelHeader {
+  key: string;
+  value: string;
+}
+
+interface VercelConfig {
+  framework?: string;
+  headers?: Array<{
+    source: string;
+    headers: VercelHeader[];
+  }>;
+}
+
+describe('vercel.json security headers & index.html CSP compatibility', () => {
+  const rootDir = process.cwd();
+  const vercelRaw = fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8');
+  const vercel = JSON.parse(vercelRaw) as VercelConfig;
+  const globalHeaders = vercel.headers?.find((rule) => rule.source === '/(.*)')?.headers ?? [];
+  const headerMap = new Map(globalHeaders.map((h) => [h.key, h.value]));
+
+  it('defines strict CSP and standard browser hardening headers', () => {
+    const csp = headerMap.get('Content-Security-Policy') ?? '';
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(csp).toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com");
+    expect(csp).toContain("font-src 'self' https://fonts.gstatic.com data:");
+    expect(csp).toContain("img-src 'self' data: blob:");
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+
+    expect(headerMap.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(headerMap.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    expect(headerMap.get('Permissions-Policy')).toBe('camera=(), microphone=(), geolocation=()');
+    expect(headerMap.get('X-Frame-Options')).toBe('DENY');
+  });
+
+  it('keeps index.html free of inline <script> blocks so script-src self never blocks boot', () => {
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const inlineScripts = indexHtml.match(/<script(?![^>]*\bsrc=)[^>]*>/gi);
+    expect(inlineScripts).toBeNull();
+  });
+});

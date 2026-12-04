@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 test.describe('VectorDesk Critical Smoke Flows', () => {
@@ -113,6 +114,79 @@ test.describe('VectorDesk Critical Smoke Flows', () => {
       expect(content).toContain('EOF');
     }
 
+    expect(errors).toEqual([]);
+  });
+
+  test('Enforced vercel.json CSP allows WebGL, workers and fonts with zero violations', async ({
+    page,
+  }) => {
+    const vercelCfg = JSON.parse(
+      fs.readFileSync(path.join(process.cwd(), 'vercel.json'), 'utf8')
+    ) as {
+      headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+    };
+    const headerEntries =
+      vercelCfg.headers?.find((rule) => rule.source === '/(.*)')?.headers ?? [];
+    const headerRecord: Record<string, string> = {};
+    for (const h of headerEntries) {
+      headerRecord[h.key] = h.value;
+    }
+
+    await page.route('http://127.0.0.1:4173/**', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        headers: {
+          ...response.headers(),
+          ...headerRecord,
+        },
+      });
+    });
+
+    const cspViolations: string[] = [];
+    const errors: string[] = [];
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (e) => {
+        (window as unknown as { __cspViolations?: string[] }).__cspViolations ??= [];
+        (window as unknown as { __cspViolations: string[] }).__cspViolations.push(
+          `${e.violatedDirective}: ${e.blockedURI}`
+        );
+      });
+    });
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        errors.push(msg.text());
+      }
+    });
+
+    await page.goto('');
+    await page.getByRole('button', { name: /Launch Academic Studio/i }).click();
+    await expect(page.locator('canvas').first()).toBeVisible();
+
+    await page.getByRole('button', { name: /Dashboard|Create Profile/i }).click();
+    await page.getByRole('button', { name: /Continue as Guest/i }).click();
+    await page.getByRole('button', { name: /Open Pro Dashboard|Builders CAD/i }).first().click();
+    await page.getByRole('heading', { name: /Floor Plan/i }).first().click();
+
+    await page
+      .locator('nav')
+      .first()
+      .getByRole('button', { name: /BOQ/i })
+      .first()
+      .click();
+    const [csvDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /Export CSV/i }).click(),
+    ]);
+    expect(await csvDownload.path()).toBeTruthy();
+
+    const collected = await page.evaluate(
+      () => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? []
+    );
+    cspViolations.push(...collected);
+
+    expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
   });
 });
