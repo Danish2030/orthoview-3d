@@ -12,7 +12,13 @@ import { DEFAULT_TITLE_BLOCK_OPTIONS, DEFAULT_LINE_COLORS } from '../types/index
 
 import { triggerBlobDownload } from '../core/download';
 import { buildAsciiStl } from '../core/stlWriter';
-import { escapeXml } from '../core/svgPrimitives';
+import { sanitizeDxfText } from '../core/dxfWriter';
+import {
+  escapeHtml,
+  escapeXml,
+  sanitizeSvgColor,
+  stripUnsafeSvgMarkup,
+} from '../core/svgPrimitives';
 import { runStlExportAsync } from './exportWorkerClient';
 
 export type ExportFormat = 'png' | 'pdf' | 'dxf' | 'svg' | 'stl';
@@ -858,7 +864,16 @@ export function buildAutoCADSheetSVG(params: SheetExportParams): string {
   const { geometry, solidName, dimensions, rotation, sideViewMode, titleBlockMeta } = params;
   const tbOpts = params.titleBlockOptions || DEFAULT_TITLE_BLOCK_OPTIONS;
   const isTbEnabled = tbOpts.enabled;
-  const colors: LineColorPalette = { ...DEFAULT_LINE_COLORS, ...(tbOpts.lineColors || {}) };
+  const rawColors: LineColorPalette = { ...DEFAULT_LINE_COLORS, ...(tbOpts.lineColors || {}) };
+  const colors: LineColorPalette = {
+    visible: sanitizeSvgColor(rawColors.visible, DEFAULT_LINE_COLORS.visible),
+    hidden: sanitizeSvgColor(rawColors.hidden, DEFAULT_LINE_COLORS.hidden),
+    centerline: sanitizeSvgColor(rawColors.centerline, DEFAULT_LINE_COLORS.centerline),
+    dimensions: sanitizeSvgColor(rawColors.dimensions, DEFAULT_LINE_COLORS.dimensions),
+    isometric: sanitizeSvgColor(rawColors.isometric, DEFAULT_LINE_COLORS.isometric),
+    border: sanitizeSvgColor(rawColors.border, DEFAULT_LINE_COLORS.border),
+    dividers: sanitizeSvgColor(rawColors.dividers, DEFAULT_LINE_COLORS.dividers),
+  };
 
   const W = 1400;
   const H = 990;
@@ -1285,7 +1300,16 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
   const { geometry, solidName, dimensions, rotation, sideViewMode, titleBlockMeta } = params;
   const tbOpts = params.titleBlockOptions || DEFAULT_TITLE_BLOCK_OPTIONS;
   const isTbEnabled = tbOpts.enabled;
-  const colors: LineColorPalette = { ...DEFAULT_LINE_COLORS, ...(tbOpts.lineColors || {}) };
+  const rawColors: LineColorPalette = { ...DEFAULT_LINE_COLORS, ...(tbOpts.lineColors || {}) };
+  const colors: LineColorPalette = {
+    visible: sanitizeSvgColor(rawColors.visible, DEFAULT_LINE_COLORS.visible),
+    hidden: sanitizeSvgColor(rawColors.hidden, DEFAULT_LINE_COLORS.hidden),
+    centerline: sanitizeSvgColor(rawColors.centerline, DEFAULT_LINE_COLORS.centerline),
+    dimensions: sanitizeSvgColor(rawColors.dimensions, DEFAULT_LINE_COLORS.dimensions),
+    isometric: sanitizeSvgColor(rawColors.isometric, DEFAULT_LINE_COLORS.isometric),
+    border: sanitizeSvgColor(rawColors.border, DEFAULT_LINE_COLORS.border),
+    dividers: sanitizeSvgColor(rawColors.dividers, DEFAULT_LINE_COLORS.dividers),
+  };
 
   const W = 420; // A3 width in mm
   const H = 297; // A3 height in mm
@@ -1547,7 +1571,7 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
       '0',
       'TEXT',
       '8',
-      layer,
+      sanitizeDxfText(layer),
       '10',
       x.toFixed(3),
       '20',
@@ -1557,7 +1581,7 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
       '40',
       height.toFixed(2),
       '1',
-      text
+      sanitizeDxfText(text)
     );
   };
 
@@ -1722,6 +1746,26 @@ export function buildSTL(geometry: THREE.BufferGeometry, solidName: string): str
   return buildAsciiStl(geometry, solidName);
 }
 
+export function buildAcademicPrintHtml(svgStr: string, documentTitle: string): string {
+  const safeTitle = escapeHtml(documentTitle);
+  const safeSvg = stripUnsafeSvgMarkup(svgStr);
+  return `<!doctype html>
+<html>
+  <head>
+    <title>${safeTitle}</title>
+    <style>
+      @page { size: A3 landscape; margin: 0; }
+      html, body { margin: 0; padding: 0; background: #fff; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+      svg { width: 100%; height: auto; max-height: 100vh; }
+    </style>
+  </head>
+  <body>
+    ${safeSvg}
+    <script>window.onload = () => { setTimeout(() => window.print(), 250); };</script>
+  </body>
+</html>`;
+}
+
 export async function exportSheetInFormat(
   format: ExportFormat,
   params: SheetExportParams
@@ -1754,21 +1798,7 @@ export async function exportSheetInFormat(
   if (format === 'pdf') {
     const win = window.open('', '_blank', 'width=1200,height=850');
     if (win) {
-      win.document.write(`<!doctype html>
-<html>
-  <head>
-    <title>${baseFilename} — A3 AutoCAD Sheet</title>
-    <style>
-      @page { size: A3 landscape; margin: 0; }
-      html, body { margin: 0; padding: 0; background: #fff; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-      svg { width: 100%; height: auto; max-height: 100vh; }
-    </style>
-  </head>
-  <body>
-    ${svgStr}
-    <script>window.onload = () => { setTimeout(() => window.print(), 250); };</script>
-  </body>
-</html>`);
+      win.document.write(buildAcademicPrintHtml(svgStr, `${baseFilename} — A3 AutoCAD Sheet`));
       win.document.close();
     } else {
       // Fallback if pop-up blocked: download SVG

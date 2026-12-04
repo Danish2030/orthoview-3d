@@ -1,5 +1,6 @@
 import { computeBoqTakeoff, printGfcSheet, buildGfcSheetSvg } from '../../utils/proExport';
 import { exportBoqAsCsvAsync } from '../../utils/exportWorkerClient';
+import { escapeXml } from '../../core/svgPrimitives';
 import React, { useId, useState, useMemo } from 'react';
 import { Download, Printer, Sliders, X } from 'lucide-react';
 import { BoqSettings, CadLayerId, ProProjectState } from '../../types/pro';
@@ -14,9 +15,6 @@ interface BoqScheduleStudioProps {
   accentId: AccentId;
   activeLayers: CadLayerId[];
 }
-
-const escapeXml = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
   project,

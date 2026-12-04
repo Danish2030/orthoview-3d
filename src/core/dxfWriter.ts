@@ -19,6 +19,19 @@ export interface DxfLineTypeDef {
 }
 
 /**
+ * Collapses CR/LF line breaks to spaces and strips ASCII control characters so
+ * untrusted text cannot forge additional DXF group codes (e.g. `0\nEOF`).
+ */
+export function sanitizeDxfText(text: string): string {
+  return (
+    text
+      .replace(/[\r\n]+/g, ' ')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+  );
+}
+
+/**
  * Shared AutoCAD R12 (`AC1009`) DXF primitive writer supporting headers, LTYPE & LAYER
  * tables, 2D `LINE`, `ARC`, `CIRCLE`, and `TEXT` entities with unit scaling.
  */
@@ -31,7 +44,7 @@ export class DxfR12Writer {
 
   writeHeader(opts: DxfHeaderOptions): void {
     this.lines.push('0', 'SECTION', '2', 'HEADER');
-    this.lines.push('9', '$ACADVER', '1', opts.acadVersion ?? 'AC1009');
+    this.lines.push('9', '$ACADVER', '1', sanitizeDxfText(opts.acadVersion ?? 'AC1009'));
     this.lines.push('9', '$INSUNITS', '70', String(opts.insUnits));
     this.lines.push('9', '$MEASUREMENT', '70', String(opts.measurement));
     this.lines.push('9', '$LUNITS', '70', String(opts.lunits));
@@ -51,11 +64,11 @@ export class DxfR12Writer {
         '0',
         'LTYPE',
         '2',
-        lt.name,
+        sanitizeDxfText(lt.name),
         '70',
         '0',
         '3',
-        lt.description,
+        sanitizeDxfText(lt.description),
         '72',
         '65',
         '73',
@@ -78,13 +91,13 @@ export class DxfR12Writer {
         '0',
         'LAYER',
         '2',
-        layer.name,
+        sanitizeDxfText(layer.name),
         '70',
         '0',
         '62',
         String(colorCode),
         '6',
-        layer.lineType ?? 'CONTINUOUS'
+        sanitizeDxfText(layer.lineType ?? 'CONTINUOUS')
       );
     }
     this.lines.push('0', 'ENDTAB');
@@ -99,8 +112,8 @@ export class DxfR12Writer {
   }
 
   addLine(layer: string, x1: number, y1: number, x2: number, y2: number, lineType?: string): void {
-    this.lines.push('0', 'LINE', '8', layer);
-    if (lineType) this.lines.push('6', lineType);
+    this.lines.push('0', 'LINE', '8', sanitizeDxfText(layer));
+    if (lineType) this.lines.push('6', sanitizeDxfText(lineType));
     this.lines.push(
       '10',
       x1.toFixed(3),
@@ -129,7 +142,7 @@ export class DxfR12Writer {
       '0',
       'ARC',
       '8',
-      layer,
+      sanitizeDxfText(layer),
       '10',
       cx.toFixed(3),
       '20',
@@ -150,7 +163,7 @@ export class DxfR12Writer {
       '0',
       'TEXT',
       '8',
-      layer,
+      sanitizeDxfText(layer),
       '10',
       x.toFixed(3),
       '20',
@@ -160,7 +173,7 @@ export class DxfR12Writer {
       '40',
       height.toFixed(2),
       '1',
-      text
+      sanitizeDxfText(text)
     );
   }
 

@@ -9300,12 +9300,12 @@ exports[`exportDrawingSheet & proExport golden snapshots > produces valid unit-a
       
         <rect x="0" y="1800" width="4500" height="4200" fill="#f8fafc" stroke="#0f172a" stroke-width="55" />
         <rect x="230" y="2030" width="4040" height="3740" fill="none" stroke="#334155" stroke-width="25" />
-        <text x="2250" y="3860" text-anchor="middle" font-size="220" font-weight="700" fill="#0f172a">Living & Dining Room</text>
+        <text x="2250" y="3860" text-anchor="middle" font-size="220" font-weight="700" fill="#0f172a">Living &amp; Dining Room</text>
         <text x="2250" y="4110" text-anchor="middle" font-size="165" fill="#475569">4.50m × 4.20m</text>
       
         <rect x="4500" y="1800" width="3200" height="3000" fill="#f8fafc" stroke="#0f172a" stroke-width="55" />
         <rect x="4730" y="2030" width="2740" height="2540" fill="none" stroke="#334155" stroke-width="25" />
-        <text x="6100" y="3260" text-anchor="middle" font-size="220" font-weight="700" fill="#0f172a">Kitchen & Utility</text>
+        <text x="6100" y="3260" text-anchor="middle" font-size="220" font-weight="700" fill="#0f172a">Kitchen &amp; Utility</text>
         <text x="6100" y="3510" text-anchor="middle" font-size="165" fill="#475569">3.20m × 3.00m</text>
       
         <rect x="0" y="6000" width="4000" height="3800" fill="#f8fafc" stroke="#0f172a" stroke-width="55" />
@@ -9363,7 +9363,7 @@ exports[`exportDrawingSheet & proExport golden snapshots > produces valid unit-a
 
     <g transform="translate(6, 32)">
       <text x="0" y="0" class="cad-txt-label">CLIENT / DEVELOPER</text>
-      <text x="0" y="4.5" class="cad-txt-md">Er. Rajesh & Family</text>
+      <text x="0" y="4.5" class="cad-txt-md">Er. Rajesh &amp; Family</text>
       <text x="0" y="9" class="cad-txt-sm">Status: GFC Release</text>
     </g>
 

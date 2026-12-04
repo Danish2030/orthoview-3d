@@ -1,5 +1,7 @@
 import { triggerTextDownload } from '../core/download';
+import { sanitizeCsvCell, formatCsvRow } from '../core/csv';
 import { DxfR12Writer } from '../core/dxfWriter';
+import { escapeHtml, escapeXml, stripUnsafeSvgMarkup } from '../core/svgPrimitives';
 import { CadLayerId, ProProjectState } from '../types/pro';
 
 export interface BoqRow {
@@ -48,7 +50,8 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
       singleFloorOpeningsSqM += (Math.max(0, door.widthMm) / 1000) * 2.1;
     }
     for (const win of r.windows) {
-      singleFloorOpeningsSqM += (Math.max(0, win.widthMm) / 1000) * (Math.max(0, win.heightMm) / 1000);
+      singleFloorOpeningsSqM +=
+        (Math.max(0, win.widthMm) / 1000) * (Math.max(0, win.heightMm) / 1000);
     }
   }
 
@@ -218,12 +221,32 @@ export function buildProProjectDxf(project: ProProjectState): string {
 
   const addLine = (layer: CadLayerId, x1: number, y1: number, x2: number, y2: number) => {
     if (!isLayerOn(layer)) return;
-    writer.addLine(layer, x1 * unitScale, cadY(y1) * unitScale, x2 * unitScale, cadY(y2) * unitScale);
+    writer.addLine(
+      layer,
+      x1 * unitScale,
+      cadY(y1) * unitScale,
+      x2 * unitScale,
+      cadY(y2) * unitScale
+    );
   };
 
-  const addArc = (layer: CadLayerId, cx: number, cy: number, radius: number, startDeg: number, endDeg: number) => {
+  const addArc = (
+    layer: CadLayerId,
+    cx: number,
+    cy: number,
+    radius: number,
+    startDeg: number,
+    endDeg: number
+  ) => {
     if (!isLayerOn(layer)) return;
-    writer.addArc(layer, cx * unitScale, cadY(cy) * unitScale, radius * unitScale, startDeg, endDeg);
+    writer.addArc(
+      layer,
+      cx * unitScale,
+      cadY(cy) * unitScale,
+      radius * unitScale,
+      startDeg,
+      endDeg
+    );
   };
 
   const addText = (layer: CadLayerId, x: number, y: number, height: number, text: string) => {
@@ -246,7 +269,13 @@ export function buildProProjectDxf(project: ProProjectState): string {
       addRect('A-WALL', room.x + t, room.y + t, room.width - 2 * t, room.depth - 2 * t);
     }
 
-    addText('A-DIMS', room.x + room.width * 0.25, room.y + room.depth * 0.5, 160, room.name.toUpperCase());
+    addText(
+      'A-DIMS',
+      room.x + room.width * 0.25,
+      room.y + room.depth * 0.5,
+      160,
+      room.name.toUpperCase()
+    );
     addText(
       'A-DIMS',
       room.x + room.width * 0.25,
@@ -291,13 +320,23 @@ export function buildProProjectDxf(project: ProProjectState): string {
   // 2. Export Columns & Footings (S-COLS)
   for (const col of project.columnGrid.columns) {
     addRect('S-COLS', col.x - col.widthMm / 2, col.y - col.depthMm / 2, col.widthMm, col.depthMm);
-    addRect('S-COLS', col.x - col.footingWidthMm / 2, col.y - col.footingLengthMm / 2, col.footingWidthMm, col.footingLengthMm);
+    addRect(
+      'S-COLS',
+      col.x - col.footingWidthMm / 2,
+      col.y - col.footingLengthMm / 2,
+      col.footingWidthMm,
+      col.footingLengthMm
+    );
   }
 
   // 3. Export MEP Nodes (E-LITE, P-PIPE, M-HVAC)
   for (const node of project.mepNodes) {
     const layer: CadLayerId =
-      node.discipline === 'electrical' ? 'E-LITE' : node.discipline === 'plumbing' ? 'P-PIPE' : 'M-HVAC';
+      node.discipline === 'electrical'
+        ? 'E-LITE'
+        : node.discipline === 'plumbing'
+          ? 'P-PIPE'
+          : 'M-HVAC';
     addLine(layer, node.x - 90, node.y, node.x + 90, node.y);
     addLine(layer, node.x, node.y - 90, node.x, node.y + 90);
     addText(layer, node.x + 110, node.y, 100, node.tag);
@@ -348,7 +387,7 @@ function buildFallbackPlanInnerSvg(project: ProProjectState): { viewBox: string;
       return `
         <rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.depth}" fill="#f8fafc" stroke="#0f172a" stroke-width="55" />
         <rect x="${r.x + t}" y="${r.y + t}" width="${Math.max(100, r.width - 2 * t)}" height="${Math.max(100, r.depth - 2 * t)}" fill="none" stroke="#334155" stroke-width="25" />
-        <text x="${r.x + r.width / 2}" y="${r.y + r.depth / 2 - 40}" text-anchor="middle" font-size="220" font-weight="700" fill="#0f172a">${r.name}</text>
+        <text x="${r.x + r.width / 2}" y="${r.y + r.depth / 2 - 40}" text-anchor="middle" font-size="220" font-weight="700" fill="#0f172a">${escapeXml(r.name)}</text>
         <text x="${r.x + r.width / 2}" y="${r.y + r.depth / 2 + 210}" text-anchor="middle" font-size="165" fill="#475569">${(r.width / 1000).toFixed(2)}m × ${(r.depth / 1000).toFixed(2)}m</text>
       `;
     })
@@ -369,7 +408,7 @@ function resolveGfcDrawingViewport(
 ): string {
   // 1. Try explicit raw SVG markup if provided
   if (innerSvgOrModule && innerSvgOrModule.trim().startsWith('<')) {
-    return `<svg x="26" y="16" width="${frameW}" height="${frameH}" preserveAspectRatio="xMidYMid meet">${innerSvgOrModule}</svg>`;
+    return `<svg x="26" y="16" width="${frameW}" height="${frameH}" preserveAspectRatio="xMidYMid meet">${stripUnsafeSvgMarkup(innerSvgOrModule)}</svg>`;
   }
 
   // 2. Try capturing the active Pro studio SVG from the DOM
@@ -415,7 +454,18 @@ export function buildGfcSheetSvg(
   // Drawing window cleanly avoids border, North arrow, scale bar, and Title Block
   const drawFrameW = width - 72;
   const drawFrameH = height - tbHeight - 40;
-  const drawingViewport = resolveGfcDrawingViewport(project, innerSvgOrModule, drawFrameW, drawFrameH);
+  const drawingViewport = resolveGfcDrawingViewport(
+    project,
+    innerSvgOrModule,
+    drawFrameW,
+    drawFrameH
+  );
+  const safeNorthAngle = Number.isFinite(gfc.northAngle) ? gfc.northAngle : 0;
+  const latestRevObj = gfc.revisions[gfc.revisions.length - 1];
+  const safeStatus = escapeXml(latestRevObj?.status || 'GFC');
+  const safeRev = escapeXml(latestRevObj?.rev || 'R2');
+  const safeSheetSize = escapeXml(gfc.sheetSize);
+  const safeIssueDate = escapeXml(issueDate ?? new Date().toLocaleDateString('en-GB'));
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}mm" height="${height}mm" style="background:#ffffff; font-family:'Inter', system-ui, sans-serif;">
@@ -437,14 +487,14 @@ export function buildGfcSheetSvg(
 
   <!-- Sheet Zone Reference Header -->
   <g class="cad-txt-label" opacity="0.7">
-    <text x="${width / 2}" y="8.5" text-anchor="middle">VECTORDESK PRO • ISO 5457 ${gfc.sheetSize} ARCHITECTURAL SHEET</text>
+    <text x="${width / 2}" y="8.5" text-anchor="middle">VECTORDESK PRO • ISO 5457 ${safeSheetSize} ARCHITECTURAL SHEET</text>
   </g>
 
   <!-- Auto-Fitted Main Drawing Window -->
   ${drawingViewport}
 
   <!-- Architectural North Arrow Symbol (Rotatable) -->
-  <g transform="translate(${width - 28}, 28) rotate(${gfc.northAngle})">
+  <g transform="translate(${width - 28}, 28) rotate(${safeNorthAngle})">
     <circle cx="0" cy="0" r="7.5" fill="#ffffff" stroke="#0f172a" stroke-width="0.35" />
     <polygon points="0,-6.5 2.8,4.5 0,2.5 -2.8,4.5" fill="#0f172a" />
     <text x="0" y="-8.5" text-anchor="middle" font-size="2.4px" font-weight="bold" fill="#0f172a">N</text>
@@ -461,7 +511,7 @@ export function buildGfcSheetSvg(
     <text x="20" y="4.5" class="cad-txt-sm">2m</text>
     <text x="30" y="4.5" class="cad-txt-sm">3m</text>
     <text x="50" y="4.5" class="cad-txt-sm">5m</text>
-    <text x="0" y="-1.5" class="cad-txt-label">GRAPHIC SCALE (${gfc.scale})</text>
+    <text x="0" y="-1.5" class="cad-txt-label">GRAPHIC SCALE (${escapeXml(gfc.scale)})</text>
   </g>
 
   <!-- Architectural GFC Standard Title Block -->
@@ -474,7 +524,7 @@ export function buildGfcSheetSvg(
     <line x1="0" y1="26" x2="${tbWidth}" y2="26" class="cad-thin" />
     <g transform="translate(6, 18)">
       <text x="0" y="0" class="cad-txt-label">PROJECT TITLE</text>
-      <text x="0" y="5" class="cad-txt-md">${gfc.projectTitle}</text>
+      <text x="0" y="5" class="cad-txt-md">${escapeXml(gfc.projectTitle)}</text>
     </g>
 
     <line x1="115" y1="26" x2="115" y2="49" class="cad-thin" />
@@ -482,24 +532,24 @@ export function buildGfcSheetSvg(
 
     <g transform="translate(6, 32)">
       <text x="0" y="0" class="cad-txt-label">CLIENT / DEVELOPER</text>
-      <text x="0" y="4.5" class="cad-txt-md">${gfc.clientName}</text>
-      <text x="0" y="9" class="cad-txt-sm">Status: ${gfc.revisions[gfc.revisions.length - 1]?.status || 'GFC'} Release</text>
+      <text x="0" y="4.5" class="cad-txt-md">${escapeXml(gfc.clientName)}</text>
+      <text x="0" y="9" class="cad-txt-sm">Status: ${safeStatus} Release</text>
     </g>
 
     <g transform="translate(121, 32)">
       <text x="0" y="0" class="cad-txt-label">ARCHITECT &amp; STRUCTURAL</text>
-      <text x="0" y="4.5" class="cad-txt-md">${gfc.architectName}</text>
-      <text x="0" y="9" class="cad-txt-sm">${gfc.contractorName}</text>
+      <text x="0" y="4.5" class="cad-txt-md">${escapeXml(gfc.architectName)}</text>
+      <text x="0" y="9" class="cad-txt-sm">${escapeXml(gfc.contractorName)}</text>
     </g>
 
     <g transform="translate(6, 55)">
-      <text x="0" y="0" class="cad-txt-label">SHEET: <tspan font-weight="700" fill="#0f172a">${sheetTitle}</tspan></text>
-      <text x="0" y="6.5" class="cad-txt-sm">DWG: <tspan font-weight="700">${gfc.drawingNo}</tspan> • REV: <tspan font-weight="700" fill="#ef4444">${gfc.revisions[gfc.revisions.length - 1]?.rev || 'R2'}</tspan> • SCALE ${gfc.scale} • ${gfc.sheetSize}</text>
+      <text x="0" y="0" class="cad-txt-label">SHEET: <tspan font-weight="700" fill="#0f172a">${escapeXml(sheetTitle)}</tspan></text>
+      <text x="0" y="6.5" class="cad-txt-sm">DWG: <tspan font-weight="700">${escapeXml(gfc.drawingNo)}</tspan> • REV: <tspan font-weight="700" fill="#ef4444">${safeRev}</tspan> • SCALE ${escapeXml(gfc.scale)} • ${safeSheetSize}</text>
     </g>
 
     <g transform="translate(${tbWidth - 52}, 55)">
       <text x="0" y="0" class="cad-txt-label">DATE OF ISSUE</text>
-      <text x="0" y="5.5" class="cad-txt-md">${issueDate ?? new Date().toLocaleDateString('en-GB')}</text>
+      <text x="0" y="5.5" class="cad-txt-md">${safeIssueDate}</text>
     </g>
   </g>
 </svg>`;
@@ -508,7 +558,11 @@ export function buildGfcSheetSvg(
 /**
  * Downloads active GFC SVG Sheet directly
  */
-export function exportGfcSvgSheetFile(project: ProProjectState, innerSvgOrModule?: string, title?: string): void {
+export function exportGfcSvgSheetFile(
+  project: ProProjectState,
+  innerSvgOrModule?: string,
+  title?: string
+): void {
   const sheetTitle =
     title ||
     (innerSvgOrModule && !innerSvgOrModule.trim().startsWith('<')
@@ -530,27 +584,44 @@ export function buildBoqCsv(
   const lines: string[] = [];
   const rows = boqRows && boqRows.length > 0 ? boqRows : computeBoqTakeoff(project).rows;
 
-  lines.push(`"VECTORDESK PROFESSIONAL BILL OF QUANTITIES (BOQ)"`);
-  lines.push(`"Project:","${project.gfcMeta.projectTitle}"`);
-  lines.push(`"Client:","${project.gfcMeta.clientName}"`);
-  lines.push(`"Floors:","${project.buildingLevels.numFloors || 1}"`);
-  lines.push(`"Date:","${dateLabel ?? new Date().toLocaleDateString('en-GB')}"`);
-  lines.push(`"Status:","${project.gfcMeta.revisions[project.gfcMeta.revisions.length - 1]?.status || 'GFC'}"`);
+  lines.push(formatCsvRow(['VECTORDESK PROFESSIONAL BILL OF QUANTITIES (BOQ)']));
+  lines.push(formatCsvRow(['Project:', project.gfcMeta.projectTitle]));
+  lines.push(formatCsvRow(['Client:', project.gfcMeta.clientName]));
+  lines.push(formatCsvRow(['Floors:', String(project.buildingLevels.numFloors || 1)]));
+  lines.push(formatCsvRow(['Date:', dateLabel ?? new Date().toLocaleDateString('en-GB')]));
+  lines.push(
+    formatCsvRow([
+      'Status:',
+      project.gfcMeta.revisions[project.gfcMeta.revisions.length - 1]?.status || 'GFC',
+    ])
+  );
   lines.push('');
 
-  lines.push(`"Item No","Description","Unit","Quantity","Rate (INR)","Amount (INR)"`);
+  lines.push(
+    formatCsvRow(['Item No', 'Description', 'Unit', 'Quantity', 'Rate (INR)', 'Amount (INR)'])
+  );
   let grandTotal = 0;
   for (const row of rows) {
     lines.push(
-      `"${row.itemNo}","${row.desc.replace(/"/g, '""')}","${row.unit}",${row.qty.toFixed(2)},${row.rate},${row.amount.toFixed(2)}`
+      `${sanitizeCsvCell(row.itemNo)},${sanitizeCsvCell(row.desc)},${sanitizeCsvCell(row.unit)},${row.qty.toFixed(2)},${row.rate},${row.amount.toFixed(2)}`
     );
     grandTotal += row.amount;
   }
   lines.push(`"","ESTIMATED GRAND TOTAL (EXCL. TAX)","","","",${grandTotal.toFixed(2)}`);
   lines.push('');
 
-  lines.push(`"DOOR & WINDOW JOINERY SCHEDULE"`);
-  lines.push(`"Tag","Opening Type","Width (mm)","Height (mm)","Sill (mm)","Quantity","Specification"`);
+  lines.push(formatCsvRow(['DOOR & WINDOW JOINERY SCHEDULE']));
+  lines.push(
+    formatCsvRow([
+      'Tag',
+      'Opening Type',
+      'Width (mm)',
+      'Height (mm)',
+      'Sill (mm)',
+      'Quantity',
+      'Specification',
+    ])
+  );
 
   const doorMap = new Map<string, { width: number; height: number; count: number }>();
   const winMap = new Map<string, { width: number; height: number; sill: number; count: number }>();
@@ -562,20 +633,45 @@ export function buildBoqCsv(
       doorMap.set(d.tag, prev);
     }
     for (const w of r.windows) {
-      const prev = winMap.get(w.tag) || { width: w.widthMm, height: w.heightMm, sill: w.sillMm, count: 0 };
+      const prev = winMap.get(w.tag) || {
+        width: w.widthMm,
+        height: w.heightMm,
+        sill: w.sillMm,
+        count: 0,
+      };
       prev.count++;
       winMap.set(w.tag, prev);
     }
   }
 
   doorMap.forEach((v, tag) => {
-    lines.push(`"${tag}","Flush Door / Hardwood",${v.width},${v.height},0,${v.count},"Teak wood frame with 35mm flush shutter"`);
+    lines.push(
+      formatCsvRow([
+        tag,
+        'Flush Door / Hardwood',
+        v.width,
+        v.height,
+        0,
+        v.count,
+        'Teak wood frame with 35mm flush shutter',
+      ])
+    );
   });
 
   winMap.forEach((v, tag) => {
     const isVent = tag.startsWith('V');
     lines.push(
-      `"${tag}","${isVent ? 'Louvered Ventilator' : 'Glazed Window'}",${v.width},${v.height},${v.sill},${v.count},"${isVent ? 'Frosted glass louvers with exhaust provision' : 'UPVC 2-track sliding window with 5mm toughened glass'}"`
+      formatCsvRow([
+        tag,
+        isVent ? 'Louvered Ventilator' : 'Glazed Window',
+        v.width,
+        v.height,
+        v.sill,
+        v.count,
+        isVent
+          ? 'Frosted glass louvers with exhaust provision'
+          : 'UPVC 2-track sliding window with 5mm toughened glass',
+      ])
     );
   });
 
@@ -589,39 +685,31 @@ export function exportBoqAsCsv(project: ProProjectState, boqRows?: BoqRow[]): vo
 }
 
 /**
- * Triggers print-ready GFC Sheet (.PDF via browser print) with exact page sizing & zero clipping
+ * Builds the print-ready HTML document for GFC architectural sheets with escaped
+ * title metadata and stripped script payloads.
  */
-export function printGfcSheet(svgOrProject: string | ProProjectState, innerSvgOrModule?: string, title?: string): void {
-  let svgString = typeof svgOrProject === 'string' ? svgOrProject : '';
-  let pageSize = 'A3 landscape';
-
-  if (typeof svgOrProject !== 'string') {
-    const sheetTitle =
-      title ||
-      (innerSvgOrModule && !innerSvgOrModule.trim().startsWith('<')
-        ? innerSvgOrModule.toUpperCase().replace(/-/g, ' ')
-        : 'GFC PRINT SHEET');
-    pageSize = `${svgOrProject.gfcMeta.sheetSize} landscape`;
-    svgString = buildGfcSheetSvg(svgOrProject, innerSvgOrModule || '', sheetTitle);
-  }
-
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) return;
-
-  printWindow.document.write(`
+export function buildGfcPrintHtml(
+  svgString: string,
+  pageSize: string,
+  title = 'VectorDesk — GFC Sheet Print'
+): string {
+  const safePageSize = /^[A-Za-z0-9\s.-]+$/.test(pageSize) ? pageSize : 'A3 landscape';
+  const safeTitle = escapeHtml(title);
+  const safeSvg = stripUnsafeSvgMarkup(svgString);
+  return `
     <!DOCTYPE html>
     <html>
       <head>
-        <title>VectorDesk — GFC Sheet Print</title>
+        <title>${safeTitle}</title>
         <style>
-          @page { size: ${pageSize}; margin: 0; }
+          @page { size: ${safePageSize}; margin: 0; }
           * { box-sizing: border-box; }
           html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #ffffff; display: flex; justify-content: center; align-items: center; overflow: hidden; }
           svg { width: 100%; height: 100%; max-width: 100vw; max-height: 100vh; display: block; }
         </style>
       </head>
       <body>
-        ${svgString}
+        ${safeSvg}
         <script>
           window.onload = function() {
             setTimeout(function() {
@@ -631,6 +719,37 @@ export function printGfcSheet(svgOrProject: string | ProProjectState, innerSvgOr
         </script>
       </body>
     </html>
-  `);
+  `;
+}
+
+/**
+ * Triggers print-ready GFC Sheet (.PDF via browser print) with exact page sizing & zero clipping
+ */
+export function printGfcSheet(
+  svgOrProject: string | ProProjectState,
+  innerSvgOrModule?: string,
+  title?: string
+): void {
+  let svgString = typeof svgOrProject === 'string' ? svgOrProject : '';
+  let pageSize = 'A3 landscape';
+  let docTitle = 'VectorDesk — GFC Sheet Print';
+
+  if (typeof svgOrProject !== 'string') {
+    const sheetTitle =
+      title ||
+      (innerSvgOrModule && !innerSvgOrModule.trim().startsWith('<')
+        ? innerSvgOrModule.toUpperCase().replace(/-/g, ' ')
+        : 'GFC PRINT SHEET');
+    pageSize = `${svgOrProject.gfcMeta.sheetSize} landscape`;
+    docTitle = `${svgOrProject.gfcMeta.projectTitle} — ${sheetTitle}`;
+    svgString = buildGfcSheetSvg(svgOrProject, innerSvgOrModule || '', sheetTitle);
+  } else if (title) {
+    docTitle = title;
+  }
+
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) return;
+
+  printWindow.document.write(buildGfcPrintHtml(svgString, pageSize, docTitle));
   printWindow.document.close();
 }
