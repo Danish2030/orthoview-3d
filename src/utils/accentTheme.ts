@@ -1,3 +1,5 @@
+import { readStorageString, STORAGE_KEYS, writeStorageString } from './storage';
+
 export type AccentId = 'mono' | 'cyan' | 'emerald' | 'amber';
 
 export interface AccentConfig {
@@ -60,23 +62,12 @@ export const ACCENT_THEMES: AccentConfig[] = [
 ];
 
 export function getSavedAccent(): AccentId {
-  try {
-    const saved = localStorage.getItem('orthoview-accent') as AccentId | null;
-    if (saved && ACCENT_THEMES.some((a) => a.id === saved)) {
-      return saved;
-    }
-  } catch {
-    // fallback
-  }
-  return 'mono';
+  const saved = readStorageString(STORAGE_KEYS.ACCENT, 'mono') as AccentId;
+  return ACCENT_THEMES.some((a) => a.id === saved) ? saved : 'mono';
 }
 
 export function saveAccent(id: AccentId): void {
-  try {
-    localStorage.setItem('orthoview-accent', id);
-  } catch {
-    // ignore
-  }
+  writeStorageString(STORAGE_KEYS.ACCENT, id);
 }
 
 export function getAccentConfig(id: AccentId): AccentConfig {

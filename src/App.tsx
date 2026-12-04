@@ -12,41 +12,38 @@ import { QuestionSolverModal } from './components/QuestionSolverModal';
 import { ExportModal } from './components/ExportModal';
 import { ToastHost, ToastItem } from './components/ToastHost';
 import { ShortcutsModal } from './components/ShortcutsModal';
-import { useHistory } from './hooks/useHistory';
+import { useThemeAccent } from './hooks/useThemeAccent';
+import { useProProjectState } from './hooks/useProProjectState';
+import { useAcademicState } from './hooks/useAcademicState';
+import {
+  readStorageJson,
+  removeStorageKey,
+  STORAGE_KEYS,
+  writeStorageJson,
+} from './utils/storage';
 import { LandingPage } from './components/LandingPage';
 import { Dashboard } from './components/Dashboard';
 import { AuthModal } from './components/AuthModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { sanitizeProProject } from './types/pro';
 import { ProDashboard } from './components/pro/ProDashboard';
 import { ProWorkspace } from './components/pro/ProWorkspace';
 import { createSolidGeometry, DEFAULT_SLOTTED_CYLINDER_SPEC, SOLID_PRESETS } from './utils/geometryGenerators';
 import { exportSheetAsPNG } from './utils/exportDrawingSheet';
 import { parseEngineeringQuestion } from './utils/questionParser';
 import { Q1_DEFAULT_LINE, Q2_DEFAULT_PLANOMETRIC } from './utils/examBank';
-import { AccentId, getSavedAccent, saveAccent, getResolvedAccent } from './utils/accentTheme';
 import {
   AppView,
   CompositePartSpec,
-  DEFAULT_LINE_COLORS,
-  DEFAULT_PRO_PROJECT,
-  DEFAULT_TITLE_BLOCK_FIELDS,
-  DEFAULT_TITLE_BLOCK_OPTIONS,
-  DisplayOptions,
   HighlightTarget,
   LineProblemParams,
   PlanometricParams,
   ProModuleId,
-  ProProjectState,
   SavedQuestionRecord,
   SideViewMode,
   SolidDimensions,
   SolidRotation,
   SolidType,
   StudioModule,
-  ThemeMode,
-  TitleBlockMeta,
-  TitleBlockOptions,
   UniversalPartBlueprint,
   UserProfile,
 } from './types';
@@ -99,112 +96,15 @@ const DEFAULT_SAVED_QUESTIONS: SavedQuestionRecord[] = [
 ];
 
 export function App() {
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    try {
-      const saved = localStorage.getItem('orthoview-user');
-      return saved ? (JSON.parse(saved) as UserProfile) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState<UserProfile | null>(() =>
+    readStorageJson<UserProfile | null>(STORAGE_KEYS.USER, null)
+  );
 
   const [view, setView] = useState<AppView>('landing');
-  const [activeModule, setActiveModule] = useState<StudioModule>('orthographic');
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
   const [authContext, setAuthContext] = useState<string | undefined>(undefined);
   const [pendingAction, setPendingAction] = useState<'dashboard' | 'solver' | null>(null);
   const [phase2Banner, setPhase2Banner] = useState<string | null>(null);
-
-  const [savedQuestions, setSavedQuestions] = useState<SavedQuestionRecord[]>(() => {
-    try {
-      const raw = localStorage.getItem('orthoview-questions-v3');
-      if (raw) {
-        const parsed = JSON.parse(raw) as SavedQuestionRecord[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // fallback
-    }
-    return DEFAULT_SAVED_QUESTIONS;
-  });
-
-  // Module 1 State: Straight Lines & Planometric
-  const [lineParams, setLineParams] = useState<LineProblemParams>(Q1_DEFAULT_LINE);
-  const [planometricParams, setPlanometricParams] = useState<PlanometricParams>(Q2_DEFAULT_PLANOMETRIC);
-
-  // Module 2 & 5 State: Orthographic & Solids + Title Block Meta (Undo/Redo tracked via useHistory)
-  const academicHistory = useHistory<{
-    currentSolid: SolidType;
-    dimensions: SolidDimensions;
-    rotation: SolidRotation;
-    titleBlockMeta: TitleBlockMeta;
-  }>(
-    () => {
-      let savedMeta: TitleBlockMeta = {
-        name: user?.name || 'Student Name',
-        className: user?.branch || 'Section A',
-        rollNo: '01',
-        dwgNo: 'EXP-01',
-        date: new Date().toLocaleDateString('en-GB'),
-        scale: '1:1',
-        grade: '',
-        valuedBy: '',
-      };
-      try {
-        const raw = localStorage.getItem('orthoview-titleblock-meta');
-        if (raw) savedMeta = JSON.parse(raw) as TitleBlockMeta;
-      } catch {
-        // ignore
-      }
-      return {
-        currentSolid: 'l-block',
-        dimensions: { length: 60, width: 40, height: 50 },
-        rotation: { x: 0, y: 0, z: 0 },
-        titleBlockMeta: savedMeta,
-      };
-    },
-    { limit: 40 }
-  );
-
-  const { currentSolid, dimensions, rotation, titleBlockMeta } = academicHistory.present;
-
-  const setDimensions = useCallback(
-    (nextDims: SolidDimensions) => {
-      academicHistory.set((prev) => ({ ...prev, dimensions: nextDims }), {
-        coalesceKey: 'academic-dimensions',
-      });
-    },
-    [academicHistory]
-  );
-
-  const setRotation = useCallback(
-    (nextRot: SolidRotation) => {
-      academicHistory.set((prev) => ({ ...prev, rotation: nextRot }), {
-        coalesceKey: 'academic-rotation',
-      });
-    },
-    [academicHistory]
-  );
-
-  const setTitleBlockMeta = useCallback(
-    (nextMeta: TitleBlockMeta) => {
-      academicHistory.set((prev) => ({ ...prev, titleBlockMeta: nextMeta }), {
-        coalesceKey: 'academic-titleblock',
-      });
-    },
-    [academicHistory]
-  );
-
-  // Theme & Modals
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    try {
-      const saved = localStorage.getItem('orthoview-theme');
-      if (saved === 'paper' || saved === 'blueprint') return saved;
-    } catch {
-      // ignore
-    }
-    return 'paper';
-  });
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
@@ -223,10 +123,56 @@ export function App() {
     }, 3200);
   }, []);
 
-  // v3.6.0 / v4.1.5 Theme-Aware Liquid-Glass Accent State
-  const isDark = theme === 'blueprint';
-  const [accentId, setAccentId] = useState<AccentId>(getSavedAccent);
-  const resolvedAccent = useMemo(() => getResolvedAccent(accentId, isDark), [accentId, isDark]);
+  const handleStorageQuotaExceeded = useCallback(() => {
+    pushToast({
+      title: 'Browser storage full',
+      detail: 'Export a project backup; localStorage quota was exceeded.',
+      tone: 'warning',
+    });
+  }, [pushToast]);
+
+  const {
+    theme,
+    isDark,
+    toggleTheme: handleToggleTheme,
+    accentId,
+    resolvedAccent,
+    selectAccent: handleSelectAccent,
+  } = useThemeAccent(handleStorageQuotaExceeded);
+
+  const {
+    activeModule,
+    setActiveModule,
+    savedQuestions,
+    setSavedQuestions,
+    lineParams,
+    setLineParams,
+    planometricParams,
+    setPlanometricParams,
+    academicHistory,
+    currentSolid,
+    dimensions,
+    rotation,
+    titleBlockMeta,
+    setDimensions,
+    setRotation,
+    setTitleBlockMeta,
+    titleBlockOptions,
+    setTitleBlockOptions,
+    displayOptions,
+    setDisplayOptions,
+    selectSolidPreset,
+  } = useAcademicState(user, DEFAULT_SAVED_QUESTIONS, handleStorageQuotaExceeded);
+
+  const {
+    proProject,
+    canUndo: canUndoPro,
+    canRedo: canRedoPro,
+    updateProProject: handleUpdateProProject,
+    undoPro: handleUndoPro,
+    redoPro: handleRedoPro,
+    resetProProject: handleResetProProject,
+  } = useProProjectState(handleStorageQuotaExceeded);
 
   // Global keyboard shortcuts ('?' toggles ShortcutsModal, 'Esc' closes overlays, Ctrl+Z/Y handles Academic undo/redo)
   useEffect(() => {
@@ -275,11 +221,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onGlobalKey);
   }, [view, academicHistory, pushToast]);
 
-  const handleSelectAccent = (id: AccentId) => {
-    setAccentId(id);
-    saveAccent(id);
-  };
-
   // v3.6.0 Synchronized Hover Highlighting (3D <-> 2D)
   const [hoveredTarget, setHoveredTarget] = useState<HighlightTarget>(null);
 
@@ -322,62 +263,6 @@ export function App() {
   const [universalBlueprint, setUniversalBlueprint] = useState<UniversalPartBlueprint | undefined>(undefined);
   const [customPartName, setCustomPartName] = useState<string | null>(null);
 
-  const [titleBlockOptions, setTitleBlockOptions] = useState<TitleBlockOptions>(() => {
-    try {
-      const saved = localStorage.getItem('orthoview-titleblock-options');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return {
-          ...DEFAULT_TITLE_BLOCK_OPTIONS,
-          ...parsed,
-          dividerStyle: parsed.dividerStyle || 'dotted',
-          lineColors: {
-            ...DEFAULT_LINE_COLORS,
-            ...(parsed.lineColors || {}),
-          },
-          fields: {
-            ...DEFAULT_TITLE_BLOCK_FIELDS,
-            ...(parsed.fields || {}),
-          },
-        };
-      }
-    } catch {
-      // ignore
-    }
-    return DEFAULT_TITLE_BLOCK_OPTIONS;
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('orthoview-titleblock-meta', JSON.stringify(titleBlockMeta));
-    } catch {
-      // ignore
-    }
-  }, [titleBlockMeta]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('orthoview-titleblock-options', JSON.stringify(titleBlockOptions));
-    } catch {
-      // ignore
-    }
-  }, [titleBlockOptions]);
-
-  // Professional Builders CAD Stream (v4.0.0)
-  const proHistory = useHistory<ProProjectState>(
-    () => {
-      try {
-        const saved = localStorage.getItem('vectordesk-pro-project');
-        if (saved) return sanitizeProProject(JSON.parse(saved));
-      } catch {
-        // ignore
-      }
-      return DEFAULT_PRO_PROJECT;
-    },
-    { limit: 40 }
-  );
-  const proProject = proHistory.present;
-
   const [activeProModule, setActiveProModule] = useState<ProModuleId>('floor-plan');
   const [isDesktop, setIsDesktop] = useState<boolean>(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
 
@@ -386,27 +271,6 @@ export function App() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-
-  const handleUpdateProProject = proHistory.set;
-  const handleUndoPro = proHistory.undo;
-  const handleRedoPro = proHistory.redo;
-
-  const handleResetProProject = () => {
-    proHistory.set(DEFAULT_PRO_PROJECT);
-    try {
-      localStorage.setItem('vectordesk-pro-project', JSON.stringify(DEFAULT_PRO_PROJECT));
-    } catch {
-      // ignore
-    }
-  };
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('vectordesk-pro-project', JSON.stringify(proProject));
-    } catch {
-      // ignore
-    }
-  }, [proProject]);
 
   const handleOpenProDashboard = () => {
     setView('pro-dashboard');
@@ -418,57 +282,12 @@ export function App() {
   };
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'blueprint') {
-      root.classList.add('dark');
+    if (user) {
+      writeStorageJson(STORAGE_KEYS.USER, user, { onQuotaExceeded: handleStorageQuotaExceeded });
     } else {
-      root.classList.remove('dark');
+      removeStorageKey(STORAGE_KEYS.USER);
     }
-    try {
-      localStorage.setItem('orthoview-theme', theme);
-    } catch {
-      // ignore
-    }
-  }, [theme]);
-
-  useEffect(() => {
-    try {
-      if (user) {
-        localStorage.setItem('orthoview-user', JSON.stringify(user));
-      } else {
-        localStorage.removeItem('orthoview-user');
-      }
-    } catch {
-      // ignore
-    }
-  }, [user]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('orthoview-questions-v3', JSON.stringify(savedQuestions));
-    } catch {
-      // ignore
-    }
-  }, [savedQuestions]);
-
-  // Display Options
-  const [displayOptions, setDisplayOptions] = useState<DisplayOptions>({
-    showHiddenLines: true,
-    showProjectors: true,
-    showDimensions: true,
-    showMiterLine: true,
-    show3DPlanes: false,
-    show3DGrid: true,
-    show3DAxes: true,
-    showSightArrows: true,
-    showCenterLines: true,
-    renderStyle: 'aluminum',
-    transferMethod: 'miter',
-    sideViewMode: 'left',
-    unfoldProgress: 0,
-    showHatching: false,
-    showContactShadow: true,
-  });
+  }, [user, handleStorageQuotaExceeded]);
 
   const canvasesRef = useRef<{
     front: HTMLCanvasElement | null;
@@ -515,13 +334,7 @@ export function App() {
   const handleSelectSolid = (type: SolidType) => {
     setCustomPartName(null);
     setUniversalBlueprint(undefined);
-    const preset = SOLID_PRESETS.find((p) => p.id === type);
-    academicHistory.set((prev) => ({
-      ...prev,
-      currentSolid: type,
-      dimensions: preset ? preset.defaultDimensions : prev.dimensions,
-      rotation: preset ? { x: 0, y: 0, z: 0 } : prev.rotation,
-    }));
+    selectSolidPreset(type);
   };
 
   const handleApplyQuestionSolution = ({
@@ -648,10 +461,6 @@ export function App() {
 
   const handleResetRotation = () => {
     setRotation({ x: 0, y: 0, z: 0 });
-  };
-
-  const handleToggleTheme = () => {
-    setTheme((prev) => (prev === 'blueprint' ? 'paper' : 'blueprint'));
   };
 
   const handleExportSheet = () => {
@@ -1043,8 +852,8 @@ export function App() {
               accentId={accentId}
               onSelectAccent={handleSelectAccent}
               onBackToProDashboard={() => setView('pro-dashboard')}
-              canUndo={proHistory.canUndo}
-              canRedo={proHistory.canRedo}
+              canUndo={canUndoPro}
+              canRedo={canRedoPro}
               onUndo={handleUndoPro}
               onRedo={handleRedoPro}
               onOpenShortcuts={() => setIsShortcutsOpen(true)}
