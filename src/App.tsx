@@ -12,6 +12,7 @@ import { QuestionSolverModal } from './components/QuestionSolverModal';
 import { ExportModal } from './components/ExportModal';
 import { ToastHost, ToastItem } from './components/ToastHost';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { useHistory } from './hooks/useHistory';
 import { LandingPage } from './components/LandingPage';
 import { Dashboard } from './components/Dashboard';
 import { AuthModal } from './components/AuthModal';
@@ -307,15 +308,19 @@ export function App() {
   }, [titleBlockOptions]);
 
   // Professional Builders CAD Stream (v4.0.0)
-  const [proProject, setProProject] = useState<ProProjectState>(() => {
-    try {
-      const saved = localStorage.getItem('vectordesk-pro-project');
-      if (saved) return sanitizeProProject(JSON.parse(saved));
-    } catch {
-      // ignore
-    }
-    return DEFAULT_PRO_PROJECT;
-  });
+  const proHistory = useHistory<ProProjectState>(
+    () => {
+      try {
+        const saved = localStorage.getItem('vectordesk-pro-project');
+        if (saved) return sanitizeProProject(JSON.parse(saved));
+      } catch {
+        // ignore
+      }
+      return DEFAULT_PRO_PROJECT;
+    },
+    { limit: 40 }
+  );
+  const proProject = proHistory.present;
 
   const [activeProModule, setActiveProModule] = useState<ProModuleId>('floor-plan');
   const [isDesktop, setIsDesktop] = useState<boolean>(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
@@ -326,43 +331,12 @@ export function App() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const [proHistoryPast, setProHistoryPast] = useState<ProProjectState[]>([]);
-  const [proHistoryFuture, setProHistoryFuture] = useState<ProProjectState[]>([]);
-
-  const handleUpdateProProject = (next: ProProjectState) => {
-    setProProject((prev) => {
-      setProHistoryPast((past) => [...past.slice(-39), prev]);
-      setProHistoryFuture([]);
-      return next;
-    });
-  };
-
-  const handleUndoPro = () => {
-    setProHistoryPast((past) => {
-      if (past.length === 0) return past;
-      const previous = past[past.length - 1];
-      setProProject((current) => {
-        setProHistoryFuture((future) => [current, ...future.slice(0, 39)]);
-        return previous;
-      });
-      return past.slice(0, -1);
-    });
-  };
-
-  const handleRedoPro = () => {
-    setProHistoryFuture((future) => {
-      if (future.length === 0) return future;
-      const nextState = future[0];
-      setProProject((current) => {
-        setProHistoryPast((past) => [...past.slice(-39), current]);
-        return nextState;
-      });
-      return future.slice(1);
-    });
-  };
+  const handleUpdateProProject = proHistory.set;
+  const handleUndoPro = proHistory.undo;
+  const handleRedoPro = proHistory.redo;
 
   const handleResetProProject = () => {
-    handleUpdateProProject(DEFAULT_PRO_PROJECT);
+    proHistory.set(DEFAULT_PRO_PROJECT);
     try {
       localStorage.setItem('vectordesk-pro-project', JSON.stringify(DEFAULT_PRO_PROJECT));
     } catch {
@@ -996,8 +970,8 @@ export function App() {
               accentId={accentId}
               onSelectAccent={handleSelectAccent}
               onBackToProDashboard={() => setView('pro-dashboard')}
-              canUndo={proHistoryPast.length > 0}
-              canRedo={proHistoryFuture.length > 0}
+              canUndo={proHistory.canUndo}
+              canRedo={proHistory.canRedo}
               onUndo={handleUndoPro}
               onRedo={handleRedoPro}
               onOpenShortcuts={() => setIsShortcutsOpen(true)}
