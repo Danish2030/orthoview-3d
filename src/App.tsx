@@ -12,6 +12,7 @@ import { QuestionSolverModal } from './components/QuestionSolverModal';
 import { ExportModal } from './components/ExportModal';
 import { ToastHost, ToastItem } from './components/ToastHost';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { buildHashRoute, parseHashRoute } from './utils/hashRouter';
 import { useThemeAccent } from './hooks/useThemeAccent';
 import { useProProjectState } from './hooks/useProProjectState';
 import { useAcademicState } from './hooks/useAcademicState';
@@ -100,7 +101,12 @@ export function App() {
     readStorageJson<UserProfile | null>(STORAGE_KEYS.USER, null)
   );
 
-  const [view, setView] = useState<AppView>('landing');
+  const initialRoute = useMemo(
+    () =>
+      parseHashRoute(typeof window !== 'undefined' ? window.location.hash : ''),
+    []
+  );
+  const [view, setView] = useState<AppView>(initialRoute.view);
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
   const [authContext, setAuthContext] = useState<string | undefined>(undefined);
   const [pendingAction, setPendingAction] = useState<'dashboard' | 'solver' | null>(null);
@@ -263,7 +269,38 @@ export function App() {
   const [universalBlueprint, setUniversalBlueprint] = useState<UniversalPartBlueprint | undefined>(undefined);
   const [customPartName, setCustomPartName] = useState<string | null>(null);
 
-  const [activeProModule, setActiveProModule] = useState<ProModuleId>('floor-plan');
+  const [activeProModule, setActiveProModule] = useState<ProModuleId>(
+    initialRoute.proModule ?? 'floor-plan'
+  );
+
+  // Seed initial Studio sub-module once if deep-linked via hash
+  useEffect(() => {
+    if (initialRoute.studioModule && initialRoute.studioModule !== 'orthographic') {
+      setActiveModule(initialRoute.studioModule);
+    }
+  }, [initialRoute.studioModule, setActiveModule]);
+
+  // Bidirectional URL hash synchronization (#/studio, #/pro/floor-plan, etc.)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const nextHash = buildHashRoute(view, activeModule, activeProModule);
+    const curHash = window.location.hash || '#/';
+    if (nextHash !== curHash && (window.location.hash !== '' || nextHash !== '#/')) {
+      window.location.hash = nextHash;
+    }
+  }, [view, activeModule, activeProModule]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      const parsed = parseHashRoute(window.location.hash);
+      setView(parsed.view);
+      if (parsed.studioModule) setActiveModule(parsed.studioModule);
+      if (parsed.proModule) setActiveProModule(parsed.proModule);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [setActiveModule]);
   const [isDesktop, setIsDesktop] = useState<boolean>(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
 
   useEffect(() => {
@@ -856,6 +893,7 @@ export function App() {
               canRedo={canRedoPro}
               onUndo={handleUndoPro}
               onRedo={handleRedoPro}
+              onModuleChange={setActiveProModule}
               onOpenShortcuts={() => setIsShortcutsOpen(true)}
               onToast={pushToast}
             />

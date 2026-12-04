@@ -62,6 +62,7 @@ export interface ProWorkspaceProps {
   canRedo?: boolean;
   onUndo?: () => void;
   onRedo?: () => void;
+  onModuleChange?: (mod: ProModuleId) => void;
   onOpenShortcuts?: () => void;
   onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
@@ -94,6 +95,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
   canRedo = false,
   onUndo,
   onRedo,
+  onModuleChange,
   onOpenShortcuts,
   onToast,
 }) => {
@@ -540,7 +542,10 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveModule(tab.id)}
+              onClick={() => {
+                setActiveModule(tab.id);
+                onModuleChange?.(tab.id);
+              }}
               className={`px-3 py-1.5 rounded-full text-xs shrink-0 flex items-center gap-1.5 transition-all cursor-pointer ${
                 isActive
                   ? isDark
