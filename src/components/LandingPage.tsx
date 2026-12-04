@@ -1,7 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Lock, Sun, Moon, Box, Compass, Building2, CheckCircle2 } from 'lucide-react';
+import { ArrowUpRight, User, Sun, Moon, Box, Compass, Building2, CheckCircle2 } from 'lucide-react';
 import { SolidType, ThemeMode, UserProfile } from '../types';
-import { AccentId, ACCENT_THEMES, getResolvedAccent, getSavedAccent, saveAccent } from '../utils/accentTheme';
+import {
+  AccentId,
+  ACCENT_THEMES,
+  getResolvedAccent,
+  getSavedAccent,
+  saveAccent,
+} from '../utils/accentTheme';
 import { APP_VERSION_TAG } from '../utils/appVersion';
 import { HeroProjectionStage } from './HeroProjectionStage';
 
@@ -72,7 +78,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     if (user) {
       onEnterDashboard();
     } else {
-      onOpenAuth('Sign in to unlock your CAD Workspace, Question-to-CAD Solver, 3D Section Cut Lab, and Exam Deck.');
+      onOpenAuth(
+        'Create a local browser profile or continue as Guest to unlock your Workspace, Question-to-CAD Solver, and saved sheets.'
+      );
     }
   };
 
@@ -103,15 +111,37 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           >
             <defs>
               <radialGradient id="minGlow" cx="65%" cy="45%" r="58%">
-                <stop offset="0%" stopColor={resolvedAccent.hex} stopOpacity={isDark ? '0.22' : '0.12'} />
-                <stop offset="52%" stopColor={isDark ? '#27272a' : '#e2e8f0'} stopOpacity={isDark ? '0.16' : '0.35'} />
+                <stop
+                  offset="0%"
+                  stopColor={resolvedAccent.hex}
+                  stopOpacity={isDark ? '0.22' : '0.12'}
+                />
+                <stop
+                  offset="52%"
+                  stopColor={isDark ? '#27272a' : '#e2e8f0'}
+                  stopOpacity={isDark ? '0.16' : '0.35'}
+                />
                 <stop offset="100%" stopColor={isDark ? '#09090b' : '#f8fafc'} stopOpacity="1" />
               </radialGradient>
             </defs>
             <rect width="1440" height="820" fill={isDark ? '#0a0a0d' : '#f8fafc'} />
             <rect width="1440" height="820" fill="url(#minGlow)" />
-            <line x1="0" y1="410" x2="1440" y2="410" stroke={isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.05)'} strokeWidth="1" />
-            <line x1="720" y1="0" x2="720" y2="820" stroke={isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.05)'} strokeWidth="1" />
+            <line
+              x1="0"
+              y1="410"
+              x2="1440"
+              y2="410"
+              stroke={isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.05)'}
+              strokeWidth="1"
+            />
+            <line
+              x1="720"
+              y1="0"
+              x2="720"
+              y2="820"
+              stroke={isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.05)'}
+              strokeWidth="1"
+            />
           </svg>
 
           {/* GPU Cursor Spotlight */}
@@ -123,25 +153,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           />
 
           {/* Subtle A3 Corner Crop Marks */}
-          <div className={`pointer-events-none hidden sm:block absolute top-4 left-4 w-4 h-4 border-t border-l ${isDark ? 'border-white/25' : 'border-black/20'}`} />
-          <div className={`pointer-events-none hidden sm:block absolute top-4 right-4 w-4 h-4 border-t border-r ${isDark ? 'border-white/25' : 'border-black/20'}`} />
-          <div className={`pointer-events-none hidden sm:block absolute bottom-4 left-4 w-4 h-4 border-b border-l ${isDark ? 'border-white/25' : 'border-black/20'}`} />
-          <div className={`pointer-events-none hidden sm:block absolute bottom-4 right-4 w-4 h-4 border-b border-r ${isDark ? 'border-white/25' : 'border-black/20'}`} />
+          <div
+            className={`pointer-events-none hidden sm:block absolute top-4 left-4 w-4 h-4 border-t border-l ${isDark ? 'border-white/25' : 'border-black/20'}`}
+          />
+          <div
+            className={`pointer-events-none hidden sm:block absolute top-4 right-4 w-4 h-4 border-t border-r ${isDark ? 'border-white/25' : 'border-black/20'}`}
+          />
+          <div
+            className={`pointer-events-none hidden sm:block absolute bottom-4 left-4 w-4 h-4 border-b border-l ${isDark ? 'border-white/25' : 'border-black/20'}`}
+          />
+          <div
+            className={`pointer-events-none hidden sm:block absolute bottom-4 right-4 w-4 h-4 border-b border-r ${isDark ? 'border-white/25' : 'border-black/20'}`}
+          />
 
           {/* Top Navigation Bar */}
           <header className="relative z-10 px-5 sm:px-8 pt-5 sm:pt-6 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <div className={`w-8 h-8 rounded-xl border flex items-center justify-center ${isDark ? 'bg-white/10 border-white/20' : 'bg-black/[0.05] border-black/15'}`}>
+              <div
+                className={`w-8 h-8 rounded-xl border flex items-center justify-center ${isDark ? 'bg-white/10 border-white/20' : 'bg-black/[0.05] border-black/15'}`}
+              >
                 <Box className="w-4 h-4" style={{ color: resolvedAccent.hex }} />
               </div>
               <div>
-                <span className="text-sm font-semibold tracking-[-0.02em] block leading-tight">VectorDesk</span>
+                <span className="text-sm font-semibold tracking-[-0.02em] block leading-tight">
+                  VectorDesk
+                </span>
                 <span className="text-[9px] font-cad-mono opacity-50 block">DUAL-STREAM CAD</span>
               </div>
             </div>
 
-            <nav className={`hidden md:flex items-center gap-6 text-xs font-medium ${isDark ? 'text-white/65' : 'text-zinc-600'}`}>
-              <button onClick={onOpenStudio} className="hover:opacity-100 hover:text-current transition-colors cursor-pointer whitespace-nowrap">
+            <nav
+              className={`hidden md:flex items-center gap-6 text-xs font-medium ${isDark ? 'text-white/65' : 'text-zinc-600'}`}
+            >
+              <button
+                onClick={onOpenStudio}
+                className="hover:opacity-100 hover:text-current transition-colors cursor-pointer whitespace-nowrap"
+              >
                 3D Studio
               </button>
               {onOpenProDashboard && (
@@ -153,23 +200,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 >
                   <Building2 className="w-3.5 h-3.5" />
                   <span>Builders CAD</span>
-                  <span className={`text-[9px] font-cad-mono uppercase px-1.5 py-0.5 rounded-full font-bold ${
-                    isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-500/15 text-sky-800'
-                  }`}>
+                  <span
+                    className={`text-[9px] font-cad-mono uppercase px-1.5 py-0.5 rounded-full font-bold ${
+                      isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-500/15 text-sky-800'
+                    }`}
+                  >
                     PRO
                   </span>
                 </button>
               )}
-              <button onClick={onOpenTheory} className="hover:text-current transition-colors cursor-pointer whitespace-nowrap">
+              <button
+                onClick={onOpenTheory}
+                className="hover:text-current transition-colors cursor-pointer whitespace-nowrap"
+              >
                 ISO 128
               </button>
-              <button onClick={handleEnterClick} className="hover:text-current transition-colors cursor-pointer whitespace-nowrap">
+              <button
+                onClick={handleEnterClick}
+                className="hover:text-current transition-colors cursor-pointer whitespace-nowrap"
+              >
                 Workspace
               </button>
             </nav>
 
             <div className="flex items-center gap-2">
-              <div className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border ${isDark ? 'bg-white/[0.07] border-white/15' : 'bg-black/[0.04] border-black/15'}`}>
+              <div
+                className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border ${isDark ? 'bg-white/[0.07] border-white/15' : 'bg-black/[0.04] border-black/15'}`}
+              >
                 {ACCENT_THEMES.map((acc) => (
                   <button
                     key={acc.id}
@@ -191,7 +248,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={onToggleTheme}
                 title="Switch Dark / Light Mode"
                 className={`p-2 rounded-full border transition-colors cursor-pointer ${
-                  isDark ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white' : 'bg-black/[0.05] hover:bg-black/10 border-black/15 text-[#0d0d10]'
+                  isDark
+                    ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                    : 'bg-black/[0.05] hover:bg-black/10 border-black/15 text-[#0d0d10]'
                 }`}
               >
                 {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
@@ -200,7 +259,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <button
                 onClick={handleEnterClick}
                 className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
+                  isDark
+                    ? 'bg-white text-black hover:bg-zinc-200'
+                    : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
                 }`}
               >
                 {user ? (
@@ -210,8 +271,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </>
                 ) : (
                   <>
-                    <Lock className="w-3 h-3" />
-                    <span>Sign In</span>
+                    <User className="w-3 h-3" />
+                    <span>Create Profile</span>
                   </>
                 )}
               </button>
@@ -222,10 +283,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="relative z-10 px-5 sm:px-8 py-6 lg:py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center my-auto">
             {/* Left Column: Headline + Value Prop + Dual Stream Cards */}
             <div className="lg:col-span-7 space-y-5">
-              <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-cad-mono uppercase tracking-[0.2em] ${
-                isDark ? 'bg-white/[0.07] border-white/15 text-white/75' : 'bg-black/[0.04] border-black/15 text-zinc-700'
-              }`}>
-                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: resolvedAccent.hex }} />
+              <div
+                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-cad-mono uppercase tracking-[0.2em] ${
+                  isDark
+                    ? 'bg-white/[0.07] border-white/15 text-white/75'
+                    : 'bg-black/[0.04] border-black/15 text-zinc-700'
+                }`}
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{ backgroundColor: resolvedAccent.hex }}
+                />
                 Browser-Native 3D &amp; 2D CAD Workbench
               </div>
 
@@ -233,19 +301,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Precision 3D, Orthographic &amp; Civil CAD.
               </h1>
 
-              <p className={`text-sm sm:text-[15px] max-w-xl leading-relaxed ${isDark ? 'text-white/65' : 'text-zinc-600'}`}>
-                Unite university B.Tech Engineering Graphics (ISO 128 First-Angle) with a complete builders &amp; structural CAD workspace — live in your browser.
+              <p
+                className={`text-sm sm:text-[15px] max-w-xl leading-relaxed ${isDark ? 'text-white/65' : 'text-zinc-600'}`}
+              >
+                Unite university B.Tech Engineering Graphics (ISO 128 First-Angle) with a complete
+                builders &amp; structural CAD workspace — live in your browser.
               </p>
 
               {/* Dual-Stream Entry Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
                 {/* Card 1: Academic Stream */}
-                <div className={`p-4 rounded-2xl border transition-all flex flex-col justify-between space-y-3 group ${
-                  isDark ? 'bg-white/[0.05] hover:bg-white/[0.08] border-white/12' : 'bg-black/[0.03] hover:bg-black/[0.05] border-black/10'
-                }`}>
+                <div
+                  className={`p-4 rounded-2xl border transition-all flex flex-col justify-between space-y-3 group ${
+                    isDark
+                      ? 'bg-white/[0.05] hover:bg-white/[0.08] border-white/12'
+                      : 'bg-black/[0.03] hover:bg-black/[0.05] border-black/10'
+                  }`}
+                >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className={`text-[10px] font-cad-mono uppercase tracking-wider font-semibold ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
+                      <span
+                        className={`text-[10px] font-cad-mono uppercase tracking-wider font-semibold ${isDark ? 'text-sky-400' : 'text-sky-700'}`}
+                      >
                         Academic Stream
                       </span>
                       <span className="text-[10px] opacity-55 font-cad-mono">24EST1004-C</span>
@@ -253,17 +330,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <h2 className="text-base font-semibold transition-colors">
                       B.Tech Graphics Lab
                     </h2>
-                    <ul className={`space-y-1 text-[11px] ${isDark ? 'text-white/65' : 'text-zinc-600'}`}>
+                    <ul
+                      className={`space-y-1 text-[11px] ${isDark ? 'text-white/65' : 'text-zinc-600'}`}
+                    >
                       <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`} />
+                        <CheckCircle2
+                          className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`}
+                        />
                         <span>ISO 128 First-Angle FV / TV / SV</span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`} />
+                        <CheckCircle2
+                          className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`}
+                        />
                         <span>Live X/Y/Z Section Cuts &amp; CSG Solids</span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`} />
+                        <CheckCircle2
+                          className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`}
+                        />
                         <span>Line Traces, Planometric &amp; DXF/PDF</span>
                       </li>
                     </ul>
@@ -274,7 +359,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       type="button"
                       onClick={onOpenStudio}
                       className={`px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm whitespace-nowrap ${
-                        isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
+                        isDark
+                          ? 'bg-white text-black hover:bg-zinc-200'
+                          : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
                       }`}
                     >
                       <span>Launch Academic Studio</span>
@@ -284,43 +371,61 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       type="button"
                       onClick={handleEnterClick}
                       className={`px-3 py-2 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
-                        isDark ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-black/[0.06] hover:bg-black/10 text-[#0d0d10]'
+                        isDark
+                          ? 'bg-white/10 hover:bg-white/20 text-white'
+                          : 'bg-black/[0.06] hover:bg-black/10 text-[#0d0d10]'
                       }`}
                     >
-                      {user ? 'Hub' : 'Sign In'}
+                      {user ? 'Hub' : 'Create Profile'}
                     </button>
                   </div>
                 </div>
 
                 {/* Card 2: Professional Stream */}
-                <div className={`p-4 rounded-2xl border transition-all flex flex-col justify-between space-y-3 group ${
-                  isDark ? 'bg-sky-500/[0.08] hover:bg-sky-500/[0.13] border-sky-400/25' : 'bg-sky-500/[0.07] hover:bg-sky-500/[0.11] border-sky-600/25'
-                }`}>
+                <div
+                  className={`p-4 rounded-2xl border transition-all flex flex-col justify-between space-y-3 group ${
+                    isDark
+                      ? 'bg-sky-500/[0.08] hover:bg-sky-500/[0.13] border-sky-400/25'
+                      : 'bg-sky-500/[0.07] hover:bg-sky-500/[0.11] border-sky-600/25'
+                  }`}
+                >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className={`text-[10px] font-cad-mono uppercase tracking-wider font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                      <span
+                        className={`text-[10px] font-cad-mono uppercase tracking-wider font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}
+                      >
                         Professional Stream
                       </span>
-                      <span className={`text-[10px] font-cad-mono px-2 py-0.5 rounded-full font-bold ${
-                        isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-600/15 text-sky-800'
-                      }`}>
+                      <span
+                        className={`text-[10px] font-cad-mono px-2 py-0.5 rounded-full font-bold ${
+                          isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-600/15 text-sky-800'
+                        }`}
+                      >
                         7 PRO TOOLS
                       </span>
                     </div>
                     <h2 className="text-base font-semibold transition-colors">
                       Builders &amp; Civil CAD Hub
                     </h2>
-                    <ul className={`space-y-1 text-[11px] ${isDark ? 'text-white/65' : 'text-zinc-600'}`}>
+                    <ul
+                      className={`space-y-1 text-[11px] ${isDark ? 'text-white/65' : 'text-zinc-600'}`}
+                    >
                       <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                        <CheckCircle2
+                          className={`w-3 h-3 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
+                        />
                         <span>2D/3D Floor Plans &amp; 1/2/3BHK Presets</span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                        <CheckCircle2
+                          className={`w-3 h-3 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
+                        />
                         <span>RCC Column Grids, Stairs &amp; Sections</span>
                       </li>
                       <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className={`w-3 h-3 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                        <CheckCircle2
+                          className={`w-3 h-3 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
+                        />
                         <span>MEP, FAR Compliance, BOQ &amp; GFC DXF</span>
                       </li>
                     </ul>
@@ -352,9 +457,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           {/* Quiet Minimalist Footer Bar */}
-          <div className={`relative z-10 px-5 sm:px-8 py-3.5 border-t flex flex-wrap items-center justify-between gap-3 text-[10px] font-cad-mono ${
-            isDark ? 'border-white/10 text-white/50' : 'border-black/10 text-zinc-500'
-          }`}>
+          <div
+            className={`relative z-10 px-5 sm:px-8 py-3.5 border-t flex flex-wrap items-center justify-between gap-3 text-[10px] font-cad-mono ${
+              isDark ? 'border-white/10 text-white/50' : 'border-black/10 text-zinc-500'
+            }`}
+          >
             <span className="flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5" />
               VECTORDESK {APP_VERSION_TAG.toUpperCase()}

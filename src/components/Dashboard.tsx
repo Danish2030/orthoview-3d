@@ -562,13 +562,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 {user.initials}
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-semibold truncate">{user.name}</div>
+                <div className="text-xs font-semibold truncate flex items-center gap-1.5">
+                  <span className="truncate">{user.name}</span>
+                  {user.isGuest && (
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full border border-current/20 opacity-75 shrink-0">
+                      Guest
+                    </span>
+                  )}
+                  {user.isDemo && (
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full border border-sky-400/35 text-sky-400 shrink-0">
+                      Demo
+                    </span>
+                  )}
+                </div>
                 <div className="text-[10px] opacity-55 truncate">{user.branch}</div>
               </div>
             </div>
             <button
               onClick={onSignOut}
-              title="Sign Out"
+              title="Exit Local Profile"
+              aria-label="Exit Local Profile"
               className={`p-2 rounded-full transition-colors cursor-pointer ${
                 isDark ? 'hover:bg-white/10 text-zinc-400' : 'hover:bg-black/5 text-zinc-500'
               }`}

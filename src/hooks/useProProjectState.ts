@@ -1,27 +1,25 @@
-import { useCallback, useEffect } from 'react';
-import { DEFAULT_PRO_PROJECT, ProProjectState, sanitizeProProject } from '../types/pro';
+import { useCallback, useEffect, useMemo } from 'react';
+import { DEFAULT_PRO_PROJECT, ProProjectState } from '../types/pro';
 import { useHistory } from './useHistory';
-import { readStorageJson, STORAGE_KEYS, writeStorageJson } from '../utils/storage';
+import { LocalStorageProjectStore } from '../services/providers';
 
 export function useProProjectState(onQuotaExceeded?: (key: string) => void) {
-  const proHistory = useHistory<ProProjectState>(
-    () =>
-      readStorageJson<ProProjectState>(STORAGE_KEYS.PRO_PROJECT, DEFAULT_PRO_PROJECT, {
-        validate: sanitizeProProject,
-      }),
-    { limit: 40 }
-  );
+  const store = useMemo(() => new LocalStorageProjectStore({ onQuotaExceeded }), [onQuotaExceeded]);
+
+  const proHistory = useHistory<ProProjectState>(() => store.loadProProject(DEFAULT_PRO_PROJECT), {
+    limit: 40,
+  });
 
   const proProject = proHistory.present;
 
   useEffect(() => {
-    writeStorageJson(STORAGE_KEYS.PRO_PROJECT, proProject, { onQuotaExceeded });
-  }, [proProject, onQuotaExceeded]);
+    store.saveProProject(proProject);
+  }, [store, proProject]);
 
   const resetProProject = useCallback(() => {
     proHistory.set(DEFAULT_PRO_PROJECT);
-    writeStorageJson(STORAGE_KEYS.PRO_PROJECT, DEFAULT_PRO_PROJECT, { onQuotaExceeded });
-  }, [proHistory, onQuotaExceeded]);
+    store.saveProProject(DEFAULT_PRO_PROJECT);
+  }, [proHistory, store]);
 
   return {
     proProject,

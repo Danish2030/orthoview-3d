@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_LINE_COLORS,
   DEFAULT_TITLE_BLOCK_FIELDS,
@@ -18,6 +18,7 @@ import {
 import { Q1_DEFAULT_LINE, Q2_DEFAULT_PLANOMETRIC } from '../utils/examBank';
 import { SOLID_PRESETS } from '../data/solidPresets';
 import { readStorageJson, STORAGE_KEYS, writeStorageJson } from '../utils/storage';
+import { LocalStorageProjectStore } from '../services/providers';
 import { useHistory } from './useHistory';
 
 export interface AcademicDocumentState {
@@ -32,12 +33,13 @@ export function useAcademicState(
   defaultSavedQuestions: SavedQuestionRecord[],
   onQuotaExceeded?: (key: string) => void
 ) {
+  const projectStore = useMemo(
+    () => new LocalStorageProjectStore({ onQuotaExceeded }),
+    [onQuotaExceeded]
+  );
   const [activeModule, setActiveModule] = useState<StudioModule>('orthographic');
   const [savedQuestions, setSavedQuestions] = useState<SavedQuestionRecord[]>(() =>
-    readStorageJson<SavedQuestionRecord[]>(STORAGE_KEYS.QUESTIONS, defaultSavedQuestions, {
-      validate: (raw) =>
-        Array.isArray(raw) && raw.length > 0 ? (raw as SavedQuestionRecord[]) : defaultSavedQuestions,
-    })
+    projectStore.loadSavedQuestions(defaultSavedQuestions)
   );
 
   const [lineParams, setLineParams] = useState<LineProblemParams>(Q1_DEFAULT_LINE);
@@ -97,24 +99,28 @@ export function useAcademicState(
   );
 
   const [titleBlockOptions, setTitleBlockOptions] = useState<TitleBlockOptions>(() =>
-    readStorageJson<TitleBlockOptions>(STORAGE_KEYS.TITLE_BLOCK_OPTIONS, DEFAULT_TITLE_BLOCK_OPTIONS, {
-      validate: (raw) => {
-        const parsed = (raw && typeof raw === 'object' ? raw : {}) as Partial<TitleBlockOptions>;
-        return {
-          ...DEFAULT_TITLE_BLOCK_OPTIONS,
-          ...parsed,
-          dividerStyle: parsed.dividerStyle || 'dotted',
-          lineColors: {
-            ...DEFAULT_LINE_COLORS,
-            ...(parsed.lineColors || {}),
-          },
-          fields: {
-            ...DEFAULT_TITLE_BLOCK_FIELDS,
-            ...(parsed.fields || {}),
-          },
-        };
-      },
-    })
+    readStorageJson<TitleBlockOptions>(
+      STORAGE_KEYS.TITLE_BLOCK_OPTIONS,
+      DEFAULT_TITLE_BLOCK_OPTIONS,
+      {
+        validate: (raw) => {
+          const parsed = (raw && typeof raw === 'object' ? raw : {}) as Partial<TitleBlockOptions>;
+          return {
+            ...DEFAULT_TITLE_BLOCK_OPTIONS,
+            ...parsed,
+            dividerStyle: parsed.dividerStyle || 'dotted',
+            lineColors: {
+              ...DEFAULT_LINE_COLORS,
+              ...(parsed.lineColors || {}),
+            },
+            fields: {
+              ...DEFAULT_TITLE_BLOCK_FIELDS,
+              ...(parsed.fields || {}),
+            },
+          };
+        },
+      }
+    )
   );
 
   const [displayOptions, setDisplayOptions] = useState<DisplayOptions>({
@@ -144,8 +150,8 @@ export function useAcademicState(
   }, [titleBlockOptions, onQuotaExceeded]);
 
   useEffect(() => {
-    writeStorageJson(STORAGE_KEYS.QUESTIONS, savedQuestions, { onQuotaExceeded });
-  }, [savedQuestions, onQuotaExceeded]);
+    projectStore.saveSavedQuestions(savedQuestions);
+  }, [projectStore, savedQuestions]);
 
   const selectSolidPreset = useCallback(
     (type: SolidType) => {

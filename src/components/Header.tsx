@@ -11,7 +11,7 @@ import {
   Github,
   Wand2,
   LayoutDashboard,
-  Lock,
+  User,
   Ruler,
   Layers,
   HelpCircle,
@@ -104,11 +104,14 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={onBackToDashboard}
           className="px-2.5 sm:px-3 py-1.5 rounded-full glass-pill text-xs font-medium flex items-center gap-1.5 cursor-pointer shrink-0"
         >
-          {user ? <LayoutDashboard className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-          <span className="hidden sm:inline">{user ? 'Dashboard' : 'Sign In'}</span>
+          {user ? <LayoutDashboard className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
+          <span className="hidden sm:inline">{user ? 'Dashboard' : 'Create Profile'}</span>
         </button>
 
-        <button onClick={onGoHome} className="hidden xl:flex items-center gap-2 cursor-pointer shrink-0">
+        <button
+          onClick={onGoHome}
+          className="hidden xl:flex items-center gap-2 cursor-pointer shrink-0"
+        >
           <div
             className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
               isDark ? 'bg-white text-black' : 'bg-[#0d0d10] text-white'
@@ -117,7 +120,9 @@ export const Header: React.FC<HeaderProps> = ({
             <Box className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col text-left">
-            <span className="font-semibold text-xs tracking-[-0.02em] leading-tight">VectorDesk</span>
+            <span className="font-semibold text-xs tracking-[-0.02em] leading-tight">
+              VectorDesk
+            </span>
             <span className="text-[9px] opacity-50 font-mono">{APP_VERSION_TAG}</span>
           </div>
         </button>
@@ -131,7 +136,9 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={() => onSelectModule('orthographic')}
             className={`px-2.5 py-1 rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-              activeModule === 'orthographic' ? 'glass-pill-active font-semibold' : 'opacity-65 hover:opacity-100'
+              activeModule === 'orthographic'
+                ? 'glass-pill-active font-semibold'
+                : 'opacity-65 hover:opacity-100'
             }`}
           >
             <Box className="w-3.5 h-3.5" />
@@ -140,7 +147,9 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={() => onSelectModule('lines')}
             className={`px-2.5 py-1 rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-              activeModule === 'lines' ? 'glass-pill-active font-semibold' : 'opacity-65 hover:opacity-100'
+              activeModule === 'lines'
+                ? 'glass-pill-active font-semibold'
+                : 'opacity-65 hover:opacity-100'
             }`}
           >
             <Ruler className="w-3.5 h-3.5" />
@@ -149,7 +158,9 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={() => onSelectModule('planometric')}
             className={`px-2.5 py-1 rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-              activeModule === 'planometric' ? 'glass-pill-active font-semibold' : 'opacity-65 hover:opacity-100'
+              activeModule === 'planometric'
+                ? 'glass-pill-active font-semibold'
+                : 'opacity-65 hover:opacity-100'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -205,7 +216,9 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSelectAccent(acc.id)}
               title={`Accent: ${acc.label}`}
               className={`w-3 h-3 rounded-full transition-all cursor-pointer ${acc.dotClass} ${
-                accentId === acc.id ? 'ring-2 ring-offset-1 ring-current scale-110' : 'opacity-45 hover:opacity-100'
+                accentId === acc.id
+                  ? 'ring-2 ring-offset-1 ring-current scale-110'
+                  : 'opacity-45 hover:opacity-100'
               }`}
             />
           ))}
@@ -259,7 +272,11 @@ export const Header: React.FC<HeaderProps> = ({
           title="Copy Live Link"
           className="hidden xl:flex p-2 rounded-full glass-pill items-center justify-center cursor-pointer"
         >
-          {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Share2 className="w-3.5 h-3.5" />}
+          {copied ? (
+            <Check className="w-3.5 h-3.5 text-emerald-500" />
+          ) : (
+            <Share2 className="w-3.5 h-3.5" />
+          )}
         </button>
 
         <a
@@ -283,7 +300,9 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'Export / DWG'}</span>
+            <span className="hidden sm:inline">
+              {isExporting ? 'Exporting...' : 'Export / DWG'}
+            </span>
           </button>
         )}
       </div>

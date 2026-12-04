@@ -8,7 +8,7 @@ import { useThemeAccent } from './hooks/useThemeAccent';
 import { useProProjectState } from './hooks/useProProjectState';
 import { useAcademicState } from './hooks/useAcademicState';
 import { subscribeErrorReports } from './utils/errorReporter';
-import { readStorageJson, removeStorageKey, STORAGE_KEYS, writeStorageJson } from './utils/storage';
+import { localAuthProvider, LocalStorageAuthProvider } from './services/providers';
 import { LandingPage } from './components/LandingPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DEFAULT_SLOTTED_CYLINDER_SPEC, SOLID_PRESETS } from './data/solidPresets';
@@ -121,9 +121,7 @@ const DEFAULT_SAVED_QUESTIONS: SavedQuestionRecord[] = [
 ];
 
 export function App() {
-  const [user, setUser] = useState<UserProfile | null>(() =>
-    readStorageJson<UserProfile | null>(STORAGE_KEYS.USER, null)
-  );
+  const [user, setUser] = useState<UserProfile | null>(() => localAuthProvider.getProfile());
 
   const initialRoute = useMemo(
     () => parseHashRoute(typeof window !== 'undefined' ? window.location.hash : ''),
@@ -159,6 +157,11 @@ export function App() {
       tone: 'warning',
     });
   }, [pushToast]);
+
+  const authProvider = useMemo(
+    () => new LocalStorageAuthProvider({ onQuotaExceeded: handleStorageQuotaExceeded }),
+    [handleStorageQuotaExceeded]
+  );
 
   const {
     theme,
@@ -374,11 +377,11 @@ export function App() {
 
   useEffect(() => {
     if (user) {
-      writeStorageJson(STORAGE_KEYS.USER, user, { onQuotaExceeded: handleStorageQuotaExceeded });
+      authProvider.saveProfile(user);
     } else {
-      removeStorageKey(STORAGE_KEYS.USER);
+      authProvider.clearProfile();
     }
-  }, [user, handleStorageQuotaExceeded]);
+  }, [user, authProvider]);
 
   const canvasesRef = useRef<{
     front: HTMLCanvasElement | null;
@@ -607,7 +610,10 @@ export function App() {
 
   const handleOpenSolverGated = () => {
     if (!user) {
-      openAuthGate('solver', 'Sign in to access the 24EST1004-C Exam Bank and Question Solver.');
+      openAuthGate(
+        'solver',
+        'Create a local profile or continue as Guest to access the 24EST1004-C Exam Bank and Question Solver.'
+      );
       return;
     }
     setIsSolverOpen(true);
@@ -710,7 +716,10 @@ export function App() {
               onBackToDashboard={() =>
                 user
                   ? setView('dashboard')
-                  : openAuthGate('dashboard', 'Sign in to open your personalized dashboard.')
+                  : openAuthGate(
+                      'dashboard',
+                      'Create a local profile or continue as Guest to open your workspace dashboard.'
+                    )
               }
               onGoHome={() => setView('landing')}
               onToggleTheme={handleToggleTheme}
@@ -1040,8 +1049,9 @@ export function App() {
             isOpen={isAuthOpen}
             onClose={() => setIsAuthOpen(false)}
             theme={theme}
-            onAuthenticated={handleAuthenticated}
+            onSelectProfile={handleAuthenticated}
             contextMessage={authContext}
+            authProvider={authProvider}
           />
         )}
 

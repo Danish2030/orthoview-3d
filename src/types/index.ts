@@ -230,6 +230,8 @@ export interface UserProfile {
   email: string;
   branch: string;
   initials: string;
+  isGuest?: boolean;
+  isDemo?: boolean;
 }
 
 export interface SavedQuestionRecord {
