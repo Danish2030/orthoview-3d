@@ -7,6 +7,7 @@ import { buildHashRoute, parseHashRoute } from './utils/hashRouter';
 import { useThemeAccent } from './hooks/useThemeAccent';
 import { useProProjectState } from './hooks/useProProjectState';
 import { useAcademicState } from './hooks/useAcademicState';
+import { subscribeErrorReports } from './utils/errorReporter';
 import { readStorageJson, removeStorageKey, STORAGE_KEYS, writeStorageJson } from './utils/storage';
 import { LandingPage } from './components/LandingPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -201,6 +202,18 @@ export function App() {
     redoPro: handleRedoPro,
     resetProProject: handleResetProProject,
   } = useProProjectState(handleStorageQuotaExceeded);
+
+  // Surface unexpected background errors / unhandled rejections as non-blocking toast warnings
+  useEffect(() => {
+    return subscribeErrorReports((entry) => {
+      if (entry.source === 'boundary') return;
+      pushToast({
+        title: 'Unexpected background error',
+        detail: entry.message,
+        tone: 'warning',
+      });
+    });
+  }, [pushToast]);
 
   // Global keyboard shortcuts ('?' toggles ShortcutsModal, 'Esc' closes overlays, Ctrl+Z/Y handles Academic undo/redo)
   useEffect(() => {

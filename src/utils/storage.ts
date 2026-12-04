@@ -45,11 +45,7 @@ export interface ReadStorageOptions<T> {
  * Reads JSON from localStorage cleanly, supporting both unwrapped legacy values
  * and versioned `{ __vdSchema, data }` envelopes without throwing on corrupt entries.
  */
-export function readStorageJson<T>(
-  key: string,
-  fallback: T,
-  options?: ReadStorageOptions<T>
-): T {
+export function readStorageJson<T>(key: string, fallback: T, options?: ReadStorageOptions<T>): T {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
@@ -74,11 +70,7 @@ export interface WriteStorageOptions {
 /**
  * Serializes JSON safely into localStorage and surfaces QuotaExceededError cleanly.
  */
-export function writeStorageJson<T>(
-  key: string,
-  value: T,
-  options?: WriteStorageOptions
-): boolean {
+export function writeStorageJson<T>(key: string, value: T, options?: WriteStorageOptions): boolean {
   try {
     const payload = options?.wrapSchemaVersion
       ? JSON.stringify({ __vdSchema: CURRENT_STORAGE_SCHEMA_VERSION, data: value })
@@ -123,6 +115,15 @@ export function removeStorageKey(key: string): void {
     localStorage.removeItem(key);
   } catch {
     // ignore storage access blocks
+  }
+}
+
+/**
+ * Clears all managed VectorDesk / OrthoView keys from localStorage cleanly.
+ */
+export function clearManagedStorage(): void {
+  for (const key of Object.values(STORAGE_KEYS)) {
+    removeStorageKey(key);
   }
 }
 

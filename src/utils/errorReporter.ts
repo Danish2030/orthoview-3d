@@ -1,0 +1,117 @@
+import { APP_VERSION } from './appVersion';
+
+export type ErrorSource = 'error' | 'unhandledrejection' | 'boundary';
+
+export interface CapturedErrorRecord {
+  id: number;
+  timestamp: string;
+  source: ErrorSource;
+  moduleName?: string;
+  message: string;
+  stack?: string;
+  componentStack?: string;
+}
+
+const MAX_CAPTURED_ERRORS = 20;
+const capturedErrors: CapturedErrorRecord[] = [];
+const listeners = new Set<(record: CapturedErrorRecord) => void>();
+let nextErrorId = 1;
+let globalHandlersInstalled = false;
+
+export function recordCapturedError(
+  input: Omit<CapturedErrorRecord, 'id' | 'timestamp'>
+): CapturedErrorRecord {
+  const entry: CapturedErrorRecord = {
+    ...input,
+    id: nextErrorId++,
+    timestamp: new Date().toISOString(),
+  };
+  capturedErrors.unshift(entry);
+  if (capturedErrors.length > MAX_CAPTURED_ERRORS) {
+    capturedErrors.length = MAX_CAPTURED_ERRORS;
+  }
+  listeners.forEach((fn) => {
+    try {
+      fn(entry);
+    } catch {
+      // Never allow subscriber failures inside error reporting
+    }
+  });
+  return entry;
+}
+
+export function getRecentErrors(): readonly CapturedErrorRecord[] {
+  return capturedErrors;
+}
+
+export function clearRecentErrors(): void {
+  capturedErrors.length = 0;
+}
+
+export function subscribeErrorReports(listener: (record: CapturedErrorRecord) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function buildDiagnosticsReport(extra?: Record<string, unknown>): string {
+  const payload = {
+    app: 'VectorDesk',
+    version: APP_VERSION,
+    timestamp: new Date().toISOString(),
+    routeHash: typeof window !== 'undefined' ? window.location.hash || '#/' : '#/',
+    viewport:
+      typeof window !== 'undefined'
+        ? { width: window.innerWidth, height: window.innerHeight }
+        : null,
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+    ...(extra ? { context: extra } : {}),
+    recentErrors: capturedErrors,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * Installs idempotent global `error` and `unhandledrejection` handlers on `window`
+ * so unexpected background exceptions surface to diagnostics and UI notifications.
+ */
+export function installGlobalErrorHandlers(): () => void {
+  if (typeof window === 'undefined' || globalHandlersInstalled) {
+    return () => undefined;
+  }
+  globalHandlersInstalled = true;
+
+  const onWindowError = (event: ErrorEvent) => {
+    const err = event.error instanceof Error ? event.error : null;
+    recordCapturedError({
+      source: 'error',
+      message: err?.message || event.message || 'Unhandled script error',
+      stack: err?.stack,
+    });
+  };
+
+  const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+    const reason = event.reason;
+    const message =
+      reason instanceof Error
+        ? reason.message
+        : typeof reason === 'string'
+          ? reason
+          : 'Unhandled promise rejection';
+    recordCapturedError({
+      source: 'unhandledrejection',
+      message,
+      stack: reason instanceof Error ? reason.stack : undefined,
+    });
+  };
+
+  window.addEventListener('error', onWindowError);
+  window.addEventListener('unhandledrejection', onUnhandledRejection);
+
+  return () => {
+    window.removeEventListener('error', onWindowError);
+    window.removeEventListener('unhandledrejection', onUnhandledRejection);
+    globalHandlersInstalled = false;
+  };
+}
