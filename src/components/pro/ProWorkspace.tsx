@@ -176,7 +176,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
     >
       {/* Top Header Rail (Row 1: Brand + Tools — Fits Cleanly down to 390px) */}
       <header
-        className={`h-13 py-2 px-3 sm:px-5 shrink-0 flex items-center justify-between gap-2 border-b relative z-30 ${
+        className={`h-13 py-2 px-3 sm:px-5 shrink-0 flex items-center justify-between gap-2 border-b relative z-40 ${
           isDark ? 'border-white/10 bg-black/40' : 'border-black/10 bg-white/75'
         } backdrop-blur-md`}
       >
