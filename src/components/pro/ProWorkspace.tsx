@@ -1,4 +1,5 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useId, useState, useEffect, lazy, Suspense } from 'react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import {
   ArrowLeft,
   Layers,
@@ -118,6 +119,8 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
   const [isSheetSettingsOpen, setIsSheetSettingsOpen] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [isExportingPro, setIsExportingPro] = useState(false);
+  const gfcId = useId();
+  const sheetDialogRef = useFocusTrap(isSheetSettingsOpen, () => setIsSheetSettingsOpen(false));
 
   if (initialModule !== prevInitialModule) {
     setPrevInitialModule(initialModule);
@@ -608,8 +611,10 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
 
       {/* Click-outside backdrop for open Layer/Export dropdowns */}
       {(isLayerMenuOpen || isExportMenuOpen) && (
-        <div
-          className="fixed inset-0 z-30"
+        <button
+          type="button"
+          aria-label="Close dropdown menu"
+          className="fixed inset-0 z-30 border-0 p-0 bg-transparent cursor-default"
           onClick={() => {
             setIsLayerMenuOpen(false);
             setIsExportMenuOpen(false);
@@ -700,15 +705,22 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
 
       {/* GFC Title Block & Sheet Setup Modal */}
       {isSheetSettingsOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setIsSheetSettingsOpen(false)}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button
+            type="button"
+            aria-label="Close sheet settings"
+            onClick={() => setIsSheetSettingsOpen(false)}
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm border-0 p-0 cursor-default"
+          />
           <div
-            className={`w-full max-w-lg rounded-3xl p-6 border shadow-2xl glass-modal space-y-4 ${
+            ref={sheetDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="GFC Sheet and Title Block Setup"
+            tabIndex={-1}
+            className={`relative z-10 w-full max-w-lg rounded-3xl p-6 border shadow-2xl glass-modal space-y-4 focus:outline-none ${
               isDark ? 'border-white/15' : 'border-black/15'
             }`}
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-current/10">
               <div>
@@ -719,6 +731,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="Close sheet settings"
                 onClick={() => setIsSheetSettingsOpen(false)}
                 className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
               >
@@ -728,8 +741,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="space-y-1">
-                <label className="text-[11px] font-mono opacity-60">Project Title</label>
+                <label htmlFor={`${gfcId}-title`} className="text-[11px] font-mono opacity-60">
+                  Project Title
+                </label>
                 <input
+                  id={`${gfcId}-title`}
                   type="text"
                   value={project.gfcMeta.projectTitle}
                   onChange={(e) =>
@@ -743,8 +759,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-mono opacity-60">Drawing Number</label>
+                <label htmlFor={`${gfcId}-dwgno`} className="text-[11px] font-mono opacity-60">
+                  Drawing Number
+                </label>
                 <input
+                  id={`${gfcId}-dwgno`}
                   type="text"
                   value={project.gfcMeta.drawingNo}
                   onChange={(e) =>
@@ -758,8 +777,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-mono opacity-60">Client Name</label>
+                <label htmlFor={`${gfcId}-client`} className="text-[11px] font-mono opacity-60">
+                  Client Name
+                </label>
                 <input
+                  id={`${gfcId}-client`}
                   type="text"
                   value={project.gfcMeta.clientName}
                   onChange={(e) =>
@@ -773,8 +795,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-mono opacity-60">Architect / Engineer</label>
+                <label htmlFor={`${gfcId}-arch`} className="text-[11px] font-mono opacity-60">
+                  Architect / Engineer
+                </label>
                 <input
+                  id={`${gfcId}-arch`}
                   type="text"
                   value={project.gfcMeta.architectName}
                   onChange={(e) =>
@@ -788,8 +813,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-mono opacity-60">Contractor / Builder</label>
+                <label htmlFor={`${gfcId}-builder`} className="text-[11px] font-mono opacity-60">
+                  Contractor / Builder
+                </label>
                 <input
+                  id={`${gfcId}-builder`}
                   type="text"
                   value={project.gfcMeta.contractorName}
                   onChange={(e) =>
@@ -803,8 +831,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-cad-mono opacity-60">Sheet Size</label>
+                <label htmlFor={`${gfcId}-size`} className="text-[11px] font-cad-mono opacity-60">
+                  Sheet Size
+                </label>
                 <select
+                  id={`${gfcId}-size`}
                   value={project.gfcMeta.sheetSize}
                   onChange={(e) =>
                     onUpdateProject({
@@ -839,8 +870,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-cad-mono opacity-60">Revision Tag</label>
+                <label htmlFor={`${gfcId}-rev`} className="text-[11px] font-cad-mono opacity-60">
+                  Revision Tag
+                </label>
                 <input
+                  id={`${gfcId}-rev`}
                   type="text"
                   value={latestRevision}
                   onChange={(e) => {
@@ -865,8 +899,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-cad-mono opacity-60">North Rotation (°)</label>
+                <label htmlFor={`${gfcId}-north`} className="text-[11px] font-cad-mono opacity-60">
+                  North Rotation (°)
+                </label>
                 <input
+                  id={`${gfcId}-north`}
                   type="number"
                   value={project.gfcMeta.northAngle}
                   onChange={(e) =>

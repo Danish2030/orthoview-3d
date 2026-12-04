@@ -1,12 +1,5 @@
 import React, { useState, useMemo, lazy, Suspense } from 'react';
-import {
-  Plus,
-  Trash2,
-  DoorOpen,
-  Sliders,
-  LayoutTemplate,
-  X,
-} from 'lucide-react';
+import { Plus, Trash2, DoorOpen, Sliders, LayoutTemplate, X } from 'lucide-react';
 import { CadLayerId, ProProjectState, ProRoom } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
@@ -27,8 +20,14 @@ interface FloorPlanStudioProps {
   activeLayers: CadLayerId[];
 }
 
-
-const renderRoomFurniture = (name: string, x: number, y: number, w: number, d: number, isDark: boolean) => {
+const renderRoomFurniture = (
+  name: string,
+  x: number,
+  y: number,
+  w: number,
+  d: number,
+  isDark: boolean
+) => {
   const lower = name.toLowerCase();
   const stroke = isDark ? 'rgba(228,228,231,0.35)' : 'rgba(15,23,42,0.35)';
   const fill = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)';
@@ -63,7 +62,9 @@ const renderRoomFurniture = (name: string, x: number, y: number, w: number, d: n
     return (
       <g stroke={stroke} fill={fill} strokeWidth="22" pointerEvents="none">
         {/* L-shaped Kitchen Counter + 4-Burner Hob + Sink */}
-        <path d={`M ${x + 280} ${y + 280} H ${x + w - 280} V ${y + 880} H ${x + 880} V ${y + d - 280} H ${x + 280} Z`} />
+        <path
+          d={`M ${x + 280} ${y + 280} H ${x + w - 280} V ${y + 880} H ${x + 880} V ${y + d - 280} H ${x + 280} Z`}
+        />
         <circle cx={x + w - 700} cy={y + 520} r="90" />
         <circle cx={x + w - 480} cy={y + 520} r="90" />
         <circle cx={x + w - 700} cy={y + 720} r="90" />
@@ -104,15 +105,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
   );
 
   // Unified Carpet & Built-Up Areas + bounding coordinates (matches ProDashboard & BOQ)
-  const {
-    numFloors,
-    carpetAreaSqM,
-    builtUpAreaSqM,
-    minX,
-    minY,
-    maxX,
-    maxY,
-  } = useMemo(() => {
+  const { numFloors, carpetAreaSqM, builtUpAreaSqM, minX, minY, maxX, maxY } = useMemo(() => {
     const m = computeBuildingMetrics(project);
     return {
       numFloors: m.numFloors,
@@ -144,7 +137,17 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
       wallExtMm: 230,
       wallIntMm: 115,
       doors: [{ id: `d-${Date.now()}`, wall: 'S', offset: 1000, widthMm: 900, tag: 'D2' }],
-      windows: [{ id: `w-${Date.now()}`, wall: 'N', offset: 1000, widthMm: 1200, sillMm: 900, heightMm: 1200, tag: 'W2' }],
+      windows: [
+        {
+          id: `w-${Date.now()}`,
+          wall: 'N',
+          offset: 1000,
+          widthMm: 1200,
+          sillMm: 900,
+          heightMm: 1200,
+          tag: 'W2',
+        },
+      ],
       floorType: 'vitrified',
     };
     onUpdateProject({ ...project, rooms: [...project.rooms, newRoom] });
@@ -226,7 +229,9 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             {/* Area Metric Badge */}
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full glass-pill text-[11px] font-medium font-cad-mono tabular-nums">
               <span className="opacity-65">Carpet:</span>
-              <span style={{ color: accentHex }} className="font-bold">{formatArea(carpetAreaSqM, project.unitSystem)}</span>
+              <span style={{ color: accentHex }} className="font-bold">
+                {formatArea(carpetAreaSqM, project.unitSystem)}
+              </span>
               <span className="opacity-30">•</span>
               <span className="opacity-65">Built-Up:</span>
               <span className="font-bold">{formatArea(builtUpAreaSqM, project.unitSystem)}</span>
@@ -259,7 +264,9 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                     onClick={() => handleSelectPreset(preset.id)}
                     title={`${preset.label} (${preset.areaHint})`}
                     className={`px-2.5 py-1 rounded-full font-semibold transition-all cursor-pointer shrink-0 ${
-                      isCurrent ? 'glass-pill-active' : 'opacity-65 hover:opacity-100 hover:bg-current/5'
+                      isCurrent
+                        ? 'glass-pill-active'
+                        : 'opacity-65 hover:opacity-100 hover:bg-current/5'
                     }`}
                   >
                     {preset.shortLabel}
@@ -286,7 +293,9 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
           {(viewMode === '2d' || viewMode === 'split') && (
             <div
               className={`relative min-h-0 overflow-hidden flex items-center justify-center select-none ${
-                viewMode === 'split' ? 'w-full lg:w-1/2 h-1/2 lg:h-full border-b lg:border-b-0 lg:border-r border-current/10' : 'w-full h-full'
+                viewMode === 'split'
+                  ? 'w-full lg:w-1/2 h-1/2 lg:h-full border-b lg:border-b-0 lg:border-r border-current/10'
+                  : 'w-full h-full'
               }`}
             >
               {/* Zoom Controls (2D Canvas Only) */}
@@ -298,7 +307,9 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                 >
                   -
                 </button>
-                <span className="w-12 text-center tabular-nums font-cad-mono text-[11px]">{Math.round(zoomLevel * 100)}%</span>
+                <span className="w-12 text-center tabular-nums font-cad-mono text-[11px]">
+                  {Math.round(zoomLevel * 100)}%
+                </span>
                 <button
                   onClick={() => setZoomLevel((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
                   className="w-7 h-7 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer"
@@ -308,15 +319,25 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                 </button>
               </div>
 
-              <svg
-                id="gfc-floor-plan-svg"
-                viewBox={viewBoxStr}
-                className="w-full h-full"
-              >
+              <svg id="gfc-floor-plan-svg" viewBox={viewBoxStr} className="w-full h-full">
                 <defs>
                   {/* Architectural Hatch Pattern for Walls */}
-                  <pattern id="brickHatch" width="400" height="400" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <line x1="0" y1="0" x2="0" y2="400" stroke={winStroke} strokeWidth="40" strokeOpacity="0.25" />
+                  <pattern
+                    id="brickHatch"
+                    width="400"
+                    height="400"
+                    patternUnits="userSpaceOnUse"
+                    patternTransform="rotate(45)"
+                  >
+                    <line
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="400"
+                      stroke={winStroke}
+                      strokeWidth="40"
+                      strokeOpacity="0.25"
+                    />
                   </pattern>
                 </defs>
 
@@ -336,12 +357,19 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                   const extT = room.wallExtMm;
                   const intW = Math.max(100, room.width - 2 * extT);
                   const intD = Math.max(100, room.depth - 2 * extT);
-                  const titleFont = Math.min(210, Math.max(110, Math.round(Math.min(intW, intD) * 0.085)));
+                  const titleFont = Math.min(
+                    210,
+                    Math.max(110, Math.round(Math.min(intW, intD) * 0.085))
+                  );
                   const subFont = Math.min(150, Math.max(85, Math.round(titleFont * 0.72)));
                   const areaFont = Math.min(130, Math.max(80, Math.round(titleFont * 0.64)));
 
                   return (
-                    <g key={room.id} onClick={() => setSelectedRoomId(room.id)} className="cursor-pointer">
+                    <g
+                      key={room.id}
+                      onClick={() => setSelectedRoomId(room.id)}
+                      className="cursor-pointer"
+                    >
                       {/* Room Floor Fill & Click Area */}
                       <rect
                         x={room.x}
@@ -355,7 +383,14 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                       />
 
                       {/* Architectural Furniture & Fixture Vector Blocks */}
-                      {renderRoomFurniture(room.name, room.x, room.y, room.width, room.depth, isDark)}
+                      {renderRoomFurniture(
+                        room.name,
+                        room.x,
+                        room.y,
+                        room.width,
+                        room.depth,
+                        isDark
+                      )}
 
                       {/* Exterior Wall Thickness Band */}
                       {showWalls && (
@@ -404,8 +439,20 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                                 strokeWidth="70"
                               />
                               {/* 90-degree swing arc */}
-                              <path d={arcPath} fill="none" stroke={doorStroke} strokeWidth="25" strokeDasharray="30 20" />
-                              <text x={dx + 50} y={dy + 50} fontSize="135" fill={doorStroke} fontWeight="bold">
+                              <path
+                                d={arcPath}
+                                fill="none"
+                                stroke={doorStroke}
+                                strokeWidth="25"
+                                strokeDasharray="30 20"
+                              />
+                              <text
+                                x={dx + 50}
+                                y={dy + 50}
+                                fontSize="135"
+                                fill={doorStroke}
+                                fontWeight="bold"
+                              >
                                 {door.tag}
                               </text>
                             </g>
@@ -415,8 +462,18 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                       {/* Windows */}
                       {showDoors &&
                         room.windows.map((win) => {
-                          const wx = win.wall === 'E' ? room.x + room.width : win.wall === 'W' ? room.x : room.x + win.offset;
-                          const wy = win.wall === 'N' ? room.y + room.depth : win.wall === 'S' ? room.y : room.y + win.offset;
+                          const wx =
+                            win.wall === 'E'
+                              ? room.x + room.width
+                              : win.wall === 'W'
+                                ? room.x
+                                : room.x + win.offset;
+                          const wy =
+                            win.wall === 'N'
+                              ? room.y + room.depth
+                              : win.wall === 'S'
+                                ? room.y
+                                : room.y + win.offset;
                           const isHoriz = win.wall === 'N' || win.wall === 'S';
 
                           return (
@@ -439,7 +496,13 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                                 stroke={winStroke}
                                 strokeWidth="35"
                               />
-                              <text x={wx + 30} y={wy - 45} fontSize="130" fill={winStroke} fontWeight="bold">
+                              <text
+                                x={wx + 30}
+                                y={wy - 45}
+                                fontSize="130"
+                                fill={winStroke}
+                                fontWeight="bold"
+                              >
                                 {win.tag}
                               </text>
                             </g>
@@ -447,14 +510,34 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                         })}
 
                       {/* Room Label & Dimensions (Scaled to room size) */}
-                      <g transform={`translate(${room.x + room.width / 2}, ${room.y + room.depth / 2})`} textAnchor="middle">
-                        <text y={-Math.round(subFont * 0.6)} fontSize={titleFont} fontWeight="700" fill="currentColor">
+                      <g
+                        transform={`translate(${room.x + room.width / 2}, ${room.y + room.depth / 2})`}
+                        textAnchor="middle"
+                      >
+                        <text
+                          y={-Math.round(subFont * 0.6)}
+                          fontSize={titleFont}
+                          fontWeight="700"
+                          fill="currentColor"
+                        >
                           {room.name}
                         </text>
-                        <text y={Math.round(subFont * 0.9)} fontSize={subFont} fontWeight="600" opacity="0.65" fill="currentColor">
-                          {formatLength(intW, project.unitSystem)} × {formatLength(intD, project.unitSystem)}
+                        <text
+                          y={Math.round(subFont * 0.9)}
+                          fontSize={subFont}
+                          fontWeight="600"
+                          opacity="0.65"
+                          fill="currentColor"
+                        >
+                          {formatLength(intW, project.unitSystem)} ×{' '}
+                          {formatLength(intD, project.unitSystem)}
                         </text>
-                        <text y={Math.round(subFont * 2.1)} fontSize={areaFont} fontWeight="600" fill={accentHex}>
+                        <text
+                          y={Math.round(subFont * 2.1)}
+                          fontSize={areaFont}
+                          fontWeight="600"
+                          fill={accentHex}
+                        >
                           {formatArea((intW * intD) / 1000000, project.unitSystem)}
                         </text>
                       </g>
@@ -463,13 +546,41 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                       {showDims && isSelected && (
                         <g opacity="0.9">
                           {/* Width dimension */}
-                          <line x1={room.x} y1={room.y - 160} x2={room.x + room.width} y2={room.y - 160} stroke={dimStroke} strokeWidth="25" />
-                          <text x={room.x + room.width / 2} y={room.y - 235} fontSize="140" fontWeight="600" textAnchor="middle" fill={dimStroke}>
+                          <line
+                            x1={room.x}
+                            y1={room.y - 160}
+                            x2={room.x + room.width}
+                            y2={room.y - 160}
+                            stroke={dimStroke}
+                            strokeWidth="25"
+                          />
+                          <text
+                            x={room.x + room.width / 2}
+                            y={room.y - 235}
+                            fontSize="140"
+                            fontWeight="600"
+                            textAnchor="middle"
+                            fill={dimStroke}
+                          >
                             {formatLength(room.width, project.unitSystem)}
                           </text>
                           {/* Depth dimension */}
-                          <line x1={room.x - 160} y1={room.y} x2={room.x - 160} y2={room.y + room.depth} stroke={dimStroke} strokeWidth="25" />
-                          <text x={room.x - 230} y={room.y + room.depth / 2} fontSize="140" fontWeight="600" textAnchor="end" fill={dimStroke}>
+                          <line
+                            x1={room.x - 160}
+                            y1={room.y}
+                            x2={room.x - 160}
+                            y2={room.y + room.depth}
+                            stroke={dimStroke}
+                            strokeWidth="25"
+                          />
+                          <text
+                            x={room.x - 230}
+                            y={room.y + room.depth / 2}
+                            fontSize="140"
+                            fontWeight="600"
+                            textAnchor="end"
+                            fill={dimStroke}
+                          >
                             {formatLength(room.depth, project.unitSystem)}
                           </text>
                         </g>
@@ -502,8 +613,10 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
 
       {/* Mobile Inspector Backdrop (< lg) */}
       {isInspectorOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
+        <button
+          type="button"
+          aria-label="Close room inspector"
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs border-0 p-0 cursor-default lg:hidden"
           onClick={() => setIsInspectorOpen(false)}
         />
       )}
@@ -542,15 +655,23 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
 
         {/* Room Picker Selector */}
         <div className="space-y-1">
-          <label className="text-[11px] font-medium opacity-60">Select Active Room</label>
+          <label htmlFor="fp-active-room" className="text-[11px] font-medium opacity-60">
+            Select Active Room
+          </label>
           <select
+            id="fp-active-room"
             value={selectedRoom?.id || selectedRoomId}
             onChange={(e) => setSelectedRoomId(e.target.value)}
             className="w-full px-3 py-2 rounded-xl glass-input text-xs font-semibold cursor-pointer"
           >
             {project.rooms.map((r) => (
-              <option key={r.id} value={r.id} className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}>
-                {r.name} ({formatLength(r.width, project.unitSystem)} × {formatLength(r.depth, project.unitSystem)})
+              <option
+                key={r.id}
+                value={r.id}
+                className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+              >
+                {r.name} ({formatLength(r.width, project.unitSystem)} ×{' '}
+                {formatLength(r.depth, project.unitSystem)})
               </option>
             ))}
           </select>
@@ -560,8 +681,11 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
           <div className="space-y-4 text-xs">
             {/* Room Name */}
             <div className="space-y-1">
-              <label className="text-[11px] opacity-60">Room Label</label>
+              <label htmlFor="fp-room-name" className="text-[11px] opacity-60">
+                Room Label
+              </label>
               <input
+                id="fp-room-name"
                 type="text"
                 value={selectedRoom.name}
                 onChange={(e) => handleUpdateRoom({ ...selectedRoom, name: e.target.value })}
@@ -572,48 +696,78 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             {/* Width & Depth Inputs */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="text-[11px] opacity-60">Width (X) mm</label>
+                <label htmlFor="fp-room-w" className="text-[11px] opacity-60">
+                  Width (X) mm
+                </label>
                 <input
+                  id="fp-room-w"
                   type="number"
                   step="100"
                   value={selectedRoom.width}
-                  onChange={(e) => handleUpdateRoom({ ...selectedRoom, width: Math.max(1000, Number(e.target.value) || 1000) })}
+                  onChange={(e) =>
+                    handleUpdateRoom({
+                      ...selectedRoom,
+                      width: Math.max(1000, Number(e.target.value) || 1000),
+                    })
+                  }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
-                <span className="text-[10px] opacity-55 font-cad-mono">{formatLength(selectedRoom.width, project.unitSystem)}</span>
+                <span className="text-[10px] opacity-55 font-cad-mono">
+                  {formatLength(selectedRoom.width, project.unitSystem)}
+                </span>
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] opacity-60">Depth (Y) mm</label>
+                <label htmlFor="fp-room-d" className="text-[11px] opacity-60">
+                  Depth (Y) mm
+                </label>
                 <input
+                  id="fp-room-d"
                   type="number"
                   step="100"
                   value={selectedRoom.depth}
-                  onChange={(e) => handleUpdateRoom({ ...selectedRoom, depth: Math.max(1000, Number(e.target.value) || 1000) })}
+                  onChange={(e) =>
+                    handleUpdateRoom({
+                      ...selectedRoom,
+                      depth: Math.max(1000, Number(e.target.value) || 1000),
+                    })
+                  }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
-                <span className="text-[10px] opacity-55 font-cad-mono">{formatLength(selectedRoom.depth, project.unitSystem)}</span>
+                <span className="text-[10px] opacity-55 font-cad-mono">
+                  {formatLength(selectedRoom.depth, project.unitSystem)}
+                </span>
               </div>
             </div>
 
             {/* Position X & Y */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="text-[11px] opacity-60">Offset X mm</label>
+                <label htmlFor="fp-room-x" className="text-[11px] opacity-60">
+                  Offset X mm
+                </label>
                 <input
+                  id="fp-room-x"
                   type="number"
                   step="100"
                   value={selectedRoom.x}
-                  onChange={(e) => handleUpdateRoom({ ...selectedRoom, x: Number(e.target.value) || 0 })}
+                  onChange={(e) =>
+                    handleUpdateRoom({ ...selectedRoom, x: Number(e.target.value) || 0 })
+                  }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] opacity-60">Offset Y mm</label>
+                <label htmlFor="fp-room-y" className="text-[11px] opacity-60">
+                  Offset Y mm
+                </label>
                 <input
+                  id="fp-room-y"
                   type="number"
                   step="100"
                   value={selectedRoom.y}
-                  onChange={(e) => handleUpdateRoom({ ...selectedRoom, y: Number(e.target.value) || 0 })}
+                  onChange={(e) =>
+                    handleUpdateRoom({ ...selectedRoom, y: Number(e.target.value) || 0 })
+                  }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
                 />
               </div>
@@ -621,13 +775,15 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
 
             {/* Wall Thickness */}
             <div className="space-y-1">
-              <label className="text-[11px] opacity-60">Wall Thickness</label>
+              <span className="text-[11px] opacity-60 block">Wall Thickness</span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => handleUpdateRoom({ ...selectedRoom, wallExtMm: 230 })}
                   className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
-                    selectedRoom.wallExtMm === 230 ? 'glass-pill-active border-[var(--accent-hex)]' : 'border-current/15 opacity-65'
+                    selectedRoom.wallExtMm === 230
+                      ? 'glass-pill-active border-[var(--accent-hex)]'
+                      : 'border-current/15 opacity-65'
                   }`}
                 >
                   230 mm (9&quot; Ext)
@@ -636,7 +792,9 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                   type="button"
                   onClick={() => handleUpdateRoom({ ...selectedRoom, wallExtMm: 115 })}
                   className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
-                    selectedRoom.wallExtMm === 115 ? 'glass-pill-active border-[var(--accent-hex)]' : 'border-current/15 opacity-65'
+                    selectedRoom.wallExtMm === 115
+                      ? 'glass-pill-active border-[var(--accent-hex)]'
+                      : 'border-current/15 opacity-65'
                   }`}
                 >
                   115 mm (4.5&quot; Part)
@@ -669,7 +827,10 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
               </div>
 
               {selectedRoom.doors.map((door, idx) => (
-                <div key={door.id} className="p-2 rounded-xl bg-current/5 flex items-center justify-between gap-2 text-[11px]">
+                <div
+                  key={door.id}
+                  className="p-2 rounded-xl bg-current/5 flex items-center justify-between gap-2 text-[11px]"
+                >
                   <span className="font-bold font-cad-mono">{door.tag}</span>
                   <select
                     value={door.wall}
@@ -680,12 +841,34 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                     }}
                     className="glass-input rounded-lg px-1.5 py-0.5 text-[10px]"
                   >
-                    <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="N">North Wall</option>
-                    <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="S">South Wall</option>
-                    <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="W">West Wall</option>
-                    <option className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'} value="E">East Wall</option>
+                    <option
+                      className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                      value="N"
+                    >
+                      North Wall
+                    </option>
+                    <option
+                      className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                      value="S"
+                    >
+                      South Wall
+                    </option>
+                    <option
+                      className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                      value="W"
+                    >
+                      West Wall
+                    </option>
+                    <option
+                      className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                      value="E"
+                    >
+                      East Wall
+                    </option>
                   </select>
-                  <span className="font-cad-mono tabular-nums">{formatLength(door.widthMm, project.unitSystem)}</span>
+                  <span className="font-cad-mono tabular-nums">
+                    {formatLength(door.widthMm, project.unitSystem)}
+                  </span>
                   <button
                     onClick={() => {
                       handleUpdateRoom({

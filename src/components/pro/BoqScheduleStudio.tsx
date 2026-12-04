@@ -1,6 +1,6 @@
 import { computeBoqTakeoff, printGfcSheet, buildGfcSheetSvg } from '../../utils/proExport';
 import { exportBoqAsCsvAsync } from '../../utils/exportWorkerClient';
-import React, { useState, useMemo } from 'react';
+import React, { useId, useState, useMemo } from 'react';
 import { Download, Printer, Sliders, X } from 'lucide-react';
 import { BoqSettings, CadLayerId, ProProjectState } from '../../types/pro';
 import { ThemeMode } from '../../types';
@@ -28,6 +28,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
   const [activeTab, setActiveTab] = useState<'boq' | 'joinery' | 'finishes'>('boq');
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [isExportingCsv, setIsExportingCsv] = useState(false);
+  const steelRateId = useId();
 
   const handleUpdateSettings = (updated: BoqSettings) => {
     onUpdateProject({ ...project, boqSettings: updated });
@@ -491,8 +492,10 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
 
       {/* Mobile Inspector Backdrop (< lg) */}
       {isInspectorOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
+        <button
+          type="button"
+          aria-label="Close rate analysis inspector"
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs border-0 p-0 cursor-default lg:hidden"
           onClick={() => setIsInspectorOpen(false)}
         />
       )}
@@ -525,7 +528,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
         {/* Rate Controls */}
         <div className="space-y-4 text-xs">
           <div className="space-y-1">
-            <label className="text-[11px] opacity-60">Wall Masonry Material</label>
+            <span className="text-[11px] opacity-60 block">Wall Masonry Material</span>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -553,7 +556,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] opacity-60">Vitrified Tile Dimension</label>
+            <span className="text-[11px] opacity-60 block">Vitrified Tile Dimension</span>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -581,8 +584,11 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] opacity-60">Steel Rate (₹/kg)</label>
+            <label htmlFor={steelRateId} className="text-[11px] opacity-60">
+              Steel Rate (₹/kg)
+            </label>
             <input
+              id={steelRateId}
               type="number"
               value={settings.steelRateKg}
               onChange={(e) =>

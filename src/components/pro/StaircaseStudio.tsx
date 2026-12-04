@@ -1,13 +1,5 @@
-import React, { useState, useMemo, lazy, Suspense } from 'react';
-import {
-  Sliders,
-  CheckCircle2,
-  AlertTriangle,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  X,
-} from 'lucide-react';
+import React, { useId, useState, useMemo, lazy, Suspense } from 'react';
+import { Sliders, CheckCircle2, AlertTriangle, ZoomIn, ZoomOut, Maximize2, X } from 'lucide-react';
 import { CadLayerId, ProProjectState, StaircaseConfig } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
@@ -38,6 +30,7 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
   const [zoom, setZoom] = useState<number>(1);
   const [hoveredStep, setHoveredStep] = useState<number | null>(null);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
+  const fid = useId();
   const accentHex = getResolvedAccent(accentId, isDark).hex;
   const handrailH = Math.max(750, Math.min(1200, stair.handrailHeightMm || 900));
 
@@ -129,7 +122,8 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
   const planVbX = calc.totalStaircaseLength / 2 - planVbW / 2;
   const planVbY = calc.totalStaircaseWidth / 2 - planVbH / 2;
 
-  const secTotalX = calc.goingFlight1 + (stair.type === 'l-shaped' ? stair.flightWidthMm : stair.landingWidthMm);
+  const secTotalX =
+    calc.goingFlight1 + (stair.type === 'l-shaped' ? stair.flightWidthMm : stair.landingWidthMm);
   const secVbW = (secTotalX + 3400) / zoom;
   const secVbH = (stair.floorHeightMm + 2300) / zoom;
   const secVbX = secTotalX / 2 - secVbW / 2 + 550;
@@ -188,13 +182,20 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     : 'bg-amber-500/15 border-amber-600/30 text-amber-700'
               }`}
             >
-              {calc.comfortPass ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
-              <span>2R + T = {formatLength(Math.round(calc.comfortMetric), project.unitSystem)}</span>
+              {calc.comfortPass ? (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              ) : (
+                <AlertTriangle className="w-3.5 h-3.5" />
+              )}
+              <span>
+                2R + T = {formatLength(Math.round(calc.comfortMetric), project.unitSystem)}
+              </span>
             </div>
 
             {hoveredStep !== null && viewMode === '2d' && (
               <div className="px-3 py-1 rounded-full glass-pill text-[11px] font-cad-mono font-semibold tabular-nums">
-                Step #{hoveredStep} • EL {formatElevation(hoveredStep * calc.actualRiser, project.unitSystem)}
+                Step #{hoveredStep} • EL{' '}
+                {formatElevation(hoveredStep * calc.actualRiser, project.unitSystem)}
               </div>
             )}
           </div>
@@ -210,7 +211,9 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-                <span className="px-1.5 font-cad-mono text-[10px] tabular-nums">{Math.round(zoom * 100)}%</span>
+                <span className="px-1.5 font-cad-mono text-[10px] tabular-nums">
+                  {Math.round(zoom * 100)}%
+                </span>
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
@@ -262,30 +265,100 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     stroke={isDark ? '#e4e4e7' : '#0f172a'}
                     strokeWidth="55"
                   />
-                  <rect x="0" y={stair.flightWidthMm} width={calc.goingFlight1} height="100" fill={isDark ? '#3f3f46' : '#64748b'} />
+                  <rect
+                    x="0"
+                    y={stair.flightWidthMm}
+                    width={calc.goingFlight1}
+                    height="100"
+                    fill={isDark ? '#3f3f46' : '#64748b'}
+                  />
 
                   {Array.from({ length: calc.treadsFlight1 }).map((_, i) => {
                     const stepNum = i + 1;
                     const isHov = hoveredStep === stepNum;
                     return (
-                      <g key={`dl-f1-${i}`} onMouseEnter={() => setHoveredStep(stepNum)} onMouseLeave={() => setHoveredStep(null)} className="cursor-pointer">
-                        <rect x={i * stair.treadMm} y="0" width={stair.treadMm} height={stair.flightWidthMm} fill={isHov ? accentHex : 'transparent'} fillOpacity={isHov ? 0.2 : 0} />
-                        <line x1={(i + 1) * stair.treadMm} y1="0" x2={(i + 1) * stair.treadMm} y2={stair.flightWidthMm} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="18" />
-                        <text x={i * stair.treadMm + stair.treadMm / 2} y="135" fontSize="95" fontWeight="600" textAnchor="middle" fill={isDark ? '#a1a1aa' : '#475569'}>
+                      <g
+                        key={`dl-f1-${i}`}
+                        onMouseEnter={() => setHoveredStep(stepNum)}
+                        onMouseLeave={() => setHoveredStep(null)}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x={i * stair.treadMm}
+                          y="0"
+                          width={stair.treadMm}
+                          height={stair.flightWidthMm}
+                          fill={isHov ? accentHex : 'transparent'}
+                          fillOpacity={isHov ? 0.2 : 0}
+                        />
+                        <line
+                          x1={(i + 1) * stair.treadMm}
+                          y1="0"
+                          x2={(i + 1) * stair.treadMm}
+                          y2={stair.flightWidthMm}
+                          stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                          strokeWidth="18"
+                        />
+                        <text
+                          x={i * stair.treadMm + stair.treadMm / 2}
+                          y="135"
+                          fontSize="95"
+                          fontWeight="600"
+                          textAnchor="middle"
+                          fill={isDark ? '#a1a1aa' : '#475569'}
+                        >
                           {stepNum}
                         </text>
                       </g>
                     );
                   })}
 
-                  <line x1="150" y1={stair.flightWidthMm * 0.56} x2={calc.goingFlight1 - 120} y2={stair.flightWidthMm * 0.56} stroke={accentHex} strokeWidth="26" />
+                  <line
+                    x1="150"
+                    y1={stair.flightWidthMm * 0.56}
+                    x2={calc.goingFlight1 - 120}
+                    y2={stair.flightWidthMm * 0.56}
+                    stroke={accentHex}
+                    strokeWidth="26"
+                  />
                   <circle cx="150" cy={stair.flightWidthMm * 0.56} r="40" fill={accentHex} />
-                  <polygon points={`${calc.goingFlight1 - 50},${stair.flightWidthMm * 0.56} ${calc.goingFlight1 - 165},${stair.flightWidthMm * 0.56 - 50} ${calc.goingFlight1 - 165},${stair.flightWidthMm * 0.56 + 50}`} fill={accentHex} />
+                  <polygon
+                    points={`${calc.goingFlight1 - 50},${stair.flightWidthMm * 0.56} ${calc.goingFlight1 - 165},${stair.flightWidthMm * 0.56 - 50} ${calc.goingFlight1 - 165},${stair.flightWidthMm * 0.56 + 50}`}
+                    fill={accentHex}
+                  />
 
-                  <rect x={calc.goingFlight1} y="0" width={stair.landingWidthMm} height={calc.totalStaircaseWidth} fill={isDark ? '#232329' : '#e2e8f0'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="26" />
-                  <g transform={`translate(${calc.goingFlight1 + stair.landingWidthMm / 2}, ${calc.totalStaircaseWidth / 2}) rotate(-90)`}>
-                    <text x="0" y="-45" fontSize="110" fontWeight="800" textAnchor="middle" fill={isDark ? '#f4f4f6' : '#0f172a'}>MID-LANDING</text>
-                    <text x="0" y="95" fontSize="105" fontWeight="700" textAnchor="middle" fill={accentHex}>EL {formatElevation(calc.midLandingHeight, project.unitSystem)}</text>
+                  <rect
+                    x={calc.goingFlight1}
+                    y="0"
+                    width={stair.landingWidthMm}
+                    height={calc.totalStaircaseWidth}
+                    fill={isDark ? '#232329' : '#e2e8f0'}
+                    stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                    strokeWidth="26"
+                  />
+                  <g
+                    transform={`translate(${calc.goingFlight1 + stair.landingWidthMm / 2}, ${calc.totalStaircaseWidth / 2}) rotate(-90)`}
+                  >
+                    <text
+                      x="0"
+                      y="-45"
+                      fontSize="110"
+                      fontWeight="800"
+                      textAnchor="middle"
+                      fill={isDark ? '#f4f4f6' : '#0f172a'}
+                    >
+                      MID-LANDING
+                    </text>
+                    <text
+                      x="0"
+                      y="95"
+                      fontSize="105"
+                      fontWeight="700"
+                      textAnchor="middle"
+                      fill={accentHex}
+                    >
+                      EL {formatElevation(calc.midLandingHeight, project.unitSystem)}
+                    </text>
                   </g>
 
                   {Array.from({ length: calc.treadsFlight2 }).map((_, i) => {
@@ -293,18 +366,54 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     const xLeft = calc.goingFlight1 - (i + 1) * stair.treadMm;
                     const isHov = hoveredStep === stepNum;
                     return (
-                      <g key={`dl-f2-${i}`} onMouseEnter={() => setHoveredStep(stepNum)} onMouseLeave={() => setHoveredStep(null)} className="cursor-pointer">
-                        <rect x={xLeft} y={stair.flightWidthMm + 100} width={stair.treadMm} height={stair.flightWidthMm} fill={isHov ? accentHex : 'transparent'} fillOpacity={isHov ? 0.2 : 0} />
-                        <line x1={xLeft} y1={stair.flightWidthMm + 100} x2={xLeft} y2={calc.totalStaircaseWidth} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="18" />
-                        <text x={xLeft + stair.treadMm / 2} y={calc.totalStaircaseWidth - 65} fontSize="95" fontWeight="600" textAnchor="middle" fill={isDark ? '#a1a1aa' : '#475569'}>
+                      <g
+                        key={`dl-f2-${i}`}
+                        onMouseEnter={() => setHoveredStep(stepNum)}
+                        onMouseLeave={() => setHoveredStep(null)}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x={xLeft}
+                          y={stair.flightWidthMm + 100}
+                          width={stair.treadMm}
+                          height={stair.flightWidthMm}
+                          fill={isHov ? accentHex : 'transparent'}
+                          fillOpacity={isHov ? 0.2 : 0}
+                        />
+                        <line
+                          x1={xLeft}
+                          y1={stair.flightWidthMm + 100}
+                          x2={xLeft}
+                          y2={calc.totalStaircaseWidth}
+                          stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                          strokeWidth="18"
+                        />
+                        <text
+                          x={xLeft + stair.treadMm / 2}
+                          y={calc.totalStaircaseWidth - 65}
+                          fontSize="95"
+                          fontWeight="600"
+                          textAnchor="middle"
+                          fill={isDark ? '#a1a1aa' : '#475569'}
+                        >
                           {stepNum}
                         </text>
                       </g>
                     );
                   })}
 
-                  <line x1={calc.goingFlight1 - 120} y1={stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44} x2="150" y2={stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44} stroke={accentHex} strokeWidth="26" />
-                  <polygon points={`65,${stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44} 180,${stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44 - 50} 180,${stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44 + 50}`} fill={accentHex} />
+                  <line
+                    x1={calc.goingFlight1 - 120}
+                    y1={stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44}
+                    x2="150"
+                    y2={stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44}
+                    stroke={accentHex}
+                    strokeWidth="26"
+                  />
+                  <polygon
+                    points={`65,${stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44} 180,${stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44 - 50} 180,${stair.flightWidthMm + 100 + stair.flightWidthMm * 0.44 + 50}`}
+                    fill={accentHex}
+                  />
                 </g>
               )}
 
@@ -322,10 +431,36 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     const stepNum = i + 1;
                     const isHov = hoveredStep === stepNum;
                     return (
-                      <g key={`ls-f1-${i}`} onMouseEnter={() => setHoveredStep(stepNum)} onMouseLeave={() => setHoveredStep(null)} className="cursor-pointer">
-                        <rect x={i * stair.treadMm} y="0" width={stair.treadMm} height={stair.flightWidthMm} fill={isHov ? accentHex : 'transparent'} fillOpacity={isHov ? 0.2 : 0} />
-                        <line x1={(i + 1) * stair.treadMm} y1="0" x2={(i + 1) * stair.treadMm} y2={stair.flightWidthMm} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="18" />
-                        <text x={i * stair.treadMm + stair.treadMm / 2} y="140" fontSize="95" fontWeight="600" textAnchor="middle" fill={isDark ? '#a1a1aa' : '#475569'}>
+                      <g
+                        key={`ls-f1-${i}`}
+                        onMouseEnter={() => setHoveredStep(stepNum)}
+                        onMouseLeave={() => setHoveredStep(null)}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x={i * stair.treadMm}
+                          y="0"
+                          width={stair.treadMm}
+                          height={stair.flightWidthMm}
+                          fill={isHov ? accentHex : 'transparent'}
+                          fillOpacity={isHov ? 0.2 : 0}
+                        />
+                        <line
+                          x1={(i + 1) * stair.treadMm}
+                          y1="0"
+                          x2={(i + 1) * stair.treadMm}
+                          y2={stair.flightWidthMm}
+                          stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                          strokeWidth="18"
+                        />
+                        <text
+                          x={i * stair.treadMm + stair.treadMm / 2}
+                          y="140"
+                          fontSize="95"
+                          fontWeight="600"
+                          textAnchor="middle"
+                          fill={isDark ? '#a1a1aa' : '#475569'}
+                        >
                           {stepNum}
                         </text>
                       </g>
@@ -341,10 +476,24 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     stroke={isDark ? '#e4e4e7' : '#0f172a'}
                     strokeWidth="26"
                   />
-                  <text x={calc.goingFlight1 + stair.flightWidthMm / 2} y={stair.flightWidthMm / 2 - 40} fontSize="105" fontWeight="800" textAnchor="middle" fill={isDark ? '#f4f4f6' : '#0f172a'}>
+                  <text
+                    x={calc.goingFlight1 + stair.flightWidthMm / 2}
+                    y={stair.flightWidthMm / 2 - 40}
+                    fontSize="105"
+                    fontWeight="800"
+                    textAnchor="middle"
+                    fill={isDark ? '#f4f4f6' : '#0f172a'}
+                  >
                     90° LANDING
                   </text>
-                  <text x={calc.goingFlight1 + stair.flightWidthMm / 2} y={stair.flightWidthMm / 2 + 90} fontSize="95" fontWeight="700" textAnchor="middle" fill={accentHex}>
+                  <text
+                    x={calc.goingFlight1 + stair.flightWidthMm / 2}
+                    y={stair.flightWidthMm / 2 + 90}
+                    fontSize="95"
+                    fontWeight="700"
+                    textAnchor="middle"
+                    fill={accentHex}
+                  >
                     {formatElevation(calc.midLandingHeight, project.unitSystem)}
                   </text>
 
@@ -353,10 +502,36 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     const yTop = stair.flightWidthMm + i * stair.treadMm;
                     const isHov = hoveredStep === stepNum;
                     return (
-                      <g key={`ls-f2-${i}`} onMouseEnter={() => setHoveredStep(stepNum)} onMouseLeave={() => setHoveredStep(null)} className="cursor-pointer">
-                        <rect x={calc.goingFlight1} y={yTop} width={stair.flightWidthMm} height={stair.treadMm} fill={isHov ? accentHex : 'transparent'} fillOpacity={isHov ? 0.2 : 0} />
-                        <line x1={calc.goingFlight1} y1={yTop + stair.treadMm} x2={calc.goingFlight1 + stair.flightWidthMm} y2={yTop + stair.treadMm} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="18" />
-                        <text x={calc.goingFlight1 + stair.flightWidthMm - 110} y={yTop + stair.treadMm / 2 + 30} fontSize="95" fontWeight="600" textAnchor="middle" fill={isDark ? '#a1a1aa' : '#475569'}>
+                      <g
+                        key={`ls-f2-${i}`}
+                        onMouseEnter={() => setHoveredStep(stepNum)}
+                        onMouseLeave={() => setHoveredStep(null)}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x={calc.goingFlight1}
+                          y={yTop}
+                          width={stair.flightWidthMm}
+                          height={stair.treadMm}
+                          fill={isHov ? accentHex : 'transparent'}
+                          fillOpacity={isHov ? 0.2 : 0}
+                        />
+                        <line
+                          x1={calc.goingFlight1}
+                          y1={yTop + stair.treadMm}
+                          x2={calc.goingFlight1 + stair.flightWidthMm}
+                          y2={yTop + stair.treadMm}
+                          stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                          strokeWidth="18"
+                        />
+                        <text
+                          x={calc.goingFlight1 + stair.flightWidthMm - 110}
+                          y={yTop + stair.treadMm / 2 + 30}
+                          fontSize="95"
+                          fontWeight="600"
+                          textAnchor="middle"
+                          fill={isDark ? '#a1a1aa' : '#475569'}
+                        >
                           {stepNum}
                         </text>
                       </g>
@@ -400,9 +575,32 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     strokeWidth="28"
                     strokeDasharray="70 40"
                   />
-                  <line x1="0" y1={stair.flightWidthMm} x2={calc.goingFlight1} y2={stair.flightWidthMm + calc.wellGap} stroke={isDark ? '#3f3f46' : '#cbd5e1'} strokeWidth="14" strokeDasharray="50 30" />
-                  <line x1={calc.goingFlight1} y1={stair.flightWidthMm} x2="0" y2={stair.flightWidthMm + calc.wellGap} stroke={isDark ? '#3f3f46' : '#cbd5e1'} strokeWidth="14" strokeDasharray="50 30" />
-                  <text x={calc.goingFlight1 / 2} y={stair.flightWidthMm + calc.wellGap / 2 + 35} fontSize="125" fontWeight="800" textAnchor="middle" fill={accentHex}>
+                  <line
+                    x1="0"
+                    y1={stair.flightWidthMm}
+                    x2={calc.goingFlight1}
+                    y2={stair.flightWidthMm + calc.wellGap}
+                    stroke={isDark ? '#3f3f46' : '#cbd5e1'}
+                    strokeWidth="14"
+                    strokeDasharray="50 30"
+                  />
+                  <line
+                    x1={calc.goingFlight1}
+                    y1={stair.flightWidthMm}
+                    x2="0"
+                    y2={stair.flightWidthMm + calc.wellGap}
+                    stroke={isDark ? '#3f3f46' : '#cbd5e1'}
+                    strokeWidth="14"
+                    strokeDasharray="50 30"
+                  />
+                  <text
+                    x={calc.goingFlight1 / 2}
+                    y={stair.flightWidthMm + calc.wellGap / 2 + 35}
+                    fontSize="125"
+                    fontWeight="800"
+                    textAnchor="middle"
+                    fill={accentHex}
+                  >
                     OPEN WELL ATRIUM
                   </text>
 
@@ -410,16 +608,59 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     const stepNum = i + 1;
                     const isHov = hoveredStep === stepNum;
                     return (
-                      <g key={`ow-f1-${i}`} onMouseEnter={() => setHoveredStep(stepNum)} onMouseLeave={() => setHoveredStep(null)} className="cursor-pointer">
-                        <rect x={i * stair.treadMm} y="0" width={stair.treadMm} height={stair.flightWidthMm} fill={isHov ? accentHex : 'transparent'} fillOpacity={isHov ? 0.2 : 0} />
-                        <line x1={(i + 1) * stair.treadMm} y1="0" x2={(i + 1) * stair.treadMm} y2={stair.flightWidthMm} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="18" />
-                        <text x={i * stair.treadMm + stair.treadMm / 2} y="140" fontSize="95" fontWeight="600" textAnchor="middle" fill={isDark ? '#a1a1aa' : '#475569'}>{stepNum}</text>
+                      <g
+                        key={`ow-f1-${i}`}
+                        onMouseEnter={() => setHoveredStep(stepNum)}
+                        onMouseLeave={() => setHoveredStep(null)}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x={i * stair.treadMm}
+                          y="0"
+                          width={stair.treadMm}
+                          height={stair.flightWidthMm}
+                          fill={isHov ? accentHex : 'transparent'}
+                          fillOpacity={isHov ? 0.2 : 0}
+                        />
+                        <line
+                          x1={(i + 1) * stair.treadMm}
+                          y1="0"
+                          x2={(i + 1) * stair.treadMm}
+                          y2={stair.flightWidthMm}
+                          stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                          strokeWidth="18"
+                        />
+                        <text
+                          x={i * stair.treadMm + stair.treadMm / 2}
+                          y="140"
+                          fontSize="95"
+                          fontWeight="600"
+                          textAnchor="middle"
+                          fill={isDark ? '#a1a1aa' : '#475569'}
+                        >
+                          {stepNum}
+                        </text>
                       </g>
                     );
                   })}
 
-                  <rect x={calc.goingFlight1} y="0" width={stair.landingWidthMm} height={stair.flightWidthMm} fill={isDark ? '#232329' : '#e2e8f0'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="24" />
-                  <text x={calc.goingFlight1 + stair.landingWidthMm / 2} y={stair.flightWidthMm / 2 + 30} fontSize="95" fontWeight="800" textAnchor="middle" fill={accentHex}>
+                  <rect
+                    x={calc.goingFlight1}
+                    y="0"
+                    width={stair.landingWidthMm}
+                    height={stair.flightWidthMm}
+                    fill={isDark ? '#232329' : '#e2e8f0'}
+                    stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                    strokeWidth="24"
+                  />
+                  <text
+                    x={calc.goingFlight1 + stair.landingWidthMm / 2}
+                    y={stair.flightWidthMm / 2 + 30}
+                    fontSize="95"
+                    fontWeight="800"
+                    textAnchor="middle"
+                    fill={accentHex}
+                  >
                     L1 {formatElevation(calc.midLandingHeight, project.unitSystem)}
                   </text>
 
@@ -428,16 +669,59 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     const yTop = stair.flightWidthMm + i * stair.treadMm;
                     const isHov = hoveredStep === stepNum;
                     return (
-                      <g key={`ow-mid-${i}`} onMouseEnter={() => setHoveredStep(stepNum)} onMouseLeave={() => setHoveredStep(null)} className="cursor-pointer">
-                        <rect x={calc.goingFlight1} y={yTop} width={stair.landingWidthMm} height={stair.treadMm} fill={isHov ? accentHex : 'transparent'} fillOpacity={isHov ? 0.2 : 0} />
-                        <line x1={calc.goingFlight1} y1={yTop + stair.treadMm} x2={calc.totalStaircaseLength} y2={yTop + stair.treadMm} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="18" />
-                        <text x={calc.totalStaircaseLength - 120} y={yTop + stair.treadMm / 2 + 30} fontSize="95" fontWeight="600" textAnchor="middle" fill={isDark ? '#a1a1aa' : '#475569'}>{stepNum}</text>
+                      <g
+                        key={`ow-mid-${i}`}
+                        onMouseEnter={() => setHoveredStep(stepNum)}
+                        onMouseLeave={() => setHoveredStep(null)}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x={calc.goingFlight1}
+                          y={yTop}
+                          width={stair.landingWidthMm}
+                          height={stair.treadMm}
+                          fill={isHov ? accentHex : 'transparent'}
+                          fillOpacity={isHov ? 0.2 : 0}
+                        />
+                        <line
+                          x1={calc.goingFlight1}
+                          y1={yTop + stair.treadMm}
+                          x2={calc.totalStaircaseLength}
+                          y2={yTop + stair.treadMm}
+                          stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                          strokeWidth="18"
+                        />
+                        <text
+                          x={calc.totalStaircaseLength - 120}
+                          y={yTop + stair.treadMm / 2 + 30}
+                          fontSize="95"
+                          fontWeight="600"
+                          textAnchor="middle"
+                          fill={isDark ? '#a1a1aa' : '#475569'}
+                        >
+                          {stepNum}
+                        </text>
                       </g>
                     );
                   })}
 
-                  <rect x={calc.goingFlight1} y={stair.flightWidthMm + calc.wellGap} width={stair.landingWidthMm} height={stair.flightWidthMm} fill={isDark ? '#232329' : '#e2e8f0'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="24" />
-                  <text x={calc.goingFlight1 + stair.landingWidthMm / 2} y={stair.flightWidthMm + calc.wellGap + stair.flightWidthMm / 2 + 30} fontSize="95" fontWeight="800" textAnchor="middle" fill={accentHex}>
+                  <rect
+                    x={calc.goingFlight1}
+                    y={stair.flightWidthMm + calc.wellGap}
+                    width={stair.landingWidthMm}
+                    height={stair.flightWidthMm}
+                    fill={isDark ? '#232329' : '#e2e8f0'}
+                    stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                    strokeWidth="24"
+                  />
+                  <text
+                    x={calc.goingFlight1 + stair.landingWidthMm / 2}
+                    y={stair.flightWidthMm + calc.wellGap + stair.flightWidthMm / 2 + 30}
+                    fontSize="95"
+                    fontWeight="800"
+                    textAnchor="middle"
+                    fill={accentHex}
+                  >
                     L2 {formatElevation(calc.secondLandingHeight, project.unitSystem)}
                   </text>
 
@@ -447,10 +731,38 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     const yBase = stair.flightWidthMm + calc.wellGap;
                     const isHov = hoveredStep === stepNum;
                     return (
-                      <g key={`ow-f3-${i}`} onMouseEnter={() => setHoveredStep(stepNum)} onMouseLeave={() => setHoveredStep(null)} className="cursor-pointer">
-                        <rect x={xLeft} y={yBase} width={stair.treadMm} height={stair.flightWidthMm} fill={isHov ? accentHex : 'transparent'} fillOpacity={isHov ? 0.2 : 0} />
-                        <line x1={xLeft} y1={yBase} x2={xLeft} y2={calc.totalStaircaseWidth} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="18" />
-                        <text x={xLeft + stair.treadMm / 2} y={calc.totalStaircaseWidth - 65} fontSize="95" fontWeight="600" textAnchor="middle" fill={isDark ? '#a1a1aa' : '#475569'}>{stepNum}</text>
+                      <g
+                        key={`ow-f3-${i}`}
+                        onMouseEnter={() => setHoveredStep(stepNum)}
+                        onMouseLeave={() => setHoveredStep(null)}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x={xLeft}
+                          y={yBase}
+                          width={stair.treadMm}
+                          height={stair.flightWidthMm}
+                          fill={isHov ? accentHex : 'transparent'}
+                          fillOpacity={isHov ? 0.2 : 0}
+                        />
+                        <line
+                          x1={xLeft}
+                          y1={yBase}
+                          x2={xLeft}
+                          y2={calc.totalStaircaseWidth}
+                          stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                          strokeWidth="18"
+                        />
+                        <text
+                          x={xLeft + stair.treadMm / 2}
+                          y={calc.totalStaircaseWidth - 65}
+                          fontSize="95"
+                          fontWeight="600"
+                          textAnchor="middle"
+                          fill={isDark ? '#a1a1aa' : '#475569'}
+                        >
+                          {stepNum}
+                        </text>
                       </g>
                     );
                   })}
@@ -471,11 +783,34 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
 
               {/* Overall Bottom Dimension Chain */}
               <g fill={isDark ? '#cbd5e1' : '#334155'} stroke="#64748b" strokeWidth="14">
-                <line x1="0" y1={calc.totalStaircaseWidth + 240} x2={calc.totalStaircaseLength} y2={calc.totalStaircaseWidth + 240} />
-                <line x1="0" y1={calc.totalStaircaseWidth + 160} x2="0" y2={calc.totalStaircaseWidth + 300} />
-                <line x1={calc.totalStaircaseLength} y1={calc.totalStaircaseWidth + 160} x2={calc.totalStaircaseLength} y2={calc.totalStaircaseWidth + 300} />
-                <text x={calc.totalStaircaseLength / 2} y={calc.totalStaircaseWidth + 390} fontSize="110" fontWeight="800" textAnchor="middle" stroke="none">
-                  SHAFT FOOTPRINT: {formatLength(calc.totalStaircaseLength, project.unitSystem)} × {formatLength(calc.totalStaircaseWidth, project.unitSystem)}
+                <line
+                  x1="0"
+                  y1={calc.totalStaircaseWidth + 240}
+                  x2={calc.totalStaircaseLength}
+                  y2={calc.totalStaircaseWidth + 240}
+                />
+                <line
+                  x1="0"
+                  y1={calc.totalStaircaseWidth + 160}
+                  x2="0"
+                  y2={calc.totalStaircaseWidth + 300}
+                />
+                <line
+                  x1={calc.totalStaircaseLength}
+                  y1={calc.totalStaircaseWidth + 160}
+                  x2={calc.totalStaircaseLength}
+                  y2={calc.totalStaircaseWidth + 300}
+                />
+                <text
+                  x={calc.totalStaircaseLength / 2}
+                  y={calc.totalStaircaseWidth + 390}
+                  fontSize="110"
+                  fontWeight="800"
+                  textAnchor="middle"
+                  stroke="none"
+                >
+                  SHAFT FOOTPRINT: {formatLength(calc.totalStaircaseLength, project.unitSystem)} ×{' '}
+                  {formatLength(calc.totalStaircaseWidth, project.unitSystem)}
                 </text>
               </g>
             </svg>
@@ -488,12 +823,34 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
               preserveAspectRatio="xMidYMid meet"
               className="w-full h-full max-h-[82vh]"
             >
-              <rect x="-350" y="3200" width={secTotalX + 900} height="160" fill={isDark ? '#27272a' : '#cbd5e1'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="22" />
-              <text x="-300" y="3520" fontSize="110" fill={isDark ? '#94a3b8' : '#334155'} fontWeight="700">
+              <rect
+                x="-350"
+                y="3200"
+                width={secTotalX + 900}
+                height="160"
+                fill={isDark ? '#27272a' : '#cbd5e1'}
+                stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                strokeWidth="22"
+              />
+              <text
+                x="-300"
+                y="3520"
+                fontSize="110"
+                fill={isDark ? '#94a3b8' : '#334155'}
+                fontWeight="700"
+              >
                 FINISHED FLOOR LEVEL (FFL {formatElevation(0, project.unitSystem)})
               </text>
 
-              <rect x="-350" y={3200 - stair.floorHeightMm} width="450" height={stair.waistSlabMm} fill={isDark ? '#27272a' : '#cbd5e1'} stroke={isDark ? '#e4e4e7' : '#0f172a'} strokeWidth="22" />
+              <rect
+                x="-350"
+                y={3200 - stair.floorHeightMm}
+                width="450"
+                height={stair.waistSlabMm}
+                fill={isDark ? '#27272a' : '#cbd5e1'}
+                stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                strokeWidth="22"
+              />
 
               {/* Flight 1 Inclined Waist Slab + Landing */}
               <polygon
@@ -545,7 +902,18 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                       strokeWidth="18"
                     />
                   ))}
-                  <text x={calc.goingFlight1 + stair.flightWidthMm / 2} y={3200 - calc.midLandingHeight - (stair.floorHeightMm - calc.midLandingHeight) / 2} fontSize="95" fontWeight="700" textAnchor="middle" fill={accentHex}>
+                  <text
+                    x={calc.goingFlight1 + stair.flightWidthMm / 2}
+                    y={
+                      3200 -
+                      calc.midLandingHeight -
+                      (stair.floorHeightMm - calc.midLandingHeight) / 2
+                    }
+                    fontSize="95"
+                    fontWeight="700"
+                    textAnchor="middle"
+                    fill={accentHex}
+                  >
                     FLIGHT 2 (90° TURN)
                   </text>
                 </g>
@@ -559,7 +927,8 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                     strokeDasharray="60 30"
                   />
                   {Array.from({ length: calc.treadsFlight2 }).map((_, i) => {
-                    const baseH = stair.type === 'open-well' ? calc.secondLandingHeight : calc.midLandingHeight;
+                    const baseH =
+                      stair.type === 'open-well' ? calc.secondLandingHeight : calc.midLandingHeight;
                     return (
                       <path
                         key={`sec-f2-${i}`}
@@ -573,7 +942,13 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
                   })}
                   <line
                     x1={Math.max(0, calc.goingFlight1 - calc.treadsFlight2 * stair.treadMm)}
-                    y1={3200 - (stair.type === 'open-well' ? calc.secondLandingHeight : calc.midLandingHeight) - calc.treadsFlight2 * calc.actualRiser}
+                    y1={
+                      3200 -
+                      (stair.type === 'open-well'
+                        ? calc.secondLandingHeight
+                        : calc.midLandingHeight) -
+                      calc.treadsFlight2 * calc.actualRiser
+                    }
                     x2={Math.max(0, calc.goingFlight1 - calc.treadsFlight2 * stair.treadMm)}
                     y2={3200 - stair.floorHeightMm}
                     stroke={isDark ? '#94a3b8' : '#64748b'}
@@ -584,16 +959,58 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
               )}
 
               {/* Handrails synced with stair.handrailHeightMm */}
-              <line x1="0" y1={3200 - handrailH} x2={calc.goingFlight1} y2={3200 - calc.midLandingHeight - handrailH} stroke="#f59e0b" strokeWidth="28" />
-              <line x1={calc.goingFlight1} y1={3200 - calc.midLandingHeight - handrailH} x2={secTotalX} y2={3200 - calc.midLandingHeight - handrailH} stroke="#f59e0b" strokeWidth="28" />
+              <line
+                x1="0"
+                y1={3200 - handrailH}
+                x2={calc.goingFlight1}
+                y2={3200 - calc.midLandingHeight - handrailH}
+                stroke="#f59e0b"
+                strokeWidth="28"
+              />
+              <line
+                x1={calc.goingFlight1}
+                y1={3200 - calc.midLandingHeight - handrailH}
+                x2={secTotalX}
+                y2={3200 - calc.midLandingHeight - handrailH}
+                stroke="#f59e0b"
+                strokeWidth="28"
+              />
 
-              <line x1={secTotalX} y1={3200 - calc.midLandingHeight} x2={secTotalX + 650} y2={3200 - calc.midLandingHeight} stroke={accentHex} strokeWidth="18" strokeDasharray="45 25" />
-              <text x={secTotalX + 80} y={3200 - calc.midLandingHeight - 40} fontSize="105" fontWeight="800" fill={accentHex}>
+              <line
+                x1={secTotalX}
+                y1={3200 - calc.midLandingHeight}
+                x2={secTotalX + 650}
+                y2={3200 - calc.midLandingHeight}
+                stroke={accentHex}
+                strokeWidth="18"
+                strokeDasharray="45 25"
+              />
+              <text
+                x={secTotalX + 80}
+                y={3200 - calc.midLandingHeight - 40}
+                fontSize="105"
+                fontWeight="800"
+                fill={accentHex}
+              >
                 LANDING 1 ({formatElevation(calc.midLandingHeight, project.unitSystem)})
               </text>
 
-              <line x1="0" y1={3200 - stair.floorHeightMm} x2={secTotalX + 650} y2={3200 - stair.floorHeightMm} stroke="#ef4444" strokeWidth="18" strokeDasharray="45 25" />
-              <text x={secTotalX + 80} y={3200 - stair.floorHeightMm - 40} fontSize="105" fontWeight="800" fill="#ef4444">
+              <line
+                x1="0"
+                y1={3200 - stair.floorHeightMm}
+                x2={secTotalX + 650}
+                y2={3200 - stair.floorHeightMm}
+                stroke="#ef4444"
+                strokeWidth="18"
+                strokeDasharray="45 25"
+              />
+              <text
+                x={secTotalX + 80}
+                y={3200 - stair.floorHeightMm - 40}
+                fontSize="105"
+                fontWeight="800"
+                fill="#ef4444"
+              >
                 UPPER FLOOR ({formatElevation(stair.floorHeightMm, project.unitSystem)})
               </text>
             </svg>
@@ -616,8 +1033,10 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
 
       {/* Mobile Inspector Backdrop (< lg) */}
       {isInspectorOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
+        <button
+          type="button"
+          aria-label="Close staircase inspector"
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs border-0 p-0 cursor-default lg:hidden"
           onClick={() => setIsInspectorOpen(false)}
         />
       )}
@@ -648,9 +1067,10 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
 
         {/* Staircase Type */}
         <div className="space-y-1">
-          <label className="text-[11px] opacity-60">Stair Configuration</label>
+          <span className="text-[11px] opacity-60 block">Stair Configuration</span>
           <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl glass-pill text-[11px] font-semibold text-center">
             <button
+              type="button"
               onClick={() => handleUpdate({ ...stair, type: 'dog-legged' })}
               className={`py-1.5 rounded-lg cursor-pointer ${
                 stair.type === 'dog-legged' ? 'glass-pill-active' : 'opacity-65'
@@ -659,6 +1079,7 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
               Dog-Legged
             </button>
             <button
+              type="button"
               onClick={() => handleUpdate({ ...stair, type: 'l-shaped' })}
               className={`py-1.5 rounded-lg cursor-pointer ${
                 stair.type === 'l-shaped' ? 'glass-pill-active' : 'opacity-65'
@@ -667,6 +1088,7 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
               L-Shaped
             </button>
             <button
+              type="button"
               onClick={() => handleUpdate({ ...stair, type: 'open-well' })}
               className={`py-1.5 rounded-lg cursor-pointer ${
                 stair.type === 'open-well' ? 'glass-pill-active' : 'opacity-65'
@@ -680,35 +1102,55 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
         {/* Parameters */}
         <div className="space-y-3 text-xs">
           <div className="space-y-1">
-            <label className="text-[11px] opacity-60">Floor-to-Floor Height (mm)</label>
+            <label htmlFor={`${fid}-fh`} className="text-[11px] opacity-60">
+              Floor-to-Floor Height (mm)
+            </label>
             <input
+              id={`${fid}-fh`}
               type="number"
               step="50"
               value={stair.floorHeightMm}
-              onChange={(e) => handleUpdate({ ...stair, floorHeightMm: Math.max(2000, Number(e.target.value) || 3000) })}
+              onChange={(e) =>
+                handleUpdate({
+                  ...stair,
+                  floorHeightMm: Math.max(2000, Number(e.target.value) || 3000),
+                })
+              }
               className="w-full px-3 py-1.5 rounded-xl glass-input font-medium tabular-nums font-cad-mono"
             />
-            <span className="text-[10px] opacity-55 font-cad-mono">{formatLength(stair.floorHeightMm, project.unitSystem)}</span>
+            <span className="text-[10px] opacity-55 font-cad-mono">
+              {formatLength(stair.floorHeightMm, project.unitSystem)}
+            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <label className="text-[11px] opacity-60">Riser R (mm)</label>
+              <label htmlFor={`${fid}-riser`} className="text-[11px] opacity-60">
+                Riser R (mm)
+              </label>
               <input
+                id={`${fid}-riser`}
                 type="number"
                 step="5"
                 value={stair.riserMm}
-                onChange={(e) => handleUpdate({ ...stair, riserMm: Math.max(100, Number(e.target.value) || 150) })}
+                onChange={(e) =>
+                  handleUpdate({ ...stair, riserMm: Math.max(100, Number(e.target.value) || 150) })
+                }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] opacity-60">Tread T (mm)</label>
+              <label htmlFor={`${fid}-tread`} className="text-[11px] opacity-60">
+                Tread T (mm)
+              </label>
               <input
+                id={`${fid}-tread`}
                 type="number"
                 step="10"
                 value={stair.treadMm}
-                onChange={(e) => handleUpdate({ ...stair, treadMm: Math.max(200, Number(e.target.value) || 250) })}
+                onChange={(e) =>
+                  handleUpdate({ ...stair, treadMm: Math.max(200, Number(e.target.value) || 250) })
+                }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
@@ -716,22 +1158,38 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
 
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <label className="text-[11px] opacity-60">Flight Width (mm)</label>
+              <label htmlFor={`${fid}-fw`} className="text-[11px] opacity-60">
+                Flight Width (mm)
+              </label>
               <input
+                id={`${fid}-fw`}
                 type="number"
                 step="50"
                 value={stair.flightWidthMm}
-                onChange={(e) => handleUpdate({ ...stair, flightWidthMm: Math.max(600, Number(e.target.value) || 1000) })}
+                onChange={(e) =>
+                  handleUpdate({
+                    ...stair,
+                    flightWidthMm: Math.max(600, Number(e.target.value) || 1000),
+                  })
+                }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] opacity-60">Landing Width (mm)</label>
+              <label htmlFor={`${fid}-lw`} className="text-[11px] opacity-60">
+                Landing Width (mm)
+              </label>
               <input
+                id={`${fid}-lw`}
                 type="number"
                 step="50"
                 value={stair.landingWidthMm}
-                onChange={(e) => handleUpdate({ ...stair, landingWidthMm: Math.max(600, Number(e.target.value) || 1000) })}
+                onChange={(e) =>
+                  handleUpdate({
+                    ...stair,
+                    landingWidthMm: Math.max(600, Number(e.target.value) || 1000),
+                  })
+                }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
@@ -739,22 +1197,38 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
 
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <label className="text-[11px] opacity-60">Waist Slab (mm)</label>
+              <label htmlFor={`${fid}-ws`} className="text-[11px] opacity-60">
+                Waist Slab (mm)
+              </label>
               <input
+                id={`${fid}-ws`}
                 type="number"
                 step="10"
                 value={stair.waistSlabMm}
-                onChange={(e) => handleUpdate({ ...stair, waistSlabMm: Math.max(100, Number(e.target.value) || 150) })}
+                onChange={(e) =>
+                  handleUpdate({
+                    ...stair,
+                    waistSlabMm: Math.max(100, Number(e.target.value) || 150),
+                  })
+                }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] opacity-60">Handrail H (mm)</label>
+              <label htmlFor={`${fid}-hr`} className="text-[11px] opacity-60">
+                Handrail H (mm)
+              </label>
               <input
+                id={`${fid}-hr`}
                 type="number"
                 step="25"
                 value={handrailH}
-                onChange={(e) => handleUpdate({ ...stair, handrailHeightMm: Math.max(750, Math.min(1200, Number(e.target.value) || 900)) })}
+                onChange={(e) =>
+                  handleUpdate({
+                    ...stair,
+                    handrailHeightMm: Math.max(750, Math.min(1200, Number(e.target.value) || 900)),
+                  })
+                }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
@@ -763,23 +1237,37 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
 
         {/* Calculated Architectural Readouts */}
         <div className="pt-3 border-t border-current/10 space-y-2 text-xs">
-          <span className="font-semibold text-xs text-[var(--accent-hex)]">Calculation Summary</span>
+          <span className="font-semibold text-xs text-[var(--accent-hex)]">
+            Calculation Summary
+          </span>
           <div className="p-3 rounded-2xl glass-card space-y-1.5">
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-75">Total Steps / Risers:</span>
-              <span className="font-bold font-cad-mono tabular-nums">{calc.totalRisers} nos. ({stair.type === 'open-well' ? `${calc.risersFlight1}+${calc.risersMid}+${calc.risersFlight2}` : `${calc.risersFlight1}+${calc.risersFlight2}`})</span>
+              <span className="font-bold font-cad-mono tabular-nums">
+                {calc.totalRisers} nos. (
+                {stair.type === 'open-well'
+                  ? `${calc.risersFlight1}+${calc.risersMid}+${calc.risersFlight2}`
+                  : `${calc.risersFlight1}+${calc.risersFlight2}`}
+                )
+              </span>
             </div>
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-75">Actual Rise per Step:</span>
-              <span className="font-cad-mono font-bold tabular-nums">{formatLength(Math.round(calc.actualRiser), project.unitSystem)}</span>
+              <span className="font-cad-mono font-bold tabular-nums">
+                {formatLength(Math.round(calc.actualRiser), project.unitSystem)}
+              </span>
             </div>
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-75">Stair Slope / Pitch:</span>
-              <span className="font-cad-mono font-bold tabular-nums">{calc.pitchDeg.toFixed(1)}°</span>
+              <span className="font-cad-mono font-bold tabular-nums">
+                {calc.pitchDeg.toFixed(1)}°
+              </span>
             </div>
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-75">Headroom Clearance:</span>
-              <span className={`font-cad-mono font-bold tabular-nums ${calc.headroomPass ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+              <span
+                className={`font-cad-mono font-bold tabular-nums ${calc.headroomPass ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}
+              >
                 {formatLength(Math.round(calc.headroomMm), project.unitSystem)}
               </span>
             </div>

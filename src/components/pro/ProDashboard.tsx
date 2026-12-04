@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Building2,
@@ -21,7 +21,11 @@ import { ThemeMode, UserProfile } from '../../types';
 import { AccentId, ACCENT_THEMES } from '../../utils/accentTheme';
 import { formatArea, formatVolume } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
-import { computeBoqTakeoff, exportProjectAsDxf, exportGfcSvgSheetFile } from '../../utils/proExport';
+import {
+  computeBoqTakeoff,
+  exportProjectAsDxf,
+  exportGfcSvgSheetFile,
+} from '../../utils/proExport';
 import { ToastItem } from '../ToastHost';
 
 interface ProDashboardProps {
@@ -38,7 +42,6 @@ interface ProDashboardProps {
   onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
 
-
 const renderModuleGraphic = (id: ProModuleId, color: string) => {
   switch (id) {
     case 'floor-plan':
@@ -47,24 +50,79 @@ const renderModuleGraphic = (id: ProModuleId, color: string) => {
           <rect x="14" y="8" width="152" height="54" fill="none" stroke={color} strokeWidth="2.2" />
           <line x1="82" y1="8" x2="82" y2="62" stroke={color} strokeWidth="1.6" />
           <line x1="82" y1="36" x2="166" y2="36" stroke={color} strokeWidth="1.6" />
-          <path d="M 42 62 A 14 14 0 0 1 56 48 L 56 62" fill="none" stroke="#f59e0b" strokeWidth="1.4" />
-          <rect x="22" y="16" width="26" height="16" rx="2" fill={color} fillOpacity="0.18" stroke={color} strokeWidth="1" />
-          <rect x="92" y="14" width="32" height="16" rx="2" fill={color} fillOpacity="0.18" stroke={color} strokeWidth="1" />
+          <path
+            d="M 42 62 A 14 14 0 0 1 56 48 L 56 62"
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth="1.4"
+          />
+          <rect
+            x="22"
+            y="16"
+            width="26"
+            height="16"
+            rx="2"
+            fill={color}
+            fillOpacity="0.18"
+            stroke={color}
+            strokeWidth="1"
+          />
+          <rect
+            x="92"
+            y="14"
+            width="32"
+            height="16"
+            rx="2"
+            fill={color}
+            fillOpacity="0.18"
+            stroke={color}
+            strokeWidth="1"
+          />
         </svg>
       );
     case 'column-grid':
       return (
         <svg viewBox="0 0 180 70" className="w-full h-16">
           {[36, 90, 144].map((x) => (
-            <line key={x} x1={x} y1="12" x2={x} y2="62" stroke={color} strokeDasharray="3 3" strokeOpacity="0.55" strokeWidth="1.2" />
+            <line
+              key={x}
+              x1={x}
+              y1="12"
+              x2={x}
+              y2="62"
+              stroke={color}
+              strokeDasharray="3 3"
+              strokeOpacity="0.55"
+              strokeWidth="1.2"
+            />
           ))}
           {[22, 48].map((y) => (
-            <line key={y} x1="16" y1={y} x2="164" y2={y} stroke={color} strokeDasharray="3 3" strokeOpacity="0.55" strokeWidth="1.2" />
+            <line
+              key={y}
+              x1="16"
+              y1={y}
+              x2="164"
+              y2={y}
+              stroke={color}
+              strokeDasharray="3 3"
+              strokeOpacity="0.55"
+              strokeWidth="1.2"
+            />
           ))}
           {[36, 90, 144].map((x) =>
             [22, 48].map((y) => (
               <g key={`${x}-${y}`}>
-                <rect x={x - 9} y={y - 7} width="18" height="14" fill="none" stroke={color} strokeOpacity="0.45" strokeDasharray="2 2" strokeWidth="1" />
+                <rect
+                  x={x - 9}
+                  y={y - 7}
+                  width="18"
+                  height="14"
+                  fill="none"
+                  stroke={color}
+                  strokeOpacity="0.45"
+                  strokeDasharray="2 2"
+                  strokeWidth="1"
+                />
                 <rect x={x - 4} y={y - 4} width="8" height="8" fill={color} />
               </g>
             ))
@@ -74,8 +132,21 @@ const renderModuleGraphic = (id: ProModuleId, color: string) => {
     case 'staircase':
       return (
         <svg viewBox="0 0 180 70" className="w-full h-16">
-          <path d="M 18 58 L 38 58 L 38 48 L 58 48 L 58 38 L 78 38 L 78 28 L 98 28 L 98 18 L 158 18" fill="none" stroke={color} strokeWidth="2.2" />
-          <line x1="18" y1="62" x2="104" y2="24" stroke={color} strokeOpacity="0.45" strokeWidth="3" />
+          <path
+            d="M 18 58 L 38 58 L 38 48 L 58 48 L 58 38 L 78 38 L 78 28 L 98 28 L 98 18 L 158 18"
+            fill="none"
+            stroke={color}
+            strokeWidth="2.2"
+          />
+          <line
+            x1="18"
+            y1="62"
+            x2="104"
+            y2="24"
+            stroke={color}
+            strokeOpacity="0.45"
+            strokeWidth="3"
+          />
           <line x1="18" y1="42" x2="98" y2="6" stroke="#f59e0b" strokeWidth="1.5" />
           <line x1="98" y1="6" x2="158" y2="6" stroke="#f59e0b" strokeWidth="1.5" />
         </svg>
@@ -84,18 +155,78 @@ const renderModuleGraphic = (id: ProModuleId, color: string) => {
       return (
         <svg viewBox="0 0 180 70" className="w-full h-16">
           <line x1="10" y1="60" x2="170" y2="60" stroke="#64748b" strokeWidth="2" />
-          <rect x="34" y="16" width="112" height="44" fill={color} fillOpacity="0.1" stroke={color} strokeWidth="1.8" />
-          <rect x="28" y="13" width="124" height="5" fill={color} fillOpacity="0.35" stroke={color} strokeWidth="1.2" />
-          <rect x="78" y="34" width="22" height="26" fill="#f59e0b" fillOpacity="0.22" stroke="#f59e0b" strokeWidth="1.3" />
-          <rect x="44" y="28" width="22" height="16" fill={color} fillOpacity="0.22" stroke={color} strokeWidth="1.2" />
-          <rect x="112" y="28" width="22" height="16" fill={color} fillOpacity="0.22" stroke={color} strokeWidth="1.2" />
+          <rect
+            x="34"
+            y="16"
+            width="112"
+            height="44"
+            fill={color}
+            fillOpacity="0.1"
+            stroke={color}
+            strokeWidth="1.8"
+          />
+          <rect
+            x="28"
+            y="13"
+            width="124"
+            height="5"
+            fill={color}
+            fillOpacity="0.35"
+            stroke={color}
+            strokeWidth="1.2"
+          />
+          <rect
+            x="78"
+            y="34"
+            width="22"
+            height="26"
+            fill="#f59e0b"
+            fillOpacity="0.22"
+            stroke="#f59e0b"
+            strokeWidth="1.3"
+          />
+          <rect
+            x="44"
+            y="28"
+            width="22"
+            height="16"
+            fill={color}
+            fillOpacity="0.22"
+            stroke={color}
+            strokeWidth="1.2"
+          />
+          <rect
+            x="112"
+            y="28"
+            width="22"
+            height="16"
+            fill={color}
+            fillOpacity="0.22"
+            stroke={color}
+            strokeWidth="1.2"
+          />
         </svg>
       );
     case 'mep-overlay':
       return (
         <svg viewBox="0 0 180 70" className="w-full h-16">
-          <rect x="16" y="10" width="148" height="50" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.4" />
-          <path d="M 32 34 Q 65 14 96 34 T 148 34" fill="none" stroke="#eab308" strokeDasharray="4 2" strokeWidth="1.6" />
+          <rect
+            x="16"
+            y="10"
+            width="148"
+            height="50"
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity="0.25"
+            strokeWidth="1.4"
+          />
+          <path
+            d="M 32 34 Q 65 14 96 34 T 148 34"
+            fill="none"
+            stroke="#eab308"
+            strokeDasharray="4 2"
+            strokeWidth="1.6"
+          />
           <line x1="28" y1="50" x2="150" y2="50" stroke="#06b6d4" strokeWidth="1.8" />
           <circle cx="32" cy="34" r="5" fill="#eab308" />
           <circle cx="96" cy="34" r="5" fill="#eab308" />
@@ -106,10 +237,45 @@ const renderModuleGraphic = (id: ProModuleId, color: string) => {
     case 'site-far':
       return (
         <svg viewBox="0 0 180 70" className="w-full h-16">
-          <rect x="16" y="6" width="148" height="12" fill="currentColor" fillOpacity="0.1" stroke="#64748b" strokeWidth="1" />
-          <line x1="16" y1="12" x2="164" y2="12" stroke="#f59e0b" strokeDasharray="6 4" strokeWidth="1.2" />
-          <rect x="34" y="22" width="112" height="42" fill="none" stroke="#ef4444" strokeWidth="1.6" />
-          <rect x="48" y="30" width="84" height="26" fill={color} fillOpacity="0.16" stroke={color} strokeDasharray="4 2" strokeWidth="1.4" />
+          <rect
+            x="16"
+            y="6"
+            width="148"
+            height="12"
+            fill="currentColor"
+            fillOpacity="0.1"
+            stroke="#64748b"
+            strokeWidth="1"
+          />
+          <line
+            x1="16"
+            y1="12"
+            x2="164"
+            y2="12"
+            stroke="#f59e0b"
+            strokeDasharray="6 4"
+            strokeWidth="1.2"
+          />
+          <rect
+            x="34"
+            y="22"
+            width="112"
+            height="42"
+            fill="none"
+            stroke="#ef4444"
+            strokeWidth="1.6"
+          />
+          <rect
+            x="48"
+            y="30"
+            width="84"
+            height="26"
+            fill={color}
+            fillOpacity="0.16"
+            stroke={color}
+            strokeDasharray="4 2"
+            strokeWidth="1.4"
+          />
         </svg>
       );
     case 'boq-schedule':
@@ -119,7 +285,15 @@ const renderModuleGraphic = (id: ProModuleId, color: string) => {
           <rect x="48" y="20" width="20" height="42" rx="3" fill="#ef4444" />
           <rect x="76" y="28" width="20" height="34" rx="3" fill="#f59e0b" />
           <rect x="104" y="44" width="20" height="18" rx="3" fill="#10b981" />
-          <circle cx="148" cy="38" r="18" fill="none" stroke={color} strokeWidth="6" strokeDasharray="72 45" />
+          <circle
+            cx="148"
+            cy="38"
+            r="18"
+            fill="none"
+            stroke={color}
+            strokeWidth="6"
+            strokeDasharray="72 45"
+          />
         </svg>
       );
   }
@@ -141,12 +315,22 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
   const isDark = theme === 'blueprint';
   const [isEditingName, setIsEditingName] = useState(false);
   const [projNameInput, setProjNameInput] = useState(project.name);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (isEditingName) {
+      nameInputRef.current?.focus();
+    }
+  }, [isEditingName]);
 
   // Compute live KPI metrics from single source of truth (matches FloorPlan, Site/FAR, BOQ)
   const kpis = useMemo(() => {
     const metrics = computeBuildingMetrics(project);
     const takeoff = computeBoqTakeoff(project);
-    const latestRev = project.gfcMeta.revisions[project.gfcMeta.revisions.length - 1] || { rev: 'R2', status: 'GFC' };
+    const latestRev = project.gfcMeta.revisions[project.gfcMeta.revisions.length - 1] || {
+      rev: 'R2',
+      status: 'GFC',
+    };
 
     return {
       numFloors: metrics.numFloors,
@@ -180,7 +364,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       id: 'floor-plan',
       title: '2D-to-3D Floor Plan Studio',
       badge: 'Interactive CAD',
-      description: 'Parametric room layout, wall thicknesses (230/115mm), door swings, window openings & real-time 3D extrusion.',
+      description:
+        'Parametric room layout, wall thicknesses (230/115mm), door swings, window openings & real-time 3D extrusion.',
       icon: Building2,
       color: '#38bdf8',
     },
@@ -188,7 +373,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       id: 'column-grid',
       title: 'Column Grid & RCC Detailing',
       badge: 'IS 456 Structural',
-      description: 'Center-line grid bubbles, bay spacing, plinth beams, rebar schedules & automated RCC cross-section detailing.',
+      description:
+        'Center-line grid bubbles, bay spacing, plinth beams, rebar schedules & automated RCC cross-section detailing.',
       icon: Grid,
       color: '#ef4444',
     },
@@ -196,7 +382,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       id: 'staircase',
       title: 'Staircase Designer',
       badge: 'Vertical Circulation',
-      description: 'Dog-legged, L-shaped & Open-well stairs. Auto-checks 2R+T comfort rule, headroom clearance (>2.1m) & waist slab section.',
+      description:
+        'Dog-legged, L-shaped & Open-well stairs. Auto-checks 2R+T comfort rule, headroom clearance (>2.1m) & waist slab section.',
       icon: Layers,
       color: '#fbbf24',
     },
@@ -204,7 +391,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       id: 'elevation-section',
       title: 'Elevation & Cross-Section',
       badge: 'CAD Material Hatch',
-      description: 'Front, Rear, Side Elevations & Section A-A cut. Features standard RL level markers (GL, PL, Sill, Lintel, Roof, Parapet).',
+      description:
+        'Front, Rear, Side Elevations & Section A-A cut. Features standard RL level markers (GL, PL, Sill, Lintel, Roof, Parapet).',
       icon: Maximize2,
       color: '#34d399',
     },
@@ -212,7 +400,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       id: 'mep-overlay',
       title: 'MEP Services Overlay',
       badge: 'BIM Integration',
-      description: 'Underlay floor plans with electrical lighting/DB runs, plumbing water supply & drainage slopes (1:60), and HVAC ducts.',
+      description:
+        'Underlay floor plans with electrical lighting/DB runs, plumbing water supply & drainage slopes (1:60), and HVAC ducts.',
       icon: Wind,
       color: '#a855f7',
     },
@@ -220,7 +409,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       id: 'site-far',
       title: 'Site Plan, Setbacks & FAR',
       badge: 'Municipal Bylaws',
-      description: 'Dimensioned site boundaries, road width, front/rear/side setbacks, buildable footprint, Ground Coverage % & FAR index.',
+      description:
+        'Dimensioned site boundaries, road width, front/rear/side setbacks, buildable footprint, Ground Coverage % & FAR index.',
       icon: Compass,
       color: '#f97316',
     },
@@ -228,7 +418,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       id: 'boq-schedule',
       title: 'Live BOQ & Joinery Schedule',
       badge: 'Costing & Takeoff',
-      description: 'Instant concrete m³, brick/block counts, plaster area, tile counts, steel tonnage, and tabular Door/Window joinery schedule.',
+      description:
+        'Instant concrete m³, brick/block counts, plaster area, tile counts, steel tonnage, and tabular Door/Window joinery schedule.',
       icon: FileSpreadsheet,
       color: '#06b6d4',
     },
@@ -261,21 +452,31 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               {isEditingName ? (
                 <div className="flex items-center gap-1">
                   <input
+                    ref={nameInputRef}
                     type="text"
+                    aria-label="Project name"
                     value={projNameInput}
                     onChange={(e) => setProjNameInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSaveProjectName()}
                     className="px-2 py-0.5 rounded-lg border border-current/25 bg-transparent text-sm font-bold glass-input"
-                    autoFocus
                   />
-                  <button onClick={handleSaveProjectName} className="p-1 rounded-full text-emerald-600 dark:text-emerald-400 cursor-pointer">
+                  <button
+                    onClick={handleSaveProjectName}
+                    className="p-1 rounded-full text-emerald-600 dark:text-emerald-400 cursor-pointer"
+                  >
                     <Check className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ) : (
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="font-bold text-sm sm:text-base tracking-tight truncate">{project.name}</span>
-                  <button onClick={() => setIsEditingName(true)} title="Rename project" className="opacity-45 hover:opacity-100 cursor-pointer shrink-0">
+                  <span className="font-bold text-sm sm:text-base tracking-tight truncate">
+                    {project.name}
+                  </span>
+                  <button
+                    onClick={() => setIsEditingName(true)}
+                    title="Rename project"
+                    className="opacity-45 hover:opacity-100 cursor-pointer shrink-0"
+                  >
                     <Edit2 className="w-3 h-3" />
                   </button>
                 </div>
@@ -294,7 +495,9 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
             <button
               onClick={() => onUpdateProject({ ...project, unitSystem: 'metric' })}
               className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
-                project.unitSystem === 'metric' ? 'glass-pill-active' : 'opacity-60 hover:opacity-100'
+                project.unitSystem === 'metric'
+                  ? 'glass-pill-active'
+                  : 'opacity-60 hover:opacity-100'
               }`}
             >
               Metric
@@ -302,7 +505,9 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
             <button
               onClick={() => onUpdateProject({ ...project, unitSystem: 'imperial' })}
               className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
-                project.unitSystem === 'imperial' ? 'glass-pill-active' : 'opacity-60 hover:opacity-100'
+                project.unitSystem === 'imperial'
+                  ? 'glass-pill-active'
+                  : 'opacity-60 hover:opacity-100'
               }`}
             >
               Imperial
@@ -332,7 +537,11 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
             title={isDark ? 'Switch to Paper (Light)' : 'Switch to Blueprint (Dark)'}
             className="w-8 h-8 rounded-full glass-pill flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer"
           >
-            {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-zinc-700" />}
+            {isDark ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-zinc-700" />
+            )}
           </button>
         </div>
       </header>
@@ -342,7 +551,9 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
         {/* KPI Strip */}
         <section className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Built-Up Area</span>
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+              Built-Up Area
+            </span>
             <div className="mt-2">
               <span className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--accent-hex)] font-cad-mono tabular-nums">
                 {formatArea(kpis.builtUpAreaSqM, project.unitSystem)}
@@ -356,7 +567,9 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Carpet Area</span>
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+              Carpet Area
+            </span>
             <div className="mt-2">
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums">
                 {formatArea(kpis.carpetAreaSqM, project.unitSystem)}
@@ -366,29 +579,38 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Site FAR Index</span>
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+              Site FAR Index
+            </span>
             <div className="mt-2">
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                 {kpis.achievedFar.toFixed(2)}
               </span>
               <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums">
-                Coverage: {kpis.coveragePct.toFixed(1)}% (Max {project.sitePlot.maxGroundCoveragePct}%)
+                Coverage: {kpis.coveragePct.toFixed(1)}% (Max{' '}
+                {project.sitePlot.maxGroundCoveragePct}%)
               </span>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Est. Concrete</span>
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+              Est. Concrete
+            </span>
             <div className="mt-2">
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums">
                 {formatVolume(kpis.totalConcreteCuM, project.unitSystem)}
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5">Footings + Columns + Slabs</span>
+              <span className="block text-[10px] opacity-55 mt-0.5">
+                Footings + Columns + Slabs
+              </span>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between col-span-2 md:col-span-1">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">Release Status</span>
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+              Release Status
+            </span>
             <div className="mt-2">
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono text-rose-600 dark:text-rose-400">
                 {kpis.latestRev.rev} ({kpis.latestRev.status})
@@ -402,14 +624,22 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight">Professional Drawing &amp; Engineering Studios</h2>
-              <p className="text-xs opacity-60">Complete architectural, structural, MEP, and estimation suites</p>
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight">
+                Professional Drawing &amp; Engineering Studios
+              </h2>
+              <p className="text-xs opacity-60">
+                Complete architectural, structural, MEP, and estimation suites
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 onClick={() => {
                   exportProjectAsDxf(project);
-                  onToast?.({ title: 'DXF exported', detail: `${project.name}.dxf`, tone: 'success' });
+                  onToast?.({
+                    title: 'DXF exported',
+                    detail: `${project.name}.dxf`,
+                    tone: 'success',
+                  });
                 }}
                 className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-current/30"
               >
@@ -419,7 +649,11 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <button
                 onClick={() => {
                   exportGfcSvgSheetFile(project, 'floor-plan');
-                  onToast?.({ title: 'GFC Sheet downloaded', detail: 'Floor plan ISO sheet (.svg)', tone: 'success' });
+                  onToast?.({
+                    title: 'GFC Sheet downloaded',
+                    detail: 'Floor plan ISO sheet (.svg)',
+                    tone: 'success',
+                  });
                 }}
                 className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-current/30"
               >
@@ -433,10 +667,11 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
             {PRO_MODULE_CARDS.map((card) => {
               const Icon = card.icon;
               return (
-                <div
+                <button
                   key={card.id}
+                  type="button"
                   onClick={() => onOpenModule(card.id)}
-                  className="p-5 rounded-3xl glass-card hover:border-[var(--accent-hex)] transition-all cursor-pointer group flex flex-col justify-between space-y-4 shadow-sm hover:shadow-xl"
+                  className="p-5 rounded-3xl glass-card hover:border-[var(--accent-hex)] transition-all cursor-pointer group flex flex-col justify-between space-y-4 shadow-sm hover:shadow-xl text-left w-full"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between">
@@ -465,11 +700,11 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-current/10 flex items-center justify-between text-xs font-semibold text-[var(--accent-hex)]">
+                  <div className="pt-2 border-t border-current/10 flex items-center justify-between text-xs font-semibold text-[var(--accent-hex)] w-full">
                     <span>Launch Studio</span>
                     <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
