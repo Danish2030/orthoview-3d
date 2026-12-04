@@ -13,6 +13,7 @@ import { DEFAULT_TITLE_BLOCK_OPTIONS, DEFAULT_LINE_COLORS } from '../types/index
 import { triggerBlobDownload } from '../core/download';
 import { buildAsciiStl } from '../core/stlWriter';
 import { escapeXml } from '../core/svgPrimitives';
+import { runStlExportAsync } from './exportWorkerClient';
 
 export type ExportFormat = 'png' | 'pdf' | 'dxf' | 'svg' | 'stl';
 
@@ -75,7 +76,10 @@ export function checkIsSlottedCylinder(solidName: string, dimensions: SolidDimen
   return (
     nameLower.includes('slotted cylinder') ||
     (nameLower.includes('cylinder') && nameLower.includes('bracket')) ||
-    (dimensions.length === 140 && dimensions.width === 50 && dimensions.height === 50 && nameLower.includes('cylinder'))
+    (dimensions.length === 140 &&
+      dimensions.width === 50 &&
+      dimensions.height === 50 &&
+      nameLower.includes('cylinder'))
   );
 }
 
@@ -84,8 +88,12 @@ export function checkIsSteppedTBlock(solidName: string, dimensions: SolidDimensi
   return (
     nameLower.includes('stepped-t-block') ||
     nameLower.includes('stepped t-block') ||
-    (nameLower.includes('t-block') && (nameLower.includes('groove') || nameLower.includes('r10'))) ||
-    (Math.round(dimensions.length) === 40 && Math.round(dimensions.width) === 50 && Math.round(dimensions.height) === 30 && nameLower.includes('t-block'))
+    (nameLower.includes('t-block') &&
+      (nameLower.includes('groove') || nameLower.includes('r10'))) ||
+    (Math.round(dimensions.length) === 40 &&
+      Math.round(dimensions.width) === 50 &&
+      Math.round(dimensions.height) === 30 &&
+      nameLower.includes('t-block'))
   );
 }
 
@@ -98,15 +106,15 @@ export function hexToAci(hex: string): number {
 
   // Standard AutoCAD Color Index (ACI) palette reference
   const aciPalette: { aci: number; r: number; g: number; b: number }[] = [
-    { aci: 1, r: 255, g: 0, b: 0 },       // Red
-    { aci: 2, r: 255, g: 255, b: 0 },     // Yellow
-    { aci: 3, r: 0, g: 255, b: 0 },       // Green
-    { aci: 4, r: 0, g: 255, b: 255 },     // Cyan
-    { aci: 5, r: 0, g: 0, b: 255 },       // Blue
-    { aci: 6, r: 255, g: 0, b: 255 },     // Magenta / Purple
-    { aci: 7, r: 0, g: 0, b: 0 },         // Black / White
-    { aci: 8, r: 128, g: 128, b: 128 },   // Gray
-    { aci: 9, r: 192, g: 192, b: 192 },   // Light Gray
+    { aci: 1, r: 255, g: 0, b: 0 }, // Red
+    { aci: 2, r: 255, g: 255, b: 0 }, // Yellow
+    { aci: 3, r: 0, g: 255, b: 0 }, // Green
+    { aci: 4, r: 0, g: 255, b: 255 }, // Cyan
+    { aci: 5, r: 0, g: 0, b: 255 }, // Blue
+    { aci: 6, r: 255, g: 0, b: 255 }, // Magenta / Purple
+    { aci: 7, r: 0, g: 0, b: 0 }, // Black / White
+    { aci: 8, r: 128, g: 128, b: 128 }, // Gray
+    { aci: 9, r: 192, g: 192, b: 192 }, // Light Gray
   ];
 
   let bestAci = 7;
@@ -448,8 +456,16 @@ function projectGeometryView(
     for (let i = 0; i < arcSteps; i++) {
       const th1 = -thetaMax + (2 * thetaMax * i) / arcSteps;
       const th2 = -thetaMax + (2 * thetaMax * (i + 1)) / arcSteps;
-      const p1 = new THREE.Vector3(rBoss * Math.cos(th1), yBaseTop, rBoss * Math.sin(th1)).applyMatrix4(rotMat);
-      const p2 = new THREE.Vector3(rBoss * Math.cos(th2), yBaseTop, rBoss * Math.sin(th2)).applyMatrix4(rotMat);
+      const p1 = new THREE.Vector3(
+        rBoss * Math.cos(th1),
+        yBaseTop,
+        rBoss * Math.sin(th1)
+      ).applyMatrix4(rotMat);
+      const p2 = new THREE.Vector3(
+        rBoss * Math.cos(th2),
+        yBaseTop,
+        rBoss * Math.sin(th2)
+      ).applyMatrix4(rotMat);
       candidateEdges.push({ p1, p2 });
     }
 
@@ -457,8 +473,16 @@ function projectGeometryView(
     for (let i = 0; i < arcSteps; i++) {
       const th1 = -thetaMax + (2 * thetaMax * i) / arcSteps;
       const th2 = -thetaMax + (2 * thetaMax * (i + 1)) / arcSteps;
-      const p1 = new THREE.Vector3(-rBoss * Math.cos(th1), yBaseTop, rBoss * Math.sin(th1)).applyMatrix4(rotMat);
-      const p2 = new THREE.Vector3(-rBoss * Math.cos(th2), yBaseTop, rBoss * Math.sin(th2)).applyMatrix4(rotMat);
+      const p1 = new THREE.Vector3(
+        -rBoss * Math.cos(th1),
+        yBaseTop,
+        rBoss * Math.sin(th1)
+      ).applyMatrix4(rotMat);
+      const p2 = new THREE.Vector3(
+        -rBoss * Math.cos(th2),
+        yBaseTop,
+        rBoss * Math.sin(th2)
+      ).applyMatrix4(rotMat);
       candidateEdges.push({ p1, p2 });
     }
 
@@ -541,7 +565,12 @@ function projectGeometryView(
   const isPointBehindMesh = (px: number, py: number, pz: number): boolean => {
     for (let j = 0; j < frontTris2D.length; j++) {
       const tri = frontTris2D[j];
-      if (px < tri.minX - 0.05 || px > tri.maxX + 0.05 || py < tri.minY - 0.05 || py > tri.maxY + 0.05) {
+      if (
+        px < tri.minX - 0.05 ||
+        px > tri.maxX + 0.05 ||
+        py < tri.minY - 0.05 ||
+        py > tri.maxY + 0.05
+      ) {
         continue;
       }
       if (pz > tri.maxZ + 0.1) continue;
@@ -949,13 +978,17 @@ export function buildAutoCADSheetSVG(params: SheetExportParams): string {
 
   // Left Side View dimensions: snap '50' strictly to base plate walls (never outer Ø64 cylinder)
   const svMidX = (sv.bounds.left + sv.bounds.right) / 2;
-  const svBaseSpan = isSlottedCylinder ? dimensions.width * unitPx : (sv.bounds.right - sv.bounds.left);
+  const svBaseSpan = isSlottedCylinder
+    ? dimensions.width * unitPx
+    : sv.bounds.right - sv.bounds.left;
   const svBaseLeft = svMidX - svBaseSpan / 2;
   const svBaseRight = svMidX + svBaseSpan / 2;
 
   // Top View dimensions: snap '50' strictly to base plate walls
   const tvMidY = (tv.bounds.top + tv.bounds.bottom) / 2;
-  const tvBaseSpan = isSlottedCylinder ? dimensions.width * unitPx : (tv.bounds.bottom - tv.bounds.top);
+  const tvBaseSpan = isSlottedCylinder
+    ? dimensions.width * unitPx
+    : tv.bounds.bottom - tv.bounds.top;
   const tvBaseTop = tvMidY - tvBaseSpan / 2;
   const tvBaseBottom = tvMidY + tvBaseSpan / 2;
 
@@ -966,12 +999,24 @@ export function buildAutoCADSheetSVG(params: SheetExportParams): string {
 
     // 1. Base plate thickness 10 mm vertical dimension on left of Front View
     const baseThickPx = 10 * unitPx;
-    const baseDimSvg = drawVertDim(fv.bounds.bottom - baseThickPx, fv.bounds.bottom, fv.bounds.left, -26, '10');
+    const baseDimSvg = drawVertDim(
+      fv.bounds.bottom - baseThickPx,
+      fv.bounds.bottom,
+      fv.bounds.left,
+      -26,
+      '10'
+    );
 
     // 2. Blind hole depth 24 mm vertical dimension in Front View (clean, not crossing solid lines)
     const holeDepthPx = 24 * unitPx;
     const r64Px = 32 * unitPx;
-    const holeDepthSvg = drawVertDim(fv.bounds.top, fv.bounds.top + holeDepthPx, fvMidX + r64Px, 22, '24');
+    const holeDepthSvg = drawVertDim(
+      fv.bounds.top,
+      fv.bounds.top + holeDepthPx,
+      fvMidX + r64Px,
+      22,
+      '24'
+    );
 
     // 3. Circular callout Ø64 on Top View outer circle
     const angle64 = (38 * Math.PI) / 180;
@@ -1000,11 +1045,23 @@ export function buildAutoCADSheetSVG(params: SheetExportParams): string {
 
     // 5. Slot depth 30 mm horizontal dimension below Top View
     const slotDepthPx = 30 * unitPx;
-    const slotDimSvg = drawHorizDim(tv.bounds.left, tv.bounds.left + slotDepthPx, tv.bounds.bottom, 26, '30');
+    const slotDimSvg = drawHorizDim(
+      tv.bounds.left,
+      tv.bounds.left + slotDepthPx,
+      tv.bounds.bottom,
+      26,
+      '30'
+    );
 
     // 6. End finger width 15 mm vertical dimension on left of Top View
     const fingerWidthPx = 15 * unitPx;
-    const fingerDimSvg = drawVertDim(tvBaseBottom - fingerWidthPx, tvBaseBottom, tv.bounds.left, -26, '15');
+    const fingerDimSvg = drawVertDim(
+      tvBaseBottom - fingerWidthPx,
+      tvBaseBottom,
+      tv.bounds.left,
+      -26,
+      '15'
+    );
 
     extraCalloutsSvg = `
       ${baseDimSvg}
@@ -1450,7 +1507,14 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
     'ENTITIES',
   ];
 
-  const addLine = (x1: number, y1: number, x2: number, y2: number, layer = 'VISIBLE', linetype?: string) => {
+  const addLine = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    layer = 'VISIBLE',
+    linetype?: string
+  ) => {
     lines.push('0', 'LINE', '8', layer);
     if (linetype) {
       lines.push('6', linetype);
@@ -1522,12 +1586,40 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
   // Centerlines (DXF layer CENTER, strictly 2.5 mm beyond geometry bounds)
   const dxfOvershoot = 2.5;
   // FV centerline
-  addLine(cxLeft, fv.bounds.top - dxfOvershoot, cxLeft, fv.bounds.bottom + dxfOvershoot, 'CENTER', 'CENTER');
+  addLine(
+    cxLeft,
+    fv.bounds.top - dxfOvershoot,
+    cxLeft,
+    fv.bounds.bottom + dxfOvershoot,
+    'CENTER',
+    'CENTER'
+  );
   // SV centerline
-  addLine(cxRight, sv.bounds.top - dxfOvershoot, cxRight, sv.bounds.bottom + dxfOvershoot, 'CENTER', 'CENTER');
+  addLine(
+    cxRight,
+    sv.bounds.top - dxfOvershoot,
+    cxRight,
+    sv.bounds.bottom + dxfOvershoot,
+    'CENTER',
+    'CENTER'
+  );
   // TV centerlines
-  addLine(tv.bounds.left - dxfOvershoot, cyBottom, tv.bounds.right + dxfOvershoot, cyBottom, 'CENTER', 'CENTER');
-  addLine(cxLeft, tv.bounds.top - dxfOvershoot, cxLeft, tv.bounds.bottom + dxfOvershoot, 'CENTER', 'CENTER');
+  addLine(
+    tv.bounds.left - dxfOvershoot,
+    cyBottom,
+    tv.bounds.right + dxfOvershoot,
+    cyBottom,
+    'CENTER',
+    'CENTER'
+  );
+  addLine(
+    cxLeft,
+    tv.bounds.top - dxfOvershoot,
+    cxLeft,
+    tv.bounds.bottom + dxfOvershoot,
+    'CENTER',
+    'CENTER'
+  );
 
   // View Titles
   addText(W * 0.2, H * 0.91, 4.5, 'FRONT VIEW');
@@ -1538,7 +1630,12 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
 
   if (tbOpts.showUnitsNote) {
     const noteY = isTbEnabled ? 62 : 14;
-    addText(W - 140, noteY, 3.5, `All dimensions are in mm (${dimensions.length}x${dimensions.width}x${dimensions.height})`);
+    addText(
+      W - 140,
+      noteY,
+      3.5,
+      `All dimensions are in mm (${dimensions.length}x${dimensions.width}x${dimensions.height})`
+    );
   }
 
   // College Lab Title Block (DXF coordinates: Y=0 is bottom)
@@ -1583,8 +1680,34 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
       addLine(tbX + 136, tbY + 3, tbX + 136, tbY + 17, 'TITLEBLOCK');
       addLine(tbX + 136, tbY + 17, tbX + 120, tbY + 14, 'TITLEBLOCK');
       addLine(tbX + 120, tbY + 14, tbX + 120, tbY + 6, 'TITLEBLOCK');
-      lines.push('0', 'CIRCLE', '8', 'TITLEBLOCK', '10', (tbX + 151).toFixed(2), '20', (tbY + 10).toFixed(2), '30', '0.0', '40', '6.5');
-      lines.push('0', 'CIRCLE', '8', 'TITLEBLOCK', '10', (tbX + 151).toFixed(2), '20', (tbY + 10).toFixed(2), '30', '0.0', '40', '3.2');
+      lines.push(
+        '0',
+        'CIRCLE',
+        '8',
+        'TITLEBLOCK',
+        '10',
+        (tbX + 151).toFixed(2),
+        '20',
+        (tbY + 10).toFixed(2),
+        '30',
+        '0.0',
+        '40',
+        '6.5'
+      );
+      lines.push(
+        '0',
+        'CIRCLE',
+        '8',
+        'TITLEBLOCK',
+        '10',
+        (tbX + 151).toFixed(2),
+        '20',
+        (tbY + 10).toFixed(2),
+        '30',
+        '0.0',
+        '40',
+        '3.2'
+      );
     }
   }
 
@@ -1613,7 +1736,7 @@ export async function exportSheetInFormat(
   }
 
   if (format === 'stl') {
-    const stl = buildSTL(params.geometry, params.solidName);
+    const stl = await runStlExportAsync(params.geometry, params.solidName);
     triggerBlobDownload(new Blob([stl], { type: 'model/stl' }), `${baseFilename}.stl`);
     return;
   }
@@ -1621,7 +1744,10 @@ export async function exportSheetInFormat(
   const svgStr = buildAutoCADSheetSVG(params);
 
   if (format === 'svg') {
-    triggerBlobDownload(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), `${baseFilename}.svg`);
+    triggerBlobDownload(
+      new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }),
+      `${baseFilename}.svg`
+    );
     return;
   }
 
@@ -1646,7 +1772,10 @@ export async function exportSheetInFormat(
       win.document.close();
     } else {
       // Fallback if pop-up blocked: download SVG
-      triggerBlobDownload(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), `${baseFilename}.svg`);
+      triggerBlobDownload(
+        new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }),
+        `${baseFilename}.svg`
+      );
     }
     return;
   }

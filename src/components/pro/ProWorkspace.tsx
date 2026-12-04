@@ -32,12 +32,8 @@ import {
   ThemeMode,
 } from '../../types';
 import { AccentId, ACCENT_THEMES } from '../../utils/accentTheme';
-import {
-  exportProjectAsDxf,
-  exportGfcSvgSheetFile,
-  exportBoqAsCsv,
-  printGfcSheet,
-} from '../../utils/proExport';
+import { exportGfcSvgSheetFile, printGfcSheet } from '../../utils/proExport';
+import { exportProjectAsDxfAsync, exportBoqAsCsvAsync } from '../../utils/exportWorkerClient';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { StudioSkeleton } from '../StudioSkeleton';
 import { ToastItem } from '../ToastHost';
@@ -121,6 +117,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
   const [isLayerMenuOpen, setIsLayerMenuOpen] = useState(false);
   const [isSheetSettingsOpen, setIsSheetSettingsOpen] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [isExportingPro, setIsExportingPro] = useState(false);
 
   if (initialModule !== prevInitialModule) {
     setPrevInitialModule(initialModule);
@@ -429,15 +426,18 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
           <div className="relative">
             <button
               type="button"
+              disabled={isExportingPro}
               onClick={() => {
                 setIsExportMenuOpen(!isExportMenuOpen);
                 setIsLayerMenuOpen(false);
                 setIsSheetSettingsOpen(false);
               }}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'}`}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm disabled:opacity-60 ${isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'}`}
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export</span>
+              <span className="hidden sm:inline">
+                {isExportingPro ? 'Generating...' : 'Export'}
+              </span>
             </button>
 
             {/* Export Options Menu */}
@@ -452,16 +452,28 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    exportProjectAsDxf(project);
+                  disabled={isExportingPro}
+                  onClick={async () => {
+                    setIsExportingPro(true);
                     setIsExportMenuOpen(false);
-                    onToast?.({
-                      title: 'AutoCAD .DXF exported',
-                      detail: `${project.name}.dxf`,
-                      tone: 'success',
-                    });
+                    try {
+                      await exportProjectAsDxfAsync(project);
+                      onToast?.({
+                        title: 'AutoCAD .DXF exported',
+                        detail: `${project.name}.dxf`,
+                        tone: 'success',
+                      });
+                    } catch (err) {
+                      onToast?.({
+                        title: 'DXF export failed',
+                        detail: String(err),
+                        tone: 'warning',
+                      });
+                    } finally {
+                      setIsExportingPro(false);
+                    }
                   }}
-                  className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60 ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
                   }`}
                 >
@@ -496,16 +508,28 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    exportBoqAsCsv(project);
+                  disabled={isExportingPro}
+                  onClick={async () => {
+                    setIsExportingPro(true);
                     setIsExportMenuOpen(false);
-                    onToast?.({
-                      title: 'BOQ CSV exported',
-                      detail: 'Includes joinery & rates',
-                      tone: 'success',
-                    });
+                    try {
+                      await exportBoqAsCsvAsync(project);
+                      onToast?.({
+                        title: 'BOQ CSV exported',
+                        detail: 'Includes joinery & rates',
+                        tone: 'success',
+                      });
+                    } catch (err) {
+                      onToast?.({
+                        title: 'BOQ export failed',
+                        detail: String(err),
+                        tone: 'warning',
+                      });
+                    } finally {
+                      setIsExportingPro(false);
+                    }
                   }}
-                  className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  className={`w-full px-2.5 py-2 rounded-xl text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60 ${
                     isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'
                   }`}
                 >

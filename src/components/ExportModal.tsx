@@ -87,7 +87,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       titleBlockMeta,
       titleBlockOptions,
     });
-  }, [isOpen, geometry, solidName, dimensions, rotation, sideViewMode, titleBlockMeta, titleBlockOptions]);
+  }, [
+    isOpen,
+    geometry,
+    solidName,
+    dimensions,
+    rotation,
+    sideViewMode,
+    titleBlockMeta,
+    titleBlockOptions,
+  ]);
 
   if (!isOpen) return null;
 
@@ -104,7 +113,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         titleBlockOptions,
       });
       setDownloadedFormat(format);
-      onToast?.({ title: `Exported .${format.toUpperCase()} sheet`, detail: solidName, tone: 'success' });
+      onToast?.({
+        title: `Exported .${format.toUpperCase()} sheet`,
+        detail: solidName,
+        tone: 'success',
+      });
       setTimeout(() => setDownloadedFormat(null), 2200);
     } catch (err) {
       console.error('Export failed:', err);
@@ -153,10 +166,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     { key: 'visible', label: 'Visible Outlines', desc: 'Solid feature outlines (FV, SV, TV)' },
     { key: 'hidden', label: 'Hidden Lines', desc: 'Dashed interior & occluded edges' },
     { key: 'centerline', label: 'Centerlines', desc: 'Dash-dot symmetry & hole axes' },
-    { key: 'dimensions', label: 'Dimensions & Text', desc: 'Dimension lines, arrows, callouts & numbers' },
+    {
+      key: 'dimensions',
+      label: 'Dimensions & Text',
+      desc: 'Dimension lines, arrows, callouts & numbers',
+    },
     { key: 'isometric', label: 'Isometric View', desc: 'Quadrant 4 3D pictorial outline' },
-    { key: 'border', label: 'Border & Title Block', desc: 'A3 sheet border rect & College Title Block' },
-    { key: 'dividers', label: 'Quadrant Dividers', desc: 'Central crosshair lines separating quadrants' },
+    {
+      key: 'border',
+      label: 'Border & Title Block',
+      desc: 'A3 sheet border rect & College Title Block',
+    },
+    {
+      key: 'dividers',
+      label: 'Quadrant Dividers',
+      desc: 'Central crosshair lines separating quadrants',
+    },
   ];
 
   const handleToggleField = (field: keyof TitleBlockFieldsConfig) => {
@@ -258,7 +283,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 Export AutoCAD Drawing Sheet &amp; CAD Formats
               </h2>
               <p className="text-[11px] opacity-60">
-                Customize your lab title block, preview the live A3 sheet, and download in vector CAD formats
+                Customize your lab title block, preview the live A3 sheet, and download in vector
+                CAD formats
               </p>
             </div>
           </div>
@@ -283,13 +309,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <div
               className="w-full rounded-2xl border border-black/15 bg-white p-2 shadow-inner overflow-hidden"
               dangerouslySetInnerHTML={{
-                __html: previewSvg.replace('<svg ', '<svg style="width:100%;height:auto;display:block;" '),
+                __html: previewSvg.replace(
+                  '<svg ',
+                  '<svg style="width:100%;height:auto;display:block;" '
+                ),
               }}
             />
             <div className="p-3 rounded-2xl glass-card text-[11px] opacity-75 flex items-start gap-2">
               <Info className="w-4 h-4 shrink-0 mt-0.5 opacity-75" />
               <span>
-                <strong>Need a .DWG file?</strong> Download <strong>.DXF</strong> (Autodesk&apos;s open CAD format). It opens directly in AutoCAD with complete 2D layers—just hit <em>File → Save As → .dwg</em>.
+                <strong>Need a .DWG file?</strong> Download <strong>.DXF</strong> (Autodesk&apos;s
+                open CAD format). It opens directly in AutoCAD with complete 2D layers—just hit{' '}
+                <em>File → Save As → .dwg</em>.
               </span>
             </div>
           </div>
@@ -302,7 +333,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <SlidersHorizontal className="w-4 h-4 opacity-75" />
                 <div>
                   <span className="text-xs font-semibold block">Quadrant Divider Lines</span>
-                  <span className="text-[10px] opacity-55">Line style separating the 4 drawing views</span>
+                  <span className="text-[10px] opacity-55">
+                    Line style separating the 4 drawing views
+                  </span>
                 </div>
               </div>
               <div className="flex items-center rounded-xl bg-current/10 p-0.5 border border-current/10">
@@ -339,14 +372,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   <Palette className="w-4 h-4 opacity-75" />
                   <div>
                     <span className="text-xs font-semibold block">Line Colors &amp; Palette</span>
-                    <span className="text-[10px] opacity-55">Customize per-line colors for AutoCAD SVG &amp; DXF layers</span>
+                    <span className="text-[10px] opacity-55">
+                      Customize per-line colors for AutoCAD SVG &amp; DXF layers
+                    </span>
                   </div>
                 </div>
                 <button
                   type="button"
                   className="p-1 rounded-lg opacity-60 hover:opacity-100 transition-opacity"
                 >
-                  {showColorPicker ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  {showColorPicker ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
                 </button>
               </div>
 
@@ -375,12 +414,26 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                                 : 'border-current/10 bg-current/5 opacity-75 hover:opacity-100'
                             }`}
                           >
-                            <span className="text-[11px] block truncate font-medium">{preset.name}</span>
+                            <span className="text-[11px] block truncate font-medium">
+                              {preset.name}
+                            </span>
                             <div className="flex items-center gap-1 mt-1">
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: preset.colors.visible }} />
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: preset.colors.hidden }} />
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: preset.colors.centerline }} />
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: preset.colors.dimensions }} />
+                              <span
+                                className="w-2.5 h-2.5 rounded-full"
+                                style={{ backgroundColor: preset.colors.visible }}
+                              />
+                              <span
+                                className="w-2.5 h-2.5 rounded-full"
+                                style={{ backgroundColor: preset.colors.hidden }}
+                              />
+                              <span
+                                className="w-2.5 h-2.5 rounded-full"
+                                style={{ backgroundColor: preset.colors.centerline }}
+                              />
+                              <span
+                                className="w-2.5 h-2.5 rounded-full"
+                                style={{ backgroundColor: preset.colors.dimensions }}
+                              />
                             </div>
                           </button>
                         );
@@ -400,8 +453,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           className="p-2 rounded-xl bg-current/[0.03] border border-current/10 flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
-                            <span className="text-[11px] font-medium block truncate">{cat.label}</span>
-                            <span className="text-[9px] opacity-50 block truncate font-mono">{activeColors[cat.key]}</span>
+                            <span className="text-[11px] font-medium block truncate">
+                              {cat.label}
+                            </span>
+                            <span className="text-[9px] opacity-50 block truncate font-mono">
+                              {activeColors[cat.key]}
+                            </span>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             {/* Color picker input swatch */}
@@ -538,7 +595,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
                       {titleBlockOptions.fields.className && (
                         <div>
-                          <span className="text-[10px] opacity-60 block mb-0.5">Class / Branch</span>
+                          <span className="text-[10px] opacity-60 block mb-0.5">
+                            Class / Branch
+                          </span>
                           <input
                             type="text"
                             value={titleBlockMeta.className}
@@ -590,7 +649,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
                       {titleBlockOptions.fields.grade && (
                         <div>
-                          <span className="text-[10px] opacity-60 block mb-0.5">Grade (Optional)</span>
+                          <span className="text-[10px] opacity-60 block mb-0.5">
+                            Grade (Optional)
+                          </span>
                           <input
                             type="text"
                             value={titleBlockMeta.grade}
@@ -654,7 +715,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                               {fmt.badge}
                             </span>
                           </div>
-                          <p className="text-[11px] opacity-60 mt-0.5 leading-snug">{fmt.subtitle}</p>
+                          <p className="text-[11px] opacity-60 mt-0.5 leading-snug">
+                            {fmt.subtitle}
+                          </p>
                         </div>
                       </div>
 
@@ -667,7 +730,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         ) : (
                           <span className="px-3 py-1.5 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1">
                             <Download className="w-3 h-3" />
-                            {isBusy ? '...' : 'Save'}
+                            {isBusy ? 'Generating...' : 'Save'}
                           </span>
                         )}
                       </div>

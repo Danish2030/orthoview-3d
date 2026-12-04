@@ -1,11 +1,7 @@
-import { computeBoqTakeoff, exportBoqAsCsv, printGfcSheet, buildGfcSheetSvg } from '../../utils/proExport';
+import { computeBoqTakeoff, printGfcSheet, buildGfcSheetSvg } from '../../utils/proExport';
+import { exportBoqAsCsvAsync } from '../../utils/exportWorkerClient';
 import React, { useState, useMemo } from 'react';
-import {
-  Download,
-  Printer,
-  Sliders,
-  X,
-} from 'lucide-react';
+import { Download, Printer, Sliders, X } from 'lucide-react';
 import { BoqSettings, CadLayerId, ProProjectState } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId } from '../../utils/accentTheme';
@@ -31,6 +27,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
   const settings = project.boqSettings;
   const [activeTab, setActiveTab] = useState<'boq' | 'joinery' | 'finishes'>('boq');
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
 
   const handleUpdateSettings = (updated: BoqSettings) => {
     onUpdateProject({ ...project, boqSettings: updated });
@@ -65,7 +62,10 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
 
   // Joinery list
   const joineryList = useMemo(() => {
-    const map = new Map<string, { width: number; height: number; sill: number; count: number; desc: string }>();
+    const map = new Map<
+      string,
+      { width: number; height: number; sill: number; count: number; desc: string }
+    >();
 
     for (const r of project.rooms) {
       for (const d of r.doors) {
@@ -198,11 +198,22 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
           {/* Export Action Buttons */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
-              onClick={() => exportBoqAsCsv(project, takeoff.rows)}
-              className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 hover:text-[var(--accent-hex)] cursor-pointer"
+              type="button"
+              disabled={isExportingCsv}
+              onClick={async () => {
+                setIsExportingCsv(true);
+                try {
+                  await exportBoqAsCsvAsync(project, takeoff.rows);
+                } finally {
+                  setIsExportingCsv(false);
+                }
+              }}
+              className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 hover:text-[var(--accent-hex)] cursor-pointer disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export CSV</span>
+              <span className="hidden sm:inline">
+                {isExportingCsv ? 'Generating...' : 'Export CSV'}
+              </span>
             </button>
             <button
               onClick={handlePrintSheet}
@@ -229,8 +240,12 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
             <div className="max-w-4xl mx-auto space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-bold tracking-tight">Bill of Quantities (Material Estimate)</h3>
-                  <p className="text-xs opacity-60">Computed live from active architectural &amp; structural model</p>
+                  <h3 className="text-base font-bold tracking-tight">
+                    Bill of Quantities (Material Estimate)
+                  </h3>
+                  <p className="text-xs opacity-60">
+                    Computed live from active architectural &amp; structural model
+                  </p>
                 </div>
                 <div className="text-right">
                   <span className="text-[11px] opacity-60 block">Estimated Budget</span>
@@ -243,15 +258,27 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
               {/* Visual Cost & Material Breakdown Graphic */}
               <div className="p-4 rounded-2xl border border-current/15 glass-card space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold uppercase tracking-wider opacity-70">Cost Distribution Breakdown</span>
-                  <span className="font-cad-mono opacity-65 tabular-nums">{takeoff.rows.length} Work Packages</span>
+                  <span className="font-bold uppercase tracking-wider opacity-70">
+                    Cost Distribution Breakdown
+                  </span>
+                  <span className="font-cad-mono opacity-65 tabular-nums">
+                    {takeoff.rows.length} Work Packages
+                  </span>
                 </div>
 
                 {/* Stacked Proportional Cost Bar */}
                 <div className="w-full h-4 rounded-full overflow-hidden flex bg-current/10">
                   {takeoff.rows.map((row, idx) => {
-                    const pct = takeoff.grandTotal > 0 ? (row.amount / takeoff.grandTotal) * 100 : 0;
-                    const palette = ['#38bdf8', '#ef4444', '#f59e0b', '#10b981', '#a855f7', '#ec4899'];
+                    const pct =
+                      takeoff.grandTotal > 0 ? (row.amount / takeoff.grandTotal) * 100 : 0;
+                    const palette = [
+                      '#38bdf8',
+                      '#ef4444',
+                      '#f59e0b',
+                      '#10b981',
+                      '#a855f7',
+                      '#ec4899',
+                    ];
                     return (
                       <div
                         key={`bar-${row.itemNo}`}
@@ -266,16 +293,32 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 {/* Legend Pills with Percentages */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
                   {takeoff.rows.map((row, idx) => {
-                    const pct = takeoff.grandTotal > 0 ? (row.amount / takeoff.grandTotal) * 100 : 0;
-                    const palette = ['#38bdf8', '#ef4444', '#f59e0b', '#10b981', '#a855f7', '#ec4899'];
+                    const pct =
+                      takeoff.grandTotal > 0 ? (row.amount / takeoff.grandTotal) * 100 : 0;
+                    const palette = [
+                      '#38bdf8',
+                      '#ef4444',
+                      '#f59e0b',
+                      '#10b981',
+                      '#a855f7',
+                      '#ec4899',
+                    ];
                     const shortName = row.desc.split(' ')[0] + ' ' + (row.desc.split(' ')[1] || '');
                     return (
-                      <div key={`leg-${row.itemNo}`} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-current/[0.03] border border-current/10">
+                      <div
+                        key={`leg-${row.itemNo}`}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-current/[0.03] border border-current/10"
+                      >
                         <span className="flex items-center gap-1.5 truncate">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: palette[idx % palette.length] }} />
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: palette[idx % palette.length] }}
+                          />
                           <span className="truncate font-medium">{shortName}</span>
                         </span>
-                        <span className="font-cad-mono font-bold tabular-nums">{pct.toFixed(0)}%</span>
+                        <span className="font-cad-mono font-bold tabular-nums">
+                          {pct.toFixed(0)}%
+                        </span>
                       </div>
                     );
                   })}
@@ -284,7 +327,9 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
 
               <div className="rounded-2xl border border-current/15 overflow-x-auto">
                 <table className="w-full text-left text-xs min-w-[600px]">
-                  <thead className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}>
+                  <thead
+                    className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}
+                  >
                     <tr className="border-b border-current/10 text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase">
                       <th className="p-3 w-16">Item</th>
                       <th className="p-3">Description of Work</th>
@@ -296,17 +341,29 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                   </thead>
                   <tbody className="divide-y divide-current/10">
                     {displayRows.map((row, idx) => (
-                      <tr key={row.itemNo} className={`hover:bg-current/[0.04] transition-colors ${idx % 2 === 1 ? 'bg-current/[0.015]' : ''}`}>
+                      <tr
+                        key={row.itemNo}
+                        className={`hover:bg-current/[0.04] transition-colors ${idx % 2 === 1 ? 'bg-current/[0.015]' : ''}`}
+                      >
                         <td className="p-3 font-cad-mono font-bold opacity-60">{row.itemNo}</td>
                         <td className="p-3 font-medium leading-relaxed">{row.desc}</td>
                         <td className="p-3 text-center opacity-75">{row.unit}</td>
-                        <td className="p-3 text-right font-cad-mono font-bold tabular-nums">{row.qty.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</td>
-                        <td className="p-3 text-right font-cad-mono opacity-80 tabular-nums">₹{row.rate}</td>
-                        <td className="p-3 text-right font-cad-mono font-bold tabular-nums">₹{row.amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                        <td className="p-3 text-right font-cad-mono font-bold tabular-nums">
+                          {row.qty.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+                        </td>
+                        <td className="p-3 text-right font-cad-mono opacity-80 tabular-nums">
+                          ₹{row.rate}
+                        </td>
+                        <td className="p-3 text-right font-cad-mono font-bold tabular-nums">
+                          ₹{row.amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                        </td>
                       </tr>
                     ))}
                     <tr className={isDark ? 'bg-zinc-900/60 font-bold' : 'bg-slate-100 font-bold'}>
-                      <td colSpan={5} className="p-3 text-right uppercase tracking-wider text-[11px]">
+                      <td
+                        colSpan={5}
+                        className="p-3 text-right uppercase tracking-wider text-[11px]"
+                      >
                         Grand Total (Excluding Taxes):
                       </td>
                       <td className="p-3 text-right font-cad-mono text-sm text-[var(--accent-hex)] tabular-nums">
@@ -323,13 +380,19 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
           {activeTab === 'joinery' && (
             <div className="max-w-4xl mx-auto space-y-4">
               <div>
-                <h3 className="text-base font-bold tracking-tight">Door &amp; Window Joinery Schedule</h3>
-                <p className="text-xs opacity-60">Architectural opening dimensions, sill heights, and material specs</p>
+                <h3 className="text-base font-bold tracking-tight">
+                  Door &amp; Window Joinery Schedule
+                </h3>
+                <p className="text-xs opacity-60">
+                  Architectural opening dimensions, sill heights, and material specs
+                </p>
               </div>
 
               <div className="rounded-2xl border border-current/15 overflow-x-auto">
                 <table className="w-full text-left text-xs min-w-[540px]">
-                  <thead className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}>
+                  <thead
+                    className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}
+                  >
                     <tr className="border-b border-current/10 text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase">
                       <th className="p-3 w-16">Tag</th>
                       <th className="p-3 w-36">Width × Height</th>
@@ -340,15 +403,25 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                   </thead>
                   <tbody className="divide-y divide-current/10">
                     {joineryList.map((j, idx) => (
-                      <tr key={j.tag} className={`hover:bg-current/[0.04] transition-colors ${idx % 2 === 1 ? 'bg-current/[0.015]' : ''}`}>
-                        <td className="p-3 font-cad-mono font-bold text-[var(--accent-hex)]">{j.tag}</td>
+                      <tr
+                        key={j.tag}
+                        className={`hover:bg-current/[0.04] transition-colors ${idx % 2 === 1 ? 'bg-current/[0.015]' : ''}`}
+                      >
+                        <td className="p-3 font-cad-mono font-bold text-[var(--accent-hex)]">
+                          {j.tag}
+                        </td>
                         <td className="p-3 font-cad-mono font-medium tabular-nums">
-                          {formatLength(j.width, project.unitSystem)} × {formatLength(j.height, project.unitSystem)}
+                          {formatLength(j.width, project.unitSystem)} ×{' '}
+                          {formatLength(j.height, project.unitSystem)}
                         </td>
                         <td className="p-3 text-center font-cad-mono opacity-75 tabular-nums">
-                          {j.sill > 0 ? `+${formatLength(j.sill, project.unitSystem)}` : 'Floor Level (0)'}
+                          {j.sill > 0
+                            ? `+${formatLength(j.sill, project.unitSystem)}`
+                            : 'Floor Level (0)'}
                         </td>
-                        <td className="p-3 text-center font-bold font-cad-mono tabular-nums">{j.count} nos.</td>
+                        <td className="p-3 text-center font-bold font-cad-mono tabular-nums">
+                          {j.count} nos.
+                        </td>
                         <td className="p-3 opacity-80 leading-relaxed">{j.desc}</td>
                       </tr>
                     ))}
@@ -363,12 +436,16 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
             <div className="max-w-4xl mx-auto space-y-4">
               <div>
                 <h3 className="text-base font-bold tracking-tight">Room Finish Schedule</h3>
-                <p className="text-xs opacity-60">Flooring, internal wall finishes, and ceiling specifications per room</p>
+                <p className="text-xs opacity-60">
+                  Flooring, internal wall finishes, and ceiling specifications per room
+                </p>
               </div>
 
               <div className="rounded-2xl border border-current/15 overflow-x-auto">
                 <table className="w-full text-left text-xs min-w-[560px]">
-                  <thead className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}>
+                  <thead
+                    className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}
+                  >
                     <tr className="border-b border-current/10 text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase">
                       <th className="p-3">Room Name</th>
                       <th className="p-3 w-32">Carpet Area</th>
@@ -384,12 +461,23 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                       const area = (intW * intD) / 1000000;
                       const tileLabel = `${formatLength(settings.tileSizeMm, project.unitSystem)} × ${formatLength(settings.tileSizeMm, project.unitSystem)}`;
                       return (
-                        <tr key={r.id} className={`hover:bg-current/[0.04] transition-colors ${idx % 2 === 1 ? 'bg-current/[0.015]' : ''}`}>
+                        <tr
+                          key={r.id}
+                          className={`hover:bg-current/[0.04] transition-colors ${idx % 2 === 1 ? 'bg-current/[0.015]' : ''}`}
+                        >
                           <td className="p-3 font-bold">{r.name}</td>
-                          <td className="p-3 font-cad-mono text-[var(--accent-hex)] font-bold tabular-nums">{formatArea(area, project.unitSystem)}</td>
-                          <td className="p-3 capitalize opacity-85">{r.floorType || 'Vitrified'} tiles ({tileLabel})</td>
-                          <td className="p-3 opacity-80">Acrylic emulsion over 2 coats cement putty</td>
-                          <td className="p-3 opacity-80">Cornice plaster with premium OBD ceiling paint</td>
+                          <td className="p-3 font-cad-mono text-[var(--accent-hex)] font-bold tabular-nums">
+                            {formatArea(area, project.unitSystem)}
+                          </td>
+                          <td className="p-3 capitalize opacity-85">
+                            {r.floorType || 'Vitrified'} tiles ({tileLabel})
+                          </td>
+                          <td className="p-3 opacity-80">
+                            Acrylic emulsion over 2 coats cement putty
+                          </td>
+                          <td className="p-3 opacity-80">
+                            Cornice plaster with premium OBD ceiling paint
+                          </td>
                         </tr>
                       );
                     })}
@@ -443,7 +531,9 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 type="button"
                 onClick={() => handleUpdateSettings({ ...settings, brickType: 'clay-brick' })}
                 className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
-                  settings.brickType === 'clay-brick' ? 'glass-pill-active border-[var(--accent-hex)]' : 'border-current/15 opacity-60'
+                  settings.brickType === 'clay-brick'
+                    ? 'glass-pill-active border-[var(--accent-hex)]'
+                    : 'border-current/15 opacity-60'
                 }`}
               >
                 Red Clay Bricks
@@ -452,7 +542,9 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 type="button"
                 onClick={() => handleUpdateSettings({ ...settings, brickType: 'aac-block' })}
                 className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
-                  settings.brickType === 'aac-block' ? 'glass-pill-active border-[var(--accent-hex)]' : 'border-current/15 opacity-60'
+                  settings.brickType === 'aac-block'
+                    ? 'glass-pill-active border-[var(--accent-hex)]'
+                    : 'border-current/15 opacity-60'
                 }`}
               >
                 AAC Light Blocks
@@ -467,7 +559,9 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 type="button"
                 onClick={() => handleUpdateSettings({ ...settings, tileSizeMm: 600 })}
                 className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer font-cad-mono ${
-                  settings.tileSizeMm === 600 ? 'glass-pill-active border-[var(--accent-hex)]' : 'border-current/15 opacity-60'
+                  settings.tileSizeMm === 600
+                    ? 'glass-pill-active border-[var(--accent-hex)]'
+                    : 'border-current/15 opacity-60'
                 }`}
               >
                 {formatLength(600, project.unitSystem)} × {formatLength(600, project.unitSystem)}
@@ -476,7 +570,9 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 type="button"
                 onClick={() => handleUpdateSettings({ ...settings, tileSizeMm: 800 })}
                 className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer font-cad-mono ${
-                  settings.tileSizeMm === 800 ? 'glass-pill-active border-[var(--accent-hex)]' : 'border-current/15 opacity-60'
+                  settings.tileSizeMm === 800
+                    ? 'glass-pill-active border-[var(--accent-hex)]'
+                    : 'border-current/15 opacity-60'
                 }`}
               >
                 {formatLength(800, project.unitSystem)} × {formatLength(800, project.unitSystem)}
@@ -489,30 +585,45 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
             <input
               type="number"
               value={settings.steelRateKg}
-              onChange={(e) => handleUpdateSettings({ ...settings, steelRateKg: Math.max(20, Number(e.target.value) || 68) })}
+              onChange={(e) =>
+                handleUpdateSettings({
+                  ...settings,
+                  steelRateKg: Math.max(20, Number(e.target.value) || 68),
+                })
+              }
               className="w-full px-3 py-1.5 rounded-xl glass-input font-medium tabular-nums font-cad-mono"
             />
           </div>
 
           {/* Quick Quantity Metric Cards */}
           <div className="pt-2 border-t border-current/10 space-y-2">
-            <span className="font-semibold text-xs text-[var(--accent-hex)]">Core Materials Summary</span>
+            <span className="font-semibold text-xs text-[var(--accent-hex)]">
+              Core Materials Summary
+            </span>
             <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px]">
               <div className="flex items-center justify-between">
                 <span className="opacity-75">Total Concrete Volume:</span>
-                <span className="font-cad-mono font-bold tabular-nums">{formatVolume(takeoff.totalConcreteCuM, project.unitSystem)}</span>
+                <span className="font-cad-mono font-bold tabular-nums">
+                  {formatVolume(takeoff.totalConcreteCuM, project.unitSystem)}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="opacity-75">TMT Fe500 Reinforcement:</span>
-                <span className="font-cad-mono font-bold tabular-nums">{(takeoff.totalSteelKg / 1000).toFixed(2)} MT</span>
+                <span className="font-cad-mono font-bold tabular-nums">
+                  {(takeoff.totalSteelKg / 1000).toFixed(2)} MT
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="opacity-75">Wall Masonry Units:</span>
-                <span className="font-cad-mono font-bold tabular-nums">{takeoff.brickCount.toLocaleString('en-IN')} units</span>
+                <span className="font-cad-mono font-bold tabular-nums">
+                  {takeoff.brickCount.toLocaleString('en-IN')} units
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="opacity-75">Flooring Tile Count:</span>
-                <span className="font-cad-mono font-bold tabular-nums">{takeoff.tileCount} tiles (+10%)</span>
+                <span className="font-cad-mono font-bold tabular-nums">
+                  {takeoff.tileCount} tiles (+10%)
+                </span>
               </div>
             </div>
           </div>
