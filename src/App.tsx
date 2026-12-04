@@ -7,12 +7,7 @@ import { buildHashRoute, parseHashRoute } from './utils/hashRouter';
 import { useThemeAccent } from './hooks/useThemeAccent';
 import { useProProjectState } from './hooks/useProProjectState';
 import { useAcademicState } from './hooks/useAcademicState';
-import {
-  readStorageJson,
-  removeStorageKey,
-  STORAGE_KEYS,
-  writeStorageJson,
-} from './utils/storage';
+import { readStorageJson, removeStorageKey, STORAGE_KEYS, writeStorageJson } from './utils/storage';
 import { LandingPage } from './components/LandingPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DEFAULT_SLOTTED_CYLINDER_SPEC, SOLID_PRESETS } from './data/solidPresets';
@@ -130,8 +125,7 @@ export function App() {
   );
 
   const initialRoute = useMemo(
-    () =>
-      parseHashRoute(typeof window !== 'undefined' ? window.location.hash : ''),
+    () => parseHashRoute(typeof window !== 'undefined' ? window.location.hash : ''),
     []
   );
   const [view, setView] = useState<AppView>(initialRoute.view);
@@ -258,43 +252,60 @@ export function App() {
   // v3.6.0 Synchronized Hover Highlighting (3D <-> 2D)
   const [hoveredTarget, setHoveredTarget] = useState<HighlightTarget>(null);
 
-  // v3.6.0 Resizable Split-Pane & Studio Layout Mode
+  // v3.6.0 Resizable Split-Pane & Studio Layout Mode (Pointer Events + ResizeObserver)
   const [studioLayout, setStudioLayout] = useState<'split' | '3d' | '2d'>('split');
   const [splitPct, setSplitPct] = useState<number>(44);
   const isDraggingSplitRef = useRef<boolean>(false);
+  const studioMainRef = useRef<HTMLElement | null>(null);
 
-  const handleSplitMouseDown = (e: React.MouseEvent) => {
+  const endSplitDrag = (target?: HTMLElement | null, pointerId?: number) => {
+    if (!isDraggingSplitRef.current) return;
+    isDraggingSplitRef.current = false;
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    if (target && pointerId !== undefined && target.hasPointerCapture(pointerId)) {
+      target.releasePointerCapture(pointerId);
+    }
+  };
+
+  const handleSplitPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
     isDraggingSplitRef.current = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
-
-    const onMouseMove = (ev: MouseEvent) => {
-      if (!isDraggingSplitRef.current) return;
-      const mainEl = document.getElementById('cad-studio-main');
-      if (!mainEl) return;
-      const rect = mainEl.getBoundingClientRect();
-      const clientX = ev.clientX - rect.left;
-      const pct = (clientX / rect.width) * 100;
-      const clamped = Math.min(72, Math.max(28, pct));
-      setSplitPct(clamped);
-      window.dispatchEvent(new Event('resize'));
-    };
-
-    const onMouseUp = () => {
-      isDraggingSplitRef.current = false;
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.dispatchEvent(new Event('resize'));
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
   };
-  const [compositeSpec, setCompositeSpec] = useState<CompositePartSpec>(DEFAULT_SLOTTED_CYLINDER_SPEC);
-  const [universalBlueprint, setUniversalBlueprint] = useState<UniversalPartBlueprint | undefined>(undefined);
+
+  const handleSplitPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!isDraggingSplitRef.current) return;
+    const mainEl = studioMainRef.current ?? document.getElementById('cad-studio-main');
+    if (!mainEl) return;
+    const rect = mainEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const clientX = e.clientX - rect.left;
+    const pct = (clientX / rect.width) * 100;
+    setSplitPct(Math.min(72, Math.max(28, pct)));
+  };
+
+  const handleSplitPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    endSplitDrag(e.currentTarget, e.pointerId);
+  };
+
+  const handleSplitKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setSplitPct((prev) => Math.max(28, prev - 2));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setSplitPct((prev) => Math.min(72, prev + 2));
+    }
+  };
+  const [compositeSpec, setCompositeSpec] = useState<CompositePartSpec>(
+    DEFAULT_SLOTTED_CYLINDER_SPEC
+  );
+  const [universalBlueprint, setUniversalBlueprint] = useState<UniversalPartBlueprint | undefined>(
+    undefined
+  );
   const [customPartName, setCustomPartName] = useState<string | null>(null);
 
   const [activeProModule, setActiveProModule] = useState<ProModuleId>(
@@ -329,7 +340,9 @@ export function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [setActiveModule]);
-  const [isDesktop, setIsDesktop] = useState<boolean>(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
 
   useEffect(() => {
     const onResize = () => setIsDesktop(window.innerWidth >= 1024);
@@ -387,7 +400,15 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [view, activeModule, isExportModalOpen, currentSolid, dimensions, compositeSpec, universalBlueprint]);
+  }, [
+    view,
+    activeModule,
+    isExportModalOpen,
+    currentSolid,
+    dimensions,
+    compositeSpec,
+    universalBlueprint,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -478,10 +499,10 @@ export function App() {
         questionText && questionText.length <= 42
           ? questionText
           : targetModule === 'lines'
-          ? `Line AB (${nextLine?.trueLength ?? 60}mm)`
-          : targetModule === 'planometric'
-          ? `Planometric (${nextPlano?.baseX ?? 100}×${nextPlano?.baseY ?? 50})`
-          : `${preset.name.split('(')[0].trim()} (${nextDims.length}×${nextDims.width}×${nextDims.height})`,
+            ? `Line AB (${nextLine?.trueLength ?? 60}mm)`
+            : targetModule === 'planometric'
+              ? `Planometric (${nextPlano?.baseX ?? 100}×${nextPlano?.baseY ?? 50})`
+              : `${preset.name.split('(')[0].trim()} (${nextDims.length}×${nextDims.width}×${nextDims.height})`,
       question: questionText || preset.name,
       module: targetModule,
       solidType,
@@ -562,7 +583,6 @@ export function App() {
     }
     setView('studio');
   };
-
 
   const handleResetRotation = () => {
     setRotation({ x: 0, y: 0, z: 0 });
@@ -812,12 +832,11 @@ export function App() {
                     <div className="flex items-center gap-1 p-0.5 rounded-full glass-pill shadow-sm ml-auto">
                       <button
                         type="button"
-                        onClick={() => {
-                          setStudioLayout('3d');
-                          setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
-                        }}
+                        onClick={() => setStudioLayout('3d')}
                         className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                          studioLayout === '3d' ? 'glass-pill-active' : 'opacity-70 hover:opacity-100'
+                          studioLayout === '3d'
+                            ? 'glass-pill-active'
+                            : 'opacity-70 hover:opacity-100'
                         }`}
                       >
                         <Box className="w-3.5 h-3.5" />
@@ -825,12 +844,11 @@ export function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setStudioLayout('split');
-                          setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
-                        }}
+                        onClick={() => setStudioLayout('split')}
                         className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                          studioLayout === 'split' ? 'glass-pill-active' : 'opacity-70 hover:opacity-100'
+                          studioLayout === 'split'
+                            ? 'glass-pill-active'
+                            : 'opacity-70 hover:opacity-100'
                         }`}
                       >
                         <Columns className="w-3.5 h-3.5" />
@@ -838,12 +856,11 @@ export function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setStudioLayout('2d');
-                          setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
-                        }}
+                        onClick={() => setStudioLayout('2d')}
                         className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                          studioLayout === '2d' ? 'glass-pill-active' : 'opacity-70 hover:opacity-100'
+                          studioLayout === '2d'
+                            ? 'glass-pill-active'
+                            : 'opacity-70 hover:opacity-100'
                         }`}
                       >
                         <FileText className="w-3.5 h-3.5" />
@@ -854,6 +871,7 @@ export function App() {
 
                   <main
                     id="cad-studio-main"
+                    ref={studioMainRef}
                     className="flex-1 min-h-0 relative flex flex-col lg:flex-row gap-2 lg:gap-0 p-2 sm:p-3 overflow-hidden"
                   >
                     {/* 3D Viewport Pane */}
@@ -891,12 +909,18 @@ export function App() {
 
                     {/* Draggable Split Handle (Visible on desktop split mode) */}
                     {studioLayout === 'split' && (
-                      <div
-                        onMouseDown={handleSplitMouseDown}
-                        className="hidden lg:flex w-3 hover:w-4 items-center justify-center cursor-col-resize group shrink-0 relative z-20 select-none -mx-1"
+                      <button
+                        type="button"
+                        aria-label={`Resize 3D and 2D panes (${Math.round(splitPct)}% 3D width, use left/right arrows)`}
+                        onPointerDown={handleSplitPointerDown}
+                        onPointerMove={handleSplitPointerMove}
+                        onPointerUp={handleSplitPointerUp}
+                        onPointerCancel={handleSplitPointerUp}
+                        onKeyDown={handleSplitKeyDown}
+                        className="hidden lg:flex w-3 hover:w-4 items-center justify-center cursor-col-resize group shrink-0 relative z-20 select-none touch-none -mx-1 bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-hex)] rounded"
                       >
                         <div className="w-[3px] h-12 rounded-full bg-current/25 group-hover:bg-[var(--accent-hex)] group-hover:scale-y-125 transition-all shadow-sm" />
-                      </div>
+                      </button>
                     )}
 
                     {/* 2D Orthographic Sheet Pane */}
@@ -945,7 +969,10 @@ export function App() {
 
       {view === 'pro-dashboard' && (
         <div className="animate-view-enter">
-          <ErrorBoundary moduleName="Professional Sub-Dashboard" onResetData={handleResetProProject}>
+          <ErrorBoundary
+            moduleName="Professional Sub-Dashboard"
+            onResetData={handleResetProProject}
+          >
             <Suspense fallback={<StudioSkeleton label="Loading Pro Builders Hub..." />}>
               <ProDashboard
                 project={proProject}
@@ -965,7 +992,10 @@ export function App() {
 
       {view === 'pro-studio' && (
         <div className="animate-view-enter">
-          <ErrorBoundary moduleName="Professional CAD Workspace" onResetData={handleResetProProject}>
+          <ErrorBoundary
+            moduleName="Professional CAD Workspace"
+            onResetData={handleResetProProject}
+          >
             <Suspense fallback={<StudioSkeleton label="Loading Pro CAD Workspace..." />}>
               <ProWorkspace
                 project={proProject}
@@ -1028,19 +1058,11 @@ export function App() {
         )}
 
         {isTheoryOpen && (
-          <TheoryModal
-            isOpen={isTheoryOpen}
-            onClose={() => setIsTheoryOpen(false)}
-            theme={theme}
-          />
+          <TheoryModal isOpen={isTheoryOpen} onClose={() => setIsTheoryOpen(false)} theme={theme} />
         )}
 
         {isQuizOpen && (
-          <QuizModal
-            isOpen={isQuizOpen}
-            onClose={() => setIsQuizOpen(false)}
-            theme={theme}
-          />
+          <QuizModal isOpen={isQuizOpen} onClose={() => setIsQuizOpen(false)} theme={theme} />
         )}
 
         {isShortcutsOpen && (
