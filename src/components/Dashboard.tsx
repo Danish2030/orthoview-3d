@@ -37,7 +37,7 @@ import {
 } from '../types';
 import { AccentId, ACCENT_THEMES, getSavedAccent, saveAccent } from '../utils/accentTheme';
 import { APP_VERSION_TAG } from '../utils/appVersion';
-import { SOLID_PRESETS } from '../utils/geometryGenerators';
+import { SOLID_PRESETS } from '../data/solidPresets';
 import { InteractiveOrb } from './InteractiveOrb';
 import { InteractiveMasteryMeter } from './InteractiveMasteryMeter';
 import { HeroProjectionStage } from './HeroProjectionStage';

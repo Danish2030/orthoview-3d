@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, lazy, Suspense } from 'react';
 import {
   Plus,
   Trash2,
@@ -13,7 +13,11 @@ import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { PRO_STARTER_PRESETS, ProPresetId, applyStarterPreset } from '../../utils/proPresets';
 import { formatLength, formatArea } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
-import { FloorPlan3DCanvas } from './FloorPlan3DCanvas';
+import { StudioSkeleton } from '../StudioSkeleton';
+
+const FloorPlan3DCanvas = lazy(() =>
+  import('./FloorPlan3DCanvas').then((m) => ({ default: m.FloorPlan3DCanvas }))
+);
 
 interface FloorPlanStudioProps {
   project: ProProjectState;
@@ -479,17 +483,19 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
 
           {/* 3D Extrusion Canvas */}
           {(viewMode === '3d' || viewMode === 'split') && (
-            <FloorPlan3DCanvas
-              rooms={project.rooms}
-              floorHeightMm={project.buildingLevels.floorHeightMm || 3000}
-              isDark={isDark}
-              minX={minX}
-              maxX={maxX}
-              minY={minY}
-              maxY={maxY}
-              showWalls={activeLayers.includes('A-WALL')}
-              isSplit={viewMode === 'split'}
-            />
+            <Suspense fallback={<StudioSkeleton label="Loading 3D Floor Plan..." />}>
+              <FloorPlan3DCanvas
+                rooms={project.rooms}
+                floorHeightMm={project.buildingLevels.floorHeightMm || 3000}
+                isDark={isDark}
+                minX={minX}
+                maxX={maxX}
+                minY={minY}
+                maxY={maxY}
+                showWalls={activeLayers.includes('A-WALL')}
+                isSplit={viewMode === 'split'}
+              />
+            </Suspense>
           )}
         </div>
       </div>

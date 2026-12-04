@@ -16,7 +16,7 @@ import {
   UserProfile,
 } from '../types';
 import { Q1_DEFAULT_LINE, Q2_DEFAULT_PLANOMETRIC } from '../utils/examBank';
-import { SOLID_PRESETS } from '../utils/geometryGenerators';
+import { SOLID_PRESETS } from '../data/solidPresets';
 import { readStorageJson, STORAGE_KEYS, writeStorageJson } from '../utils/storage';
 import { useHistory } from './useHistory';
 

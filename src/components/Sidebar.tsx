@@ -22,7 +22,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { SOLID_PRESETS } from '../utils/geometryGenerators';
+import { SOLID_PRESETS } from '../data/solidPresets';
 import { APP_VERSION_TAG } from '../utils/appVersion';
 import { SNAP_ANGLES } from '../utils/projectionMath';
 import {

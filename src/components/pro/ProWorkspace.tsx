@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
   ArrowLeft,
   Layers,
@@ -39,15 +39,31 @@ import {
   printGfcSheet,
 } from '../../utils/proExport';
 import { ErrorBoundary } from '../ErrorBoundary';
+import { StudioSkeleton } from '../StudioSkeleton';
 import { ToastItem } from '../ToastHost';
 import { DEFAULT_PRO_PROJECT } from '../../types/pro';
-import { FloorPlanStudio } from './FloorPlanStudio';
-import { ColumnGridStudio } from './ColumnGridStudio';
-import { StaircaseStudio } from './StaircaseStudio';
-import { ElevationSectionStudio } from './ElevationSectionStudio';
-import { MepOverlayStudio } from './MepOverlayStudio';
-import { SitePlanFarStudio } from './SitePlanFarStudio';
-import { BoqScheduleStudio } from './BoqScheduleStudio';
+
+const FloorPlanStudio = lazy(() =>
+  import('./FloorPlanStudio').then((m) => ({ default: m.FloorPlanStudio }))
+);
+const ColumnGridStudio = lazy(() =>
+  import('./ColumnGridStudio').then((m) => ({ default: m.ColumnGridStudio }))
+);
+const StaircaseStudio = lazy(() =>
+  import('./StaircaseStudio').then((m) => ({ default: m.StaircaseStudio }))
+);
+const ElevationSectionStudio = lazy(() =>
+  import('./ElevationSectionStudio').then((m) => ({ default: m.ElevationSectionStudio }))
+);
+const MepOverlayStudio = lazy(() =>
+  import('./MepOverlayStudio').then((m) => ({ default: m.MepOverlayStudio }))
+);
+const SitePlanFarStudio = lazy(() =>
+  import('./SitePlanFarStudio').then((m) => ({ default: m.SitePlanFarStudio }))
+);
+const BoqScheduleStudio = lazy(() =>
+  import('./BoqScheduleStudio').then((m) => ({ default: m.BoqScheduleStudio }))
+);
 
 export interface ProWorkspaceProps {
   project: ProProjectState;
@@ -584,75 +600,77 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
           moduleName={PRO_MODULE_TABS.find((t) => t.id === activeModule)?.label || 'Pro Studio'}
           onResetData={() => onUpdateProject(DEFAULT_PRO_PROJECT)}
         >
-          {activeModule === 'floor-plan' && (
-            <FloorPlanStudio
-              project={project}
-              onUpdateProject={onUpdateProject}
-              theme={theme}
-              accentId={accentId}
-              activeLayers={activeLayers}
-            />
-          )}
+          <Suspense fallback={<StudioSkeleton label="Loading Pro CAD module..." />}>
+            {activeModule === 'floor-plan' && (
+              <FloorPlanStudio
+                project={project}
+                onUpdateProject={onUpdateProject}
+                theme={theme}
+                accentId={accentId}
+                activeLayers={activeLayers}
+              />
+            )}
 
-          {activeModule === 'column-grid' && (
-            <ColumnGridStudio
-              project={project}
-              onUpdateProject={onUpdateProject}
-              theme={theme}
-              accentId={accentId}
-              activeLayers={activeLayers}
-            />
-          )}
+            {activeModule === 'column-grid' && (
+              <ColumnGridStudio
+                project={project}
+                onUpdateProject={onUpdateProject}
+                theme={theme}
+                accentId={accentId}
+                activeLayers={activeLayers}
+              />
+            )}
 
-          {activeModule === 'staircase' && (
-            <StaircaseStudio
-              project={project}
-              onUpdateProject={onUpdateProject}
-              theme={theme}
-              accentId={accentId}
-              activeLayers={activeLayers}
-            />
-          )}
+            {activeModule === 'staircase' && (
+              <StaircaseStudio
+                project={project}
+                onUpdateProject={onUpdateProject}
+                theme={theme}
+                accentId={accentId}
+                activeLayers={activeLayers}
+              />
+            )}
 
-          {activeModule === 'elevation-section' && (
-            <ElevationSectionStudio
-              project={project}
-              onUpdateProject={onUpdateProject}
-              theme={theme}
-              accentId={accentId}
-              activeLayers={activeLayers}
-            />
-          )}
+            {activeModule === 'elevation-section' && (
+              <ElevationSectionStudio
+                project={project}
+                onUpdateProject={onUpdateProject}
+                theme={theme}
+                accentId={accentId}
+                activeLayers={activeLayers}
+              />
+            )}
 
-          {activeModule === 'mep-overlay' && (
-            <MepOverlayStudio
-              project={project}
-              onUpdateProject={onUpdateProject}
-              theme={theme}
-              accentId={accentId}
-              activeLayers={activeLayers}
-            />
-          )}
+            {activeModule === 'mep-overlay' && (
+              <MepOverlayStudio
+                project={project}
+                onUpdateProject={onUpdateProject}
+                theme={theme}
+                accentId={accentId}
+                activeLayers={activeLayers}
+              />
+            )}
 
-          {activeModule === 'site-far' && (
-            <SitePlanFarStudio
-              project={project}
-              onUpdateProject={onUpdateProject}
-              theme={theme}
-              accentId={accentId}
-              activeLayers={activeLayers}
-            />
-          )}
+            {activeModule === 'site-far' && (
+              <SitePlanFarStudio
+                project={project}
+                onUpdateProject={onUpdateProject}
+                theme={theme}
+                accentId={accentId}
+                activeLayers={activeLayers}
+              />
+            )}
 
-          {activeModule === 'boq-schedule' && (
-            <BoqScheduleStudio
-              project={project}
-              onUpdateProject={onUpdateProject}
-              theme={theme}
-              accentId={accentId}
-              activeLayers={activeLayers}
-            />
-          )}
+            {activeModule === 'boq-schedule' && (
+              <BoqScheduleStudio
+                project={project}
+                onUpdateProject={onUpdateProject}
+                theme={theme}
+                accentId={accentId}
+                activeLayers={activeLayers}
+              />
+            )}
+          </Suspense>
         </ErrorBoundary>
       </main>
 

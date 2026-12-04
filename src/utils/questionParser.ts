@@ -8,7 +8,7 @@ import {
   SolidType,
   StudioModule,
 } from '../types';
-import { SOLID_PRESETS } from './geometryGenerators';
+import { SOLID_PRESETS } from '../data/solidPresets';
 import { Q1_DEFAULT_LINE, Q2_DEFAULT_PLANOMETRIC } from './examBank';
 
 export interface ParsedQuestionResult {

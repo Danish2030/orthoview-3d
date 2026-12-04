@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, lazy, Suspense } from 'react';
 import {
   Sliders,
   CheckCircle2,
@@ -12,7 +12,11 @@ import { CadLayerId, ProProjectState, StaircaseConfig } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { formatElevation, formatLength } from '../../utils/proUnits';
-import { Staircase3DCanvas } from './Staircase3DCanvas';
+import { StudioSkeleton } from '../StudioSkeleton';
+
+const Staircase3DCanvas = lazy(() =>
+  import('./Staircase3DCanvas').then((m) => ({ default: m.Staircase3DCanvas }))
+);
 
 interface StaircaseStudioProps {
   project: ProProjectState;
@@ -597,13 +601,15 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
 
           {/* 3D Canvas */}
           {viewMode === '3d' && (
-            <Staircase3DCanvas
-              stair={stair}
-              calc={calc}
-              isDark={isDark}
-              accentHex={accentHex}
-              handrailH={handrailH}
-            />
+            <Suspense fallback={<StudioSkeleton label="Loading 3D Staircase..." />}>
+              <Staircase3DCanvas
+                stair={stair}
+                calc={calc}
+                isDark={isDark}
+                accentHex={accentHex}
+                handrailH={handrailH}
+              />
+            </Suspense>
           )}
         </div>
       </div>

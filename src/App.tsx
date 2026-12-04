@@ -1,17 +1,8 @@
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
+import type * as THREE from 'three';
 import { Columns, Box, FileText, SlidersHorizontal } from 'lucide-react';
-import { Header } from './components/Header';
-import { Sidebar } from './components/Sidebar';
-import { Viewport3D } from './components/Viewport3D';
-import { OrthographicSheet } from './components/OrthographicSheet';
-import { LineSolverStudio } from './components/LineSolverStudio';
-import { PlanometricStudio } from './components/PlanometricStudio';
-import { TheoryModal } from './components/TheoryModal';
-import { QuizModal } from './components/QuizModal';
-import { QuestionSolverModal } from './components/QuestionSolverModal';
-import { ExportModal } from './components/ExportModal';
 import { ToastHost, ToastItem } from './components/ToastHost';
-import { ShortcutsModal } from './components/ShortcutsModal';
+import { StudioSkeleton } from './components/StudioSkeleton';
 import { buildHashRoute, parseHashRoute } from './utils/hashRouter';
 import { useThemeAccent } from './hooks/useThemeAccent';
 import { useProProjectState } from './hooks/useProProjectState';
@@ -23,15 +14,52 @@ import {
   writeStorageJson,
 } from './utils/storage';
 import { LandingPage } from './components/LandingPage';
-import { Dashboard } from './components/Dashboard';
-import { AuthModal } from './components/AuthModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { ProDashboard } from './components/pro/ProDashboard';
-import { ProWorkspace } from './components/pro/ProWorkspace';
-import { createSolidGeometry, DEFAULT_SLOTTED_CYLINDER_SPEC, SOLID_PRESETS } from './utils/geometryGenerators';
-import { exportSheetAsPNG } from './utils/exportDrawingSheet';
+import { DEFAULT_SLOTTED_CYLINDER_SPEC, SOLID_PRESETS } from './data/solidPresets';
 import { parseEngineeringQuestion } from './utils/questionParser';
 import { Q1_DEFAULT_LINE, Q2_DEFAULT_PLANOMETRIC } from './utils/examBank';
+
+const Header = lazy(() => import('./components/Header').then((m) => ({ default: m.Header })));
+const Sidebar = lazy(() => import('./components/Sidebar').then((m) => ({ default: m.Sidebar })));
+const Viewport3D = lazy(() =>
+  import('./components/Viewport3D').then((m) => ({ default: m.Viewport3D }))
+);
+const OrthographicSheet = lazy(() =>
+  import('./components/OrthographicSheet').then((m) => ({ default: m.OrthographicSheet }))
+);
+const LineSolverStudio = lazy(() =>
+  import('./components/LineSolverStudio').then((m) => ({ default: m.LineSolverStudio }))
+);
+const PlanometricStudio = lazy(() =>
+  import('./components/PlanometricStudio').then((m) => ({ default: m.PlanometricStudio }))
+);
+const Dashboard = lazy(() =>
+  import('./components/Dashboard').then((m) => ({ default: m.Dashboard }))
+);
+const ProDashboard = lazy(() =>
+  import('./components/pro/ProDashboard').then((m) => ({ default: m.ProDashboard }))
+);
+const ProWorkspace = lazy(() =>
+  import('./components/pro/ProWorkspace').then((m) => ({ default: m.ProWorkspace }))
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+const ExportModal = lazy(() =>
+  import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
+const QuestionSolverModal = lazy(() =>
+  import('./components/QuestionSolverModal').then((m) => ({ default: m.QuestionSolverModal }))
+);
+const TheoryModal = lazy(() =>
+  import('./components/TheoryModal').then((m) => ({ default: m.TheoryModal }))
+);
+const QuizModal = lazy(() =>
+  import('./components/QuizModal').then((m) => ({ default: m.QuizModal }))
+);
+const ShortcutsModal = lazy(() =>
+  import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal }))
+);
 import {
   AppView,
   CompositePartSpec,
@@ -338,9 +366,36 @@ export function App() {
     isometric: null,
   });
 
-  const geometry = useMemo(() => {
-    return createSolidGeometry(currentSolid, dimensions, compositeSpec, universalBlueprint);
-  }, [currentSolid, dimensions, compositeSpec, universalBlueprint]);
+  const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
+
+  useEffect(() => {
+    const needsGeometry =
+      (view === 'studio' && activeModule === 'orthographic') || isExportModalOpen;
+    if (!needsGeometry) return;
+
+    let cancelled = false;
+    let built: THREE.BufferGeometry | null = null;
+    import('./utils/geometryGenerators').then(({ createSolidGeometry }) => {
+      if (cancelled) return;
+      built = createSolidGeometry(currentSolid, dimensions, compositeSpec, universalBlueprint);
+      setGeometry((prev) => {
+        if (prev && prev !== built) prev.dispose();
+        return built;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [view, activeModule, isExportModalOpen, currentSolid, dimensions, compositeSpec, universalBlueprint]);
+
+  useEffect(() => {
+    return () => {
+      geometry?.dispose();
+    };
+    // Dispose active BufferGeometry cleanly on final unmount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const currentPreset = useMemo(() => {
     return SOLID_PRESETS.find((p) => p.id === currentSolid) || SOLID_PRESETS[0];
@@ -441,16 +496,29 @@ export function App() {
     setView('studio');
 
     if (exportAfter && targetModule === 'orthographic') {
-      setTimeout(() => {
-        exportSheetAsPNG({
-          geometry: createSolidGeometry(solidType, nextDims, compositeSpec),
-          solidName: preset.name,
-          dimensions: nextDims,
-          rotation: nextRot,
-          sideViewMode: sideViewMode || displayOptions.sideViewMode,
-          titleBlockMeta,
-          titleBlockOptions,
-        }).catch((err) => console.error('Export error:', err));
+      setTimeout(async () => {
+        try {
+          const [{ createSolidGeometry }, { exportSheetAsPNG }] = await Promise.all([
+            import('./utils/geometryGenerators'),
+            import('./utils/exportDrawingSheet'),
+          ]);
+          const tempGeom = createSolidGeometry(solidType, nextDims, compositeSpec);
+          try {
+            await exportSheetAsPNG({
+              geometry: tempGeom,
+              solidName: preset.name,
+              dimensions: nextDims,
+              rotation: nextRot,
+              sideViewMode: sideViewMode || displayOptions.sideViewMode,
+              titleBlockMeta,
+              titleBlockOptions,
+            });
+          } finally {
+            tempGeom.dispose();
+          }
+        } catch (err) {
+          console.error('Export error:', err);
+        }
       }, 350);
     }
   };
@@ -552,327 +620,345 @@ export function App() {
 
       {view === 'dashboard' && user && (
         <div className="animate-view-enter">
-          <Dashboard
-            user={user}
-            theme={theme}
-            onToggleTheme={handleToggleTheme}
-            currentSolid={currentSolid}
-            dimensions={dimensions}
-            savedQuestions={savedQuestions}
-            onSignOut={handleSignOut}
-            onGoHome={() => setView('landing')}
-            onOpenStudio={(mod) => {
-              setActiveModule(mod || 'orthographic');
-              setPhase2Banner(null);
-              setView('studio');
-            }}
-            onOpenSolverModal={() => setIsSolverOpen(true)}
-            onOpenTheory={() => setIsTheoryOpen(true)}
-            onOpenQuiz={() => setIsQuizOpen(true)}
-            onLoadRecord={handleLoadRecord}
-            onDeleteRecord={(id) => setSavedQuestions((prev) => prev.filter((r) => r.id !== id))}
-            onQuickSolveQuestion={handleQuickSolveFromDashboard}
-            onSelectSolidAndOpen={(type) => {
-              handleSelectSolid(type);
-              setActiveModule('orthographic');
-              setPhase2Banner(null);
-              setView('studio');
-            }}
-            onOpenExport={handleExportSheet}
-            accentId={accentId}
-            onSelectAccent={handleSelectAccent}
-            onOpenProDashboard={handleOpenProDashboard}
-            onOpenProModule={handleOpenProModule}
-          />
+          <Suspense fallback={<StudioSkeleton label="Loading Dashboard..." />}>
+            <Dashboard
+              user={user}
+              theme={theme}
+              onToggleTheme={handleToggleTheme}
+              currentSolid={currentSolid}
+              dimensions={dimensions}
+              savedQuestions={savedQuestions}
+              onSignOut={handleSignOut}
+              onGoHome={() => setView('landing')}
+              onOpenStudio={(mod) => {
+                setActiveModule(mod || 'orthographic');
+                setPhase2Banner(null);
+                setView('studio');
+              }}
+              onOpenSolverModal={() => setIsSolverOpen(true)}
+              onOpenTheory={() => setIsTheoryOpen(true)}
+              onOpenQuiz={() => setIsQuizOpen(true)}
+              onLoadRecord={handleLoadRecord}
+              onDeleteRecord={(id) => setSavedQuestions((prev) => prev.filter((r) => r.id !== id))}
+              onQuickSolveQuestion={handleQuickSolveFromDashboard}
+              onSelectSolidAndOpen={(type) => {
+                handleSelectSolid(type);
+                setActiveModule('orthographic');
+                setPhase2Banner(null);
+                setView('studio');
+              }}
+              onOpenExport={handleExportSheet}
+              accentId={accentId}
+              onSelectAccent={handleSelectAccent}
+              onOpenProDashboard={handleOpenProDashboard}
+              onOpenProModule={handleOpenProModule}
+            />
+          </Suspense>
         </div>
       )}
 
       {view === 'studio' && (
-        <div
-          className={`w-screen h-screen flex flex-col overflow-hidden font-sans select-none transition-colors duration-300 animate-view-enter ${
-            isDark ? 'dark mono-canvas-dark text-[#f4f4f6]' : 'mono-canvas-light text-[#0d0d10]'
-          }`}
-        >
-          <Header
-            activeModule={activeModule}
-            onSelectModule={(mod) => {
-              setActiveModule(mod);
-              setPhase2Banner(null);
-            }}
-            solidName={currentPreset.name}
-            dimensions={dimensions}
-            theme={theme}
-            user={user}
-            onBackToDashboard={() =>
-              user
-                ? setView('dashboard')
-                : openAuthGate('dashboard', 'Sign in to open your personalized dashboard.')
-            }
-            onGoHome={() => setView('landing')}
-            onToggleTheme={handleToggleTheme}
-            onOpenTheory={() => setIsTheoryOpen(true)}
-            onOpenQuiz={() => setIsQuizOpen(true)}
-            onOpenSolver={handleOpenSolverGated}
-            onExportSheet={handleExportSheet}
-            onOpenShortcuts={() => setIsShortcutsOpen(true)}
-            canUndo={academicHistory.canUndo}
-            canRedo={academicHistory.canRedo}
-            onUndo={() => {
-              academicHistory.undo();
-              pushToast({ title: 'Undid change', tone: 'info' });
-            }}
-            onRedo={() => {
-              academicHistory.redo();
-              pushToast({ title: 'Redid change', tone: 'info' });
-            }}
-            isExporting={false}
-            accentId={accentId}
-            onSelectAccent={handleSelectAccent}
-          />
-
-          {phase2Banner && (
-            <div className="px-5 py-2 text-xs border-b border-current/10 glass-panel flex items-center justify-between gap-3 shrink-0">
-              <span className="opacity-85">{phase2Banner}</span>
-              <button
-                onClick={() => setPhase2Banner(null)}
-                className="text-[11px] opacity-60 hover:opacity-100 underline cursor-pointer shrink-0"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-
-          {activeModule === 'lines' && (
-            <LineSolverStudio
-              params={lineParams}
-              onChangeParams={setLineParams}
+        <Suspense fallback={<StudioSkeleton label="Loading CAD Studio..." />}>
+          <div
+            className={`w-screen h-screen flex flex-col overflow-hidden font-sans select-none transition-colors duration-300 animate-view-enter ${
+              isDark ? 'dark mono-canvas-dark text-[#f4f4f6]' : 'mono-canvas-light text-[#0d0d10]'
+            }`}
+          >
+            <Header
+              activeModule={activeModule}
+              onSelectModule={(mod) => {
+                setActiveModule(mod);
+                setPhase2Banner(null);
+              }}
+              solidName={currentPreset.name}
+              dimensions={dimensions}
               theme={theme}
-              studentName={user?.name}
+              user={user}
+              onBackToDashboard={() =>
+                user
+                  ? setView('dashboard')
+                  : openAuthGate('dashboard', 'Sign in to open your personalized dashboard.')
+              }
+              onGoHome={() => setView('landing')}
+              onToggleTheme={handleToggleTheme}
+              onOpenTheory={() => setIsTheoryOpen(true)}
+              onOpenQuiz={() => setIsQuizOpen(true)}
+              onOpenSolver={handleOpenSolverGated}
+              onExportSheet={handleExportSheet}
+              onOpenShortcuts={() => setIsShortcutsOpen(true)}
+              canUndo={academicHistory.canUndo}
+              canRedo={academicHistory.canRedo}
+              onUndo={() => {
+                academicHistory.undo();
+                pushToast({ title: 'Undid change', tone: 'info' });
+              }}
+              onRedo={() => {
+                academicHistory.redo();
+                pushToast({ title: 'Redid change', tone: 'info' });
+              }}
+              isExporting={false}
+              accentId={accentId}
+              onSelectAccent={handleSelectAccent}
             />
-          )}
 
-          {activeModule === 'planometric' && (
-            <PlanometricStudio
-              params={planometricParams}
-              onChangeParams={setPlanometricParams}
-              theme={theme}
-            />
-          )}
+            {phase2Banner && (
+              <div className="px-5 py-2 text-xs border-b border-current/10 glass-panel flex items-center justify-between gap-3 shrink-0">
+                <span className="opacity-85">{phase2Banner}</span>
+                <button
+                  onClick={() => setPhase2Banner(null)}
+                  className="text-[11px] opacity-60 hover:opacity-100 underline cursor-pointer shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
 
-          {activeModule === 'orthographic' && (
-            <div className="flex-1 min-h-0 flex overflow-hidden relative">
-              {/* Desktop Sidebar (Docked Left) */}
-              {isDesktop && (
-                <Sidebar
-                  currentSolid={currentSolid}
-                  onSelectSolid={handleSelectSolid}
-                  dimensions={dimensions}
-                  onUpdateDimensions={setDimensions}
-                  rotation={rotation}
-                  onUpdateRotation={setRotation}
-                  onResetRotation={handleResetRotation}
+            {activeModule === 'lines' && (
+              <Suspense fallback={<StudioSkeleton label="Loading Line Solver..." />}>
+                <LineSolverStudio
+                  params={lineParams}
+                  onChangeParams={setLineParams}
                   theme={theme}
-                  onToggleTheme={handleToggleTheme}
-                  displayOptions={displayOptions}
-                  onUpdateDisplayOptions={setDisplayOptions}
-                  isCollapsed={isSidebarCollapsed}
-                  onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-                  accentId={accentId}
+                  studentName={user?.name}
                 />
-              )}
+              </Suspense>
+            )}
 
-              {/* Mobile / Tablet Slide-Over Inspector Drawer (< 1024px) */}
-              {!isDesktop && isMobileSidebarOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs"
-                    onClick={() => setIsMobileSidebarOpen(false)}
+            {activeModule === 'planometric' && (
+              <Suspense fallback={<StudioSkeleton label="Loading Planometric Studio..." />}>
+                <PlanometricStudio
+                  params={planometricParams}
+                  onChangeParams={setPlanometricParams}
+                  theme={theme}
+                />
+              </Suspense>
+            )}
+
+            {activeModule === 'orthographic' && (
+              <div className="flex-1 min-h-0 flex overflow-hidden relative">
+                {/* Desktop Sidebar (Docked Left) */}
+                {isDesktop && (
+                  <Sidebar
+                    currentSolid={currentSolid}
+                    onSelectSolid={handleSelectSolid}
+                    dimensions={dimensions}
+                    onUpdateDimensions={setDimensions}
+                    rotation={rotation}
+                    onUpdateRotation={setRotation}
+                    onResetRotation={handleResetRotation}
+                    theme={theme}
+                    onToggleTheme={handleToggleTheme}
+                    displayOptions={displayOptions}
+                    onUpdateDisplayOptions={setDisplayOptions}
+                    isCollapsed={isSidebarCollapsed}
+                    onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+                    accentId={accentId}
                   />
-                  <div className="fixed inset-y-0 left-0 z-40 flex h-full shadow-2xl">
-                    <Sidebar
-                      currentSolid={currentSolid}
-                      onSelectSolid={handleSelectSolid}
-                      dimensions={dimensions}
-                      onUpdateDimensions={setDimensions}
-                      rotation={rotation}
-                      onUpdateRotation={setRotation}
-                      onResetRotation={handleResetRotation}
-                      theme={theme}
-                      onToggleTheme={handleToggleTheme}
-                      displayOptions={displayOptions}
-                      onUpdateDisplayOptions={setDisplayOptions}
-                      isCollapsed={false}
-                      onToggleCollapse={() => setIsMobileSidebarOpen(false)}
-                      onCloseMobile={() => setIsMobileSidebarOpen(false)}
-                      accentId={accentId}
-                    />
-                  </div>
-                </>
-              )}
+                )}
 
-              {/* Right Column: Non-Overlapping Sub-Bar + Main Split / 3D / 2D Stage */}
-              <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-                {/* Dedicated Studio View Switcher Bar (Never Overlaps ViewCube or Sheet!) */}
-                <div className="px-3 sm:px-4 py-1.5 border-b border-current/10 glass-panel flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {!isDesktop && (
+                {/* Mobile / Tablet Slide-Over Inspector Drawer (< 1024px) */}
+                {!isDesktop && isMobileSidebarOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs"
+                      onClick={() => setIsMobileSidebarOpen(false)}
+                    />
+                    <div className="fixed inset-y-0 left-0 z-40 flex h-full shadow-2xl">
+                      <Sidebar
+                        currentSolid={currentSolid}
+                        onSelectSolid={handleSelectSolid}
+                        dimensions={dimensions}
+                        onUpdateDimensions={setDimensions}
+                        rotation={rotation}
+                        onUpdateRotation={setRotation}
+                        onResetRotation={handleResetRotation}
+                        theme={theme}
+                        onToggleTheme={handleToggleTheme}
+                        displayOptions={displayOptions}
+                        onUpdateDisplayOptions={setDisplayOptions}
+                        isCollapsed={false}
+                        onToggleCollapse={() => setIsMobileSidebarOpen(false)}
+                        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+                        accentId={accentId}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {/* Right Column: Non-Overlapping Sub-Bar + Main Split / 3D / 2D Stage */}
+                <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+                  {/* Dedicated Studio View Switcher Bar (Never Overlaps ViewCube or Sheet!) */}
+                  <div className="px-3 sm:px-4 py-1.5 border-b border-current/10 glass-panel flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {!isDesktop && (
+                        <button
+                          type="button"
+                          onClick={() => setIsMobileSidebarOpen(true)}
+                          className="px-3 py-1 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                        >
+                          <SlidersHorizontal className="w-3.5 h-3.5" />
+                          <span>Controls</span>
+                        </button>
+                      )}
+                      <span className="text-[11px] font-medium opacity-70 truncate hidden sm:inline">
+                        {customPartName || currentPreset.name}
+                      </span>
+                      <span className="text-[11px] font-cad-mono opacity-60 hidden md:inline tabular-nums">
+                        • {dimensions.length}×{dimensions.width}×{dimensions.height} mm
+                      </span>
+                    </div>
+
+                    {/* Layout Mode Toggle Pill (Full 3D / Split / Full 2D Sheet) */}
+                    <div className="flex items-center gap-1 p-0.5 rounded-full glass-pill shadow-sm ml-auto">
                       <button
                         type="button"
-                        onClick={() => setIsMobileSidebarOpen(true)}
-                        className="px-3 py-1 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                        onClick={() => {
+                          setStudioLayout('3d');
+                          setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+                        }}
+                        className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                          studioLayout === '3d' ? 'glass-pill-active' : 'opacity-70 hover:opacity-100'
+                        }`}
                       >
-                        <SlidersHorizontal className="w-3.5 h-3.5" />
-                        <span>Controls</span>
+                        <Box className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Full 3D</span>
                       </button>
-                    )}
-                    <span className="text-[11px] font-medium opacity-70 truncate hidden sm:inline">
-                      {customPartName || currentPreset.name}
-                    </span>
-                    <span className="text-[11px] font-cad-mono opacity-60 hidden md:inline tabular-nums">
-                      • {dimensions.length}×{dimensions.width}×{dimensions.height} mm
-                    </span>
-                  </div>
-
-                  {/* Layout Mode Toggle Pill (Full 3D / Split / Full 2D Sheet) */}
-                  <div className="flex items-center gap-1 p-0.5 rounded-full glass-pill shadow-sm ml-auto">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStudioLayout('3d');
-                        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
-                      }}
-                      className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        studioLayout === '3d' ? 'glass-pill-active' : 'opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <Box className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Full 3D</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStudioLayout('split');
-                        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
-                      }}
-                      className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        studioLayout === 'split' ? 'glass-pill-active' : 'opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <Columns className="w-3.5 h-3.5" />
-                      <span>Split</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStudioLayout('2d');
-                        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
-                      }}
-                      className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        studioLayout === '2d' ? 'glass-pill-active' : 'opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Full 2D Sheet</span>
-                    </button>
-                  </div>
-                </div>
-
-                <main
-                  id="cad-studio-main"
-                  className="flex-1 min-h-0 relative flex flex-col lg:flex-row gap-2 lg:gap-0 p-2 sm:p-3 overflow-hidden"
-                >
-                  {/* 3D Viewport Pane */}
-                  {(studioLayout === 'split' || studioLayout === '3d') && (
-                    <section
-                      style={
-                        studioLayout === 'split' && isDesktop
-                          ? { width: `${splitPct}%` }
-                          : { width: '100%' }
-                      }
-                      className={`${
-                        studioLayout === 'split' && !isDesktop ? 'h-1/2 min-h-[260px]' : 'h-full'
-                      } min-h-0 relative overflow-hidden flex flex-col transition-[width] duration-75`}
-                    >
-                      <ErrorBoundary moduleName="3D Viewport">
-                        <Viewport3D
-                          geometry={geometry}
-                          dimensions={dimensions}
-                          rotation={rotation}
-                          theme={theme}
-                          displayOptions={displayOptions}
-                          onResetRotation={handleResetRotation}
-                          onUpdateDisplayOptions={setDisplayOptions}
-                          accentId={accentId}
-                          hoveredTarget={hoveredTarget}
-                          onHoverTarget={setHoveredTarget}
-                        />
-                      </ErrorBoundary>
-                    </section>
-                  )}
-
-                  {/* Draggable Split Handle (Visible on desktop split mode) */}
-                  {studioLayout === 'split' && (
-                    <div
-                      onMouseDown={handleSplitMouseDown}
-                      className="hidden lg:flex w-3 hover:w-4 items-center justify-center cursor-col-resize group shrink-0 relative z-20 select-none -mx-1"
-                    >
-                      <div className="w-[3px] h-12 rounded-full bg-current/25 group-hover:bg-[var(--accent-hex)] group-hover:scale-y-125 transition-all shadow-sm" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudioLayout('split');
+                          setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+                        }}
+                        className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                          studioLayout === 'split' ? 'glass-pill-active' : 'opacity-70 hover:opacity-100'
+                        }`}
+                      >
+                        <Columns className="w-3.5 h-3.5" />
+                        <span>Split</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudioLayout('2d');
+                          setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+                        }}
+                        className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                          studioLayout === '2d' ? 'glass-pill-active' : 'opacity-70 hover:opacity-100'
+                        }`}
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Full 2D Sheet</span>
+                      </button>
                     </div>
-                  )}
+                  </div>
 
-                  {/* 2D Orthographic Sheet Pane */}
-                  {(studioLayout === 'split' || studioLayout === '2d') && (
-                    <section
-                      style={
-                        studioLayout === 'split' && isDesktop
-                          ? { width: `${100 - splitPct}%` }
-                          : { width: '100%' }
-                      }
-                      className={`${
-                        studioLayout === 'split' && !isDesktop ? 'h-1/2 min-h-[260px]' : 'h-full'
-                      } min-h-0 relative overflow-hidden flex flex-col transition-[width] duration-75`}
-                    >
-                      <ErrorBoundary moduleName="2D Orthographic Sheet">
-                        <OrthographicSheet
-                          geometry={geometry}
-                          dimensions={dimensions}
-                          rotation={rotation}
-                          theme={theme}
-                          displayOptions={displayOptions}
-                          solidName={customPartName || currentPreset.name}
-                          titleBlockMeta={titleBlockMeta}
-                          onUpdateTitleBlockMeta={setTitleBlockMeta}
-                          accentId={accentId}
-                          hoveredTarget={hoveredTarget}
-                          onHoverTarget={setHoveredTarget}
-                          onCanvasesReady={(canvases) => {
-                            canvasesRef.current = canvases;
-                          }}
-                        />
-                      </ErrorBoundary>
-                    </section>
-                  )}
-                </main>
+                  <main
+                    id="cad-studio-main"
+                    className="flex-1 min-h-0 relative flex flex-col lg:flex-row gap-2 lg:gap-0 p-2 sm:p-3 overflow-hidden"
+                  >
+                    {/* 3D Viewport Pane */}
+                    {(studioLayout === 'split' || studioLayout === '3d') && (
+                      <section
+                        style={
+                          studioLayout === 'split' && isDesktop
+                            ? { width: `${splitPct}%` }
+                            : { width: '100%' }
+                        }
+                        className={`${
+                          studioLayout === 'split' && !isDesktop ? 'h-1/2 min-h-[260px]' : 'h-full'
+                        } min-h-0 relative overflow-hidden flex flex-col transition-[width] duration-75`}
+                      >
+                        <ErrorBoundary moduleName="3D Viewport">
+                          {geometry ? (
+                            <Viewport3D
+                              geometry={geometry}
+                              dimensions={dimensions}
+                              rotation={rotation}
+                              theme={theme}
+                              displayOptions={displayOptions}
+                              onResetRotation={handleResetRotation}
+                              onUpdateDisplayOptions={setDisplayOptions}
+                              accentId={accentId}
+                              hoveredTarget={hoveredTarget}
+                              onHoverTarget={setHoveredTarget}
+                            />
+                          ) : (
+                            <StudioSkeleton label="Preparing 3D solid..." />
+                          )}
+                        </ErrorBoundary>
+                      </section>
+                    )}
+
+                    {/* Draggable Split Handle (Visible on desktop split mode) */}
+                    {studioLayout === 'split' && (
+                      <div
+                        onMouseDown={handleSplitMouseDown}
+                        className="hidden lg:flex w-3 hover:w-4 items-center justify-center cursor-col-resize group shrink-0 relative z-20 select-none -mx-1"
+                      >
+                        <div className="w-[3px] h-12 rounded-full bg-current/25 group-hover:bg-[var(--accent-hex)] group-hover:scale-y-125 transition-all shadow-sm" />
+                      </div>
+                    )}
+
+                    {/* 2D Orthographic Sheet Pane */}
+                    {(studioLayout === 'split' || studioLayout === '2d') && (
+                      <section
+                        style={
+                          studioLayout === 'split' && isDesktop
+                            ? { width: `${100 - splitPct}%` }
+                            : { width: '100%' }
+                        }
+                        className={`${
+                          studioLayout === 'split' && !isDesktop ? 'h-1/2 min-h-[260px]' : 'h-full'
+                        } min-h-0 relative overflow-hidden flex flex-col transition-[width] duration-75`}
+                      >
+                        <ErrorBoundary moduleName="2D Orthographic Sheet">
+                          {geometry ? (
+                            <OrthographicSheet
+                              geometry={geometry}
+                              dimensions={dimensions}
+                              rotation={rotation}
+                              theme={theme}
+                              displayOptions={displayOptions}
+                              solidName={customPartName || currentPreset.name}
+                              titleBlockMeta={titleBlockMeta}
+                              onUpdateTitleBlockMeta={setTitleBlockMeta}
+                              accentId={accentId}
+                              hoveredTarget={hoveredTarget}
+                              onHoverTarget={setHoveredTarget}
+                              onCanvasesReady={(canvases) => {
+                                canvasesRef.current = canvases;
+                              }}
+                            />
+                          ) : (
+                            <StudioSkeleton label="Projecting 2D sheet..." />
+                          )}
+                        </ErrorBoundary>
+                      </section>
+                    )}
+                  </main>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </Suspense>
       )}
 
       {view === 'pro-dashboard' && (
         <div className="animate-view-enter">
           <ErrorBoundary moduleName="Professional Sub-Dashboard" onResetData={handleResetProProject}>
-            <ProDashboard
-              project={proProject}
-              onUpdateProject={handleUpdateProProject}
-              theme={theme}
-              onToggleTheme={handleToggleTheme}
-              accentId={accentId}
-              onSelectAccent={handleSelectAccent}
-              onBackToHome={() => setView('dashboard')}
-              onOpenModule={handleOpenProModule}
-              onToast={pushToast}
-            />
+            <Suspense fallback={<StudioSkeleton label="Loading Pro Builders Hub..." />}>
+              <ProDashboard
+                project={proProject}
+                onUpdateProject={handleUpdateProProject}
+                theme={theme}
+                onToggleTheme={handleToggleTheme}
+                accentId={accentId}
+                onSelectAccent={handleSelectAccent}
+                onBackToHome={() => setView('dashboard')}
+                onOpenModule={handleOpenProModule}
+                onToast={pushToast}
+              />
+            </Suspense>
           </ErrorBoundary>
         </div>
       )}
@@ -880,75 +966,91 @@ export function App() {
       {view === 'pro-studio' && (
         <div className="animate-view-enter">
           <ErrorBoundary moduleName="Professional CAD Workspace" onResetData={handleResetProProject}>
-            <ProWorkspace
-              project={proProject}
-              onUpdateProject={handleUpdateProProject}
-              initialModule={activeProModule}
-              theme={theme}
-              onToggleTheme={handleToggleTheme}
-              accentId={accentId}
-              onSelectAccent={handleSelectAccent}
-              onBackToProDashboard={() => setView('pro-dashboard')}
-              canUndo={canUndoPro}
-              canRedo={canRedoPro}
-              onUndo={handleUndoPro}
-              onRedo={handleRedoPro}
-              onModuleChange={setActiveProModule}
-              onOpenShortcuts={() => setIsShortcutsOpen(true)}
-              onToast={pushToast}
-            />
+            <Suspense fallback={<StudioSkeleton label="Loading Pro CAD Workspace..." />}>
+              <ProWorkspace
+                project={proProject}
+                onUpdateProject={handleUpdateProProject}
+                initialModule={activeProModule}
+                theme={theme}
+                onToggleTheme={handleToggleTheme}
+                accentId={accentId}
+                onSelectAccent={handleSelectAccent}
+                onBackToProDashboard={() => setView('pro-dashboard')}
+                canUndo={canUndoPro}
+                canRedo={canRedoPro}
+                onUndo={handleUndoPro}
+                onRedo={handleRedoPro}
+                onModuleChange={setActiveProModule}
+                onOpenShortcuts={() => setIsShortcutsOpen(true)}
+                onToast={pushToast}
+              />
+            </Suspense>
           </ErrorBoundary>
         </div>
       )}
 
-      <AuthModal
-        isOpen={isAuthOpen}
-        onClose={() => setIsAuthOpen(false)}
-        theme={theme}
-        onAuthenticated={handleAuthenticated}
-        contextMessage={authContext}
-      />
+      <Suspense fallback={null}>
+        {isAuthOpen && (
+          <AuthModal
+            isOpen={isAuthOpen}
+            onClose={() => setIsAuthOpen(false)}
+            theme={theme}
+            onAuthenticated={handleAuthenticated}
+            contextMessage={authContext}
+          />
+        )}
 
-      <ExportModal
-        isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        theme={theme}
-        geometry={geometry}
-        solidName={customPartName || currentPreset.name}
-        dimensions={dimensions}
-        rotation={rotation}
-        sideViewMode={displayOptions.sideViewMode}
-        titleBlockMeta={titleBlockMeta}
-        titleBlockOptions={titleBlockOptions}
-        onUpdateTitleBlockMeta={setTitleBlockMeta}
-        onUpdateTitleBlockOptions={setTitleBlockOptions}
-        onToast={pushToast}
-      />
+        {isExportModalOpen && geometry && (
+          <ExportModal
+            isOpen={isExportModalOpen}
+            onClose={() => setIsExportModalOpen(false)}
+            theme={theme}
+            geometry={geometry}
+            solidName={customPartName || currentPreset.name}
+            dimensions={dimensions}
+            rotation={rotation}
+            sideViewMode={displayOptions.sideViewMode}
+            titleBlockMeta={titleBlockMeta}
+            titleBlockOptions={titleBlockOptions}
+            onUpdateTitleBlockMeta={setTitleBlockMeta}
+            onUpdateTitleBlockOptions={setTitleBlockOptions}
+            onToast={pushToast}
+          />
+        )}
 
-      <QuestionSolverModal
-        isOpen={isSolverOpen}
-        onClose={() => setIsSolverOpen(false)}
-        theme={theme}
-        onApplySolution={handleApplyQuestionSolution}
-      />
+        {isSolverOpen && (
+          <QuestionSolverModal
+            isOpen={isSolverOpen}
+            onClose={() => setIsSolverOpen(false)}
+            theme={theme}
+            onApplySolution={handleApplyQuestionSolution}
+          />
+        )}
 
-      <TheoryModal
-        isOpen={isTheoryOpen}
-        onClose={() => setIsTheoryOpen(false)}
-        theme={theme}
-      />
+        {isTheoryOpen && (
+          <TheoryModal
+            isOpen={isTheoryOpen}
+            onClose={() => setIsTheoryOpen(false)}
+            theme={theme}
+          />
+        )}
 
-      <QuizModal
-        isOpen={isQuizOpen}
-        onClose={() => setIsQuizOpen(false)}
-        theme={theme}
-      />
+        {isQuizOpen && (
+          <QuizModal
+            isOpen={isQuizOpen}
+            onClose={() => setIsQuizOpen(false)}
+            theme={theme}
+          />
+        )}
 
-      <ShortcutsModal
-        isOpen={isShortcutsOpen}
-        onClose={() => setIsShortcutsOpen(false)}
-        theme={theme}
-      />
+        {isShortcutsOpen && (
+          <ShortcutsModal
+            isOpen={isShortcutsOpen}
+            onClose={() => setIsShortcutsOpen(false)}
+            theme={theme}
+          />
+        )}
+      </Suspense>
 
       <ToastHost
         toasts={toasts}
