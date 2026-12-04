@@ -19,6 +19,7 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hudRef = useRef<HTMLSpanElement | null>(null);
+  const scheduleRenderRef = useRef<(() => void) | null>(null);
   const [viewMode, setViewMode] = useState<OrbViewMode>('wireframe');
   const [isDragging, setIsDragging] = useState(false);
 
@@ -42,11 +43,13 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
 
   useEffect(() => {
     stateRef.current.mode = viewMode;
+    scheduleRenderRef.current?.();
   }, [viewMode]);
 
   useEffect(() => {
     stateRef.current.accentHex = accentHex;
     stateRef.current.accentGlow = accentGlow;
+    scheduleRenderRef.current?.();
   }, [accentHex, accentGlow]);
 
   const snapToIsometric = () => {
@@ -57,6 +60,7 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
       pitch: (ISO_PITCH * Math.PI) / 180,
     };
     stateRef.current.lastInteraction = performance.now();
+    scheduleRenderRef.current?.();
   };
 
   useEffect(() => {
@@ -81,22 +85,67 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
         canvas.height = bh;
       }
     };
+    const motionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = motionQuery?.matches ?? false;
+    let rafId = 0;
+    let lastTime = performance.now();
+    let lastHudText = '';
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const scheduleFrame = () => {
+      if (!s.visible || document.hidden || rafId !== 0) return;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(render);
+    };
+    scheduleRenderRef.current = scheduleFrame;
+
     syncSize();
 
-    const ro = new ResizeObserver(syncSize);
+    const ro = new ResizeObserver(() => {
+      syncSize();
+      scheduleFrame();
+    });
     ro.observe(canvas);
 
     const io = new IntersectionObserver(
       (entries) => {
         s.visible = entries[0]?.isIntersecting ?? true;
+        if (s.visible) {
+          scheduleFrame();
+        } else {
+          stopLoop();
+        }
       },
       { threshold: 0.05 }
     );
     io.observe(canvas);
 
-    let rafId = 0;
-    let lastTime = performance.now();
-    let lastHudText = '';
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        scheduleFrame();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const handleMotionChange = (ev: MediaQueryListEvent) => {
+      reducedMotion = ev.matches;
+      if (reducedMotion) {
+        stopLoop();
+      }
+      scheduleFrame();
+    };
+    motionQuery?.addEventListener?.('change', handleMotionChange);
 
     const project = (x: number, y: number, z: number, yaw: number, pitch: number, cx: number, cy: number, radius: number) => {
       const cyaw = Math.cos(yaw);
@@ -152,7 +201,7 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
     };
 
     const render = (now: number) => {
-      rafId = requestAnimationFrame(render);
+      rafId = 0;
       if (!s.visible || document.hidden) {
         lastTime = now;
         return;
@@ -184,7 +233,12 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
         s.vyaw *= damp;
         s.vpitch *= damp;
 
-        if (Math.abs(s.vyaw) < 0.0005 && Math.abs(s.vpitch) < 0.0005 && now - s.lastInteraction > 2600) {
+        if (
+          !reducedMotion &&
+          Math.abs(s.vyaw) < 0.0005 &&
+          Math.abs(s.vpitch) < 0.0005 &&
+          now - s.lastInteraction > 2600
+        ) {
           s.yaw += 0.0042 * dt;
         }
       }
@@ -340,11 +394,19 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
           hudRef.current.textContent = nextText;
         }
       }
+
+      const hasMomentum = Math.abs(s.vyaw) >= 0.0005 || Math.abs(s.vpitch) >= 0.0005;
+      if (!reducedMotion || s.dragging || s.snapTarget !== null || hasMomentum) {
+        rafId = requestAnimationFrame(render);
+      }
     };
 
-    rafId = requestAnimationFrame(render);
+    scheduleFrame();
     return () => {
-      cancelAnimationFrame(rafId);
+      scheduleRenderRef.current = null;
+      stopLoop();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      motionQuery?.removeEventListener?.('change', handleMotionChange);
       ro.disconnect();
       io.disconnect();
     };
@@ -361,6 +423,7 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
     s.lastY = e.clientY;
     s.lastInteraction = performance.now();
     setIsDragging(true);
+    scheduleRenderRef.current?.();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -377,6 +440,7 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
     s.vyaw = dx * sens * 0.7;
     s.vpitch = dy * sens * 0.7;
     s.lastInteraction = performance.now();
+    scheduleRenderRef.current?.();
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {

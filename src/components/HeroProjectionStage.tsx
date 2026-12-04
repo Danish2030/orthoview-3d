@@ -169,6 +169,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
   const [xrayActive, setXrayActive] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const hudRef = useRef<HTMLSpanElement | null>(null);
+  const scheduleDrawRef = useRef<(() => void) | null>(null);
 
   const stateRef = useRef({
     yaw: (45 * Math.PI) / 180,
@@ -194,20 +195,24 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
 
   useEffect(() => {
     stateRef.current.unfold = unfold / 100;
+    scheduleDrawRef.current?.();
   }, [unfold]);
 
   useEffect(() => {
     stateRef.current.xray = xrayActive;
+    scheduleDrawRef.current?.();
   }, [xrayActive]);
 
   useEffect(() => {
     stateRef.current.solidKey = solidKey;
     stateRef.current.mountTime = performance.now();
+    scheduleDrawRef.current?.();
   }, [solidKey]);
 
   useEffect(() => {
     stateRef.current.accentHex = accentHex;
     stateRef.current.accentGlow = accentGlow;
+    scheduleDrawRef.current?.();
   }, [accentHex, accentGlow]);
 
   const resetIso = () => {
@@ -217,6 +222,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
     stateRef.current.vyaw = 0;
     stateRef.current.vpitch = 0;
     stateRef.current.lastInteract = performance.now();
+    scheduleDrawRef.current?.();
   };
 
   useEffect(() => {
@@ -238,20 +244,65 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
         canvas.height = bh;
       }
     };
+    const motionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = motionQuery?.matches ?? false;
+    let rafId = 0;
+    let lastTime = performance.now();
+    let lastHudText = '';
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const scheduleFrame = () => {
+      if (!s0.visible || document.hidden || rafId !== 0) return;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(draw);
+    };
+    scheduleDrawRef.current = scheduleFrame;
+
     syncSize();
-    const ro = new ResizeObserver(syncSize);
+    const ro = new ResizeObserver(() => {
+      syncSize();
+      scheduleFrame();
+    });
     ro.observe(canvas);
     const io = new IntersectionObserver(
       (entries) => {
         s0.visible = entries[0]?.isIntersecting ?? true;
+        if (s0.visible) {
+          scheduleFrame();
+        } else {
+          stopLoop();
+        }
       },
       { threshold: 0.05 }
     );
     io.observe(canvas);
 
-    let rafId = 0;
-    let lastTime = performance.now();
-    let lastHudText = '';
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        scheduleFrame();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const handleMotionChange = (ev: MediaQueryListEvent) => {
+      reducedMotion = ev.matches;
+      if (reducedMotion) {
+        stopLoop();
+      }
+      scheduleFrame();
+    };
+    motionQuery?.addEventListener?.('change', handleMotionChange);
 
     const proj = (v: Vec3, yaw: number, pitch: number, cx: number, cy: number, scale: number) => {
       const cyw = Math.cos(yaw),
@@ -267,7 +318,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
     };
 
     const draw = (now: number) => {
-      rafId = requestAnimationFrame(draw);
+      rafId = 0;
       const s = stateRef.current;
       if (!s.visible || document.hidden) {
         lastTime = now;
@@ -287,7 +338,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
         const damp = Math.pow(0.93, dt);
         s.vyaw *= damp;
         s.vpitch *= damp;
-        if (Math.abs(s.vyaw) < 0.0005 && now - s.lastInteract > 2400) {
+        if (!reducedMotion && Math.abs(s.vyaw) < 0.0005 && now - s.lastInteract > 2400) {
           s.yaw += 0.004 * dt;
         }
       }
@@ -298,7 +349,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
       const cy = h * 0.5;
       const scale = Math.min(w, h) * 0.24;
       const edges = getSolidEdges(s.solidKey);
-      const drawProgress = Math.min(1, (now - s.mountTime) / 950);
+      const drawProgress = reducedMotion ? 1 : Math.min(1, (now - s.mountTime) / 950);
 
       // Ambient accent glow
       const glow = ctx.createRadialGradient(cx, cy, scale * 0.2, cx, cy, scale * 2.2);
@@ -475,11 +526,19 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
           hudRef.current.textContent = txt;
         }
       }
+
+      const hasMomentum = Math.abs(s.vyaw) >= 0.0005 || Math.abs(s.vpitch) >= 0.0005;
+      if (!reducedMotion || s.dragging || hasMomentum) {
+        rafId = requestAnimationFrame(draw);
+      }
     };
 
-    rafId = requestAnimationFrame(draw);
+    scheduleFrame();
     return () => {
-      cancelAnimationFrame(rafId);
+      scheduleDrawRef.current = null;
+      stopLoop();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      motionQuery?.removeEventListener?.('change', handleMotionChange);
       ro.disconnect();
       io.disconnect();
     };
@@ -502,6 +561,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
       setIsDragging(true);
     }
     s.lastInteract = performance.now();
+    scheduleDrawRef.current?.();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -509,6 +569,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
     const s = stateRef.current;
     s.pointerX = Math.max(0.08, Math.min(0.92, (e.clientX - rect.left) / rect.width));
     s.pointerY = Math.max(0.08, Math.min(0.92, (e.clientY - rect.top) / rect.height));
+    if (s.xray) scheduleDrawRef.current?.();
     if (!s.dragging) return;
     const dx = e.clientX - s.lastX;
     const dy = e.clientY - s.lastY;
@@ -519,6 +580,7 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
     s.vyaw = dx * 0.007;
     s.vpitch = dy * 0.007;
     s.lastInteract = performance.now();
+    scheduleDrawRef.current?.();
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
