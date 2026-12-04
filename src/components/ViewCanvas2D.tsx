@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { SolidDimensions, SolidRotation, ThemeMode } from '../types';
+import { disposeObject3D } from '../utils/threeLifecycle';
 
 interface ViewCanvas2DProps {
   viewType: 'front' | 'top' | 'leftSide' | 'rightSide' | 'isometric';
@@ -16,7 +17,10 @@ interface ViewCanvas2DProps {
   planeName: string;
   quadrant: string;
   dimensionsSummary: string;
-  onCanvasReady?: (type: 'front' | 'top' | 'leftSide' | 'rightSide' | 'isometric', canvas: HTMLCanvasElement) => void;
+  onCanvasReady?: (
+    type: 'front' | 'top' | 'leftSide' | 'rightSide' | 'isometric',
+    canvas: HTMLCanvasElement
+  ) => void;
 }
 
 export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
@@ -225,6 +229,14 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
     const render = () => {
       renderer.render(scene, camera);
     };
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+    };
+    const handleContextRestored = () => {
+      render();
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost, false);
+    canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
     render();
 
     // Resize handler
@@ -255,13 +267,22 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
     resizeObserver.observe(container);
 
     return () => {
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       resizeObserver.disconnect();
+      disposeObject3D(scene, new Set([geometry]));
       renderer.dispose();
-      meshMaterial.dispose();
-      visibleLineMat.dispose();
-      edgesGeom.dispose();
     };
-  }, [viewType, geometry, dimensions, rotation, theme, showHiddenLines, showCenterLines, onCanvasReady]);
+  }, [
+    viewType,
+    geometry,
+    dimensions,
+    rotation,
+    theme,
+    showHiddenLines,
+    showCenterLines,
+    onCanvasReady,
+  ]);
 
   const isDark = theme === 'blueprint';
 

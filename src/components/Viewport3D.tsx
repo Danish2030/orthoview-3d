@@ -1,20 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import {
-  Compass,
-  RotateCcw,
-  Box,
-  Play,
-  Pause,
-  Sparkles,
-  Scissors,
-  Eye,
-  X,
-} from 'lucide-react';
+import { Compass, RotateCcw, Box, Play, Pause, Sparkles, Scissors, Eye, X } from 'lucide-react';
 import { ViewCube } from './ViewCube';
 import { AccentId, getAccentConfig } from '../utils/accentTheme';
-import { DisplayOptions, HighlightTarget, SolidDimensions, SolidRotation, ThemeMode } from '../types';
+import { createOnDemandLoop, disposeObject3D, OnDemandLoopHandle } from '../utils/threeLifecycle';
+import {
+  DisplayOptions,
+  HighlightTarget,
+  SolidDimensions,
+  SolidRotation,
+  ThemeMode,
+} from '../types';
 
 interface Viewport3DProps {
   geometry: THREE.BufferGeometry;
@@ -48,14 +45,18 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const savedTargetRef = useRef<THREE.Vector3 | null>(null);
   const isUserDraggingRef = useRef<boolean>(false);
   const prevGeometryRef = useRef<THREE.BufferGeometry | null>(null);
+  const loopRef = useRef<OnDemandLoopHandle | null>(null);
+  const highlightGroupRef = useRef<THREE.Group | null>(null);
+  const isAutoSpinRef = useRef<boolean>(false);
+  const lastMatrixRef = useRef<number[] | null>(null);
 
-  const [cameraMode, setCameraMode] = useState<'isometric' | 'front' | 'top' | 'side' | 'free'>('isometric');
+  const [webglContextLost, setWebglContextLost] = useState<boolean>(false);
+  const [cameraMode, setCameraMode] = useState<'isometric' | 'front' | 'top' | 'side' | 'free'>(
+    'isometric'
+  );
   const [isUnfoldPlaying, setIsUnfoldPlaying] = useState<boolean>(false);
   const [cameraMatrix, setCameraMatrix] = useState<number[]>([
-    1, 0, 0, 0,
-    0, 1, 0, 0,
-    0, 0, 1, 0,
-    0, 0, 0, 1,
+    1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
   ]);
 
   // v3.6.0 Studio Toolbar & Section Cut state
@@ -138,16 +139,16 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     };
     const onControlEnd = () => {
       isUserDraggingRef.current = false;
+      if (isAutoSpinRef.current) {
+        loopRef.current?.invalidate(1);
+      }
     };
     controls.addEventListener('start', onControlStart);
     controls.addEventListener('end', onControlEnd);
     controlsRef.current = controls;
 
     // 4-Point CAD Studio Lighting Rig
-    const ambientLight = new THREE.AmbientLight(
-      isDark ? 0x94a3b8 : 0xffffff,
-      isDark ? 0.8 : 0.95
-    );
+    const ambientLight = new THREE.AmbientLight(isDark ? 0x94a3b8 : 0xffffff, isDark ? 0.8 : 0.95);
     scene.add(ambientLight);
 
     // 1. Key Light (Soft Warm Studio Key)
@@ -160,7 +161,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     scene.add(keyLight);
 
     // 2. Fill Light (Cool Sky Blue)
-    const fillLight = new THREE.DirectionalLight(isDark ? 0xe4e4e7 : 0xffffff, isDark ? 0.85 : 0.65);
+    const fillLight = new THREE.DirectionalLight(
+      isDark ? 0xe4e4e7 : 0xffffff,
+      isDark ? 0.85 : 0.65
+    );
     fillLight.position.set(-180, 120, -140);
     scene.add(fillLight);
 
@@ -323,30 +327,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const sightGroup = new THREE.Group();
     sightGroup.visible = displayOptions.showSightArrows;
 
-    const createSightArrow = (
-      origin: THREE.Vector3,
-      dir: THREE.Vector3,
-      color: number
-    ) => {
+    const createSightArrow = (origin: THREE.Vector3, dir: THREE.Vector3, color: number) => {
       const arrowHelper = new THREE.ArrowHelper(dir, origin, 45, color, 12, 7);
       sightGroup.add(arrowHelper);
     };
 
-    createSightArrow(
-      new THREE.Vector3(0, 0, maxDim + 55),
-      new THREE.Vector3(0, 0, -1),
-      0x38bdf8
-    );
-    createSightArrow(
-      new THREE.Vector3(0, maxDim + 55, 0),
-      new THREE.Vector3(0, -1, 0),
-      0x10b981
-    );
-    createSightArrow(
-      new THREE.Vector3(-maxDim - 55, 0, 0),
-      new THREE.Vector3(1, 0, 0),
-      0xf59e0b
-    );
+    createSightArrow(new THREE.Vector3(0, 0, maxDim + 55), new THREE.Vector3(0, 0, -1), 0x38bdf8);
+    createSightArrow(new THREE.Vector3(0, maxDim + 55, 0), new THREE.Vector3(0, -1, 0), 0x10b981);
+    createSightArrow(new THREE.Vector3(-maxDim - 55, 0, 0), new THREE.Vector3(1, 0, 0), 0xf59e0b);
 
     scene.add(sightGroup);
 
@@ -431,24 +419,24 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     }
 
     // Synced accent color for Section Cut & 3D Highlighting
-    const accentColorHex = accentId === 'mono' ? (isDark ? '#38bdf8' : '#0284c7') : getAccentConfig(accentId).hex;
+    const accentColorHex =
+      accentId === 'mono' ? (isDark ? '#38bdf8' : '#0284c7') : getAccentConfig(accentId).hex;
     const accentThreeColor = new THREE.Color(accentColorHex);
 
-    // Disposable Section Cut Plane & Hatching Geometries
-    let cutPlaneGeom: THREE.PlaneGeometry | null = null;
-    let cutPlaneMat: THREE.MeshBasicMaterial | null = null;
-    let hatchGeom: THREE.BufferGeometry | null = null;
-    let hatchMat: THREE.LineBasicMaterial | null = null;
     let activeClipPlanes: THREE.Plane[] = [];
 
     if (sectionAxis !== 'off') {
       geometry.computeBoundingBox();
-      const bbox = geometry.boundingBox || new THREE.Box3(
-        new THREE.Vector3(-dimensions.length / 2, 0, -dimensions.width / 2),
-        new THREE.Vector3(dimensions.length / 2, dimensions.height, dimensions.width / 2)
-      );
-      const minVal = sectionAxis === 'x' ? bbox.min.x : sectionAxis === 'y' ? bbox.min.y : bbox.min.z;
-      const maxVal = sectionAxis === 'x' ? bbox.max.x : sectionAxis === 'y' ? bbox.max.y : bbox.max.z;
+      const bbox =
+        geometry.boundingBox ||
+        new THREE.Box3(
+          new THREE.Vector3(-dimensions.length / 2, 0, -dimensions.width / 2),
+          new THREE.Vector3(dimensions.length / 2, dimensions.height, dimensions.width / 2)
+        );
+      const minVal =
+        sectionAxis === 'x' ? bbox.min.x : sectionAxis === 'y' ? bbox.min.y : bbox.min.z;
+      const maxVal =
+        sectionAxis === 'x' ? bbox.max.x : sectionAxis === 'y' ? bbox.max.y : bbox.max.z;
       const centerVal = (minVal + maxVal) / 2;
       const halfSpan = (maxVal - minVal) / 2 || 30;
       const offsetVal = centerVal + (sectionOffsetPct / 100) * halfSpan;
@@ -458,13 +446,25 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
       if (sectionAxis === 'x') {
         normal = new THREE.Vector3(sectionFlip ? 1 : -1, 0, 0);
-        planeCenter = new THREE.Vector3(offsetVal, (bbox.min.y + bbox.max.y) / 2, (bbox.min.z + bbox.max.z) / 2);
+        planeCenter = new THREE.Vector3(
+          offsetVal,
+          (bbox.min.y + bbox.max.y) / 2,
+          (bbox.min.z + bbox.max.z) / 2
+        );
       } else if (sectionAxis === 'y') {
         normal = new THREE.Vector3(0, sectionFlip ? 1 : -1, 0);
-        planeCenter = new THREE.Vector3((bbox.min.x + bbox.max.x) / 2, offsetVal, (bbox.min.z + bbox.max.z) / 2);
+        planeCenter = new THREE.Vector3(
+          (bbox.min.x + bbox.max.x) / 2,
+          offsetVal,
+          (bbox.min.z + bbox.max.z) / 2
+        );
       } else if (sectionAxis === 'z') {
         normal = new THREE.Vector3(0, 0, sectionFlip ? 1 : -1);
-        planeCenter = new THREE.Vector3((bbox.min.x + bbox.max.x) / 2, (bbox.min.y + bbox.max.y) / 2, offsetVal);
+        planeCenter = new THREE.Vector3(
+          (bbox.min.x + bbox.max.x) / 2,
+          (bbox.min.y + bbox.max.y) / 2,
+          offsetVal
+        );
       }
 
       const clipPlane = new THREE.Plane();
@@ -476,8 +476,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
       // Glowing Translucent Cutting Plane Visualizer
       const cutPlaneSize = Math.max(dimensions.length, dimensions.width, dimensions.height) * 1.5;
-      cutPlaneGeom = new THREE.PlaneGeometry(cutPlaneSize, cutPlaneSize);
-      cutPlaneMat = new THREE.MeshBasicMaterial({
+      const cutPlaneGeom = new THREE.PlaneGeometry(cutPlaneSize, cutPlaneSize);
+      const cutPlaneMat = new THREE.MeshBasicMaterial({
         color: accentThreeColor,
         transparent: true,
         opacity: 0.16,
@@ -500,8 +500,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         hatchPoints.push(new THREE.Vector3(i, -cutPlaneSize / 2, 0));
         hatchPoints.push(new THREE.Vector3(i + cutPlaneSize / 2, cutPlaneSize / 2, 0));
       }
-      hatchGeom = new THREE.BufferGeometry().setFromPoints(hatchPoints);
-      hatchMat = new THREE.LineBasicMaterial({
+      const hatchGeom = new THREE.BufferGeometry().setFromPoints(hatchPoints);
+      const hatchMat = new THREE.LineBasicMaterial({
         color: accentThreeColor,
         transparent: true,
         opacity: 0.48,
@@ -543,53 +543,184 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       solidGroup.add(hiddenLines);
     }
 
-    // Synchronized 2D <-> 3D Hover Highlighting Group
+    // Synchronized 2D <-> 3D Hover Highlighting Group (updated in separate effect below)
     const highlightGroup = new THREE.Group();
     scene.add(highlightGroup);
+    highlightGroupRef.current = highlightGroup;
 
-    let barGeom: THREE.BufferGeometry | null = null;
-    let barMat: THREE.LineBasicMaterial | null = null;
+    if (isExploded) {
+      glassBoxGroup.scale.set(1.22, 1.22, 1.22);
+      sightGroup.scale.set(1.22, 1.22, 1.22);
+    }
+
+    // Render-on-Demand Loop with Solid Switch Spring Transition & Auto-Spin
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shouldAnimateScale = !prefersReducedMotion && prevGeometryRef.current !== geometry;
+    prevGeometryRef.current = geometry;
+    let scaleDone = !shouldAnimateScale;
+    const solidAnimStartTime = performance.now();
+    let lastMatrixUpdate = 0;
+    lastMatrixRef.current = null;
+
+    const loop = createOnDemandLoop({
+      container,
+      canvas,
+      renderer,
+      scene,
+      camera,
+      controls,
+      onContextChange: setWebglContextLost,
+      onBeforeRender: () => {
+        let keepGoing = false;
+        if (!scaleDone) {
+          const elapsed = performance.now() - solidAnimStartTime;
+          const progress = Math.min(1, Math.max(0, elapsed / 260));
+          const smoothScale = 0.92 + 0.08 * (1 - Math.pow(1 - progress, 3));
+          solidGroup.scale.set(smoothScale, smoothScale, smoothScale);
+          if (progress >= 1) {
+            solidGroup.scale.set(1, 1, 1);
+            scaleDone = true;
+          } else {
+            keepGoing = true;
+          }
+        }
+        if (isAutoSpinRef.current && !isUserDraggingRef.current) {
+          solidGroup.rotation.y += 0.008;
+          keepGoing = true;
+        }
+        return keepGoing;
+      },
+      onAfterRender: (time, cameraMoved) => {
+        if ((cameraMoved || !lastMatrixRef.current) && time - lastMatrixUpdate > 30) {
+          const elems = Array.from(camera.matrixWorldInverse.elements);
+          const prev = lastMatrixRef.current;
+          const changed = !prev || elems.some((v, idx) => Math.abs(v - prev[idx]) > 1e-4);
+          if (changed) {
+            lastMatrixRef.current = elems;
+            setCameraMatrix(elems);
+          }
+          lastMatrixUpdate = time;
+        }
+      },
+    });
+    loopRef.current = loop;
+    if (shouldAnimateScale || isAutoSpinRef.current) {
+      loop.invalidate(1);
+    }
+
+    // Resize Observer
+    const handleResize = () => {
+      if (!container) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      loop.renderNow();
+    };
+
+    const resizeObserver = new ResizeObserver(() => handleResize());
+    resizeObserver.observe(container);
+
+    return () => {
+      savedCamPosRef.current = camera.position.clone();
+      savedTargetRef.current = controls.target.clone();
+      controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('end', onControlEnd);
+      resizeObserver.disconnect();
+      loop.dispose();
+      loopRef.current = null;
+      highlightGroupRef.current = null;
+      controls.dispose();
+      disposeObject3D(scene, new Set([geometry]));
+      renderer.dispose();
+    };
+  }, [
+    geometry,
+    dimensions,
+    rotation,
+    theme,
+    displayOptions,
+    isDark,
+    isWireframe,
+    isXRay,
+    isExploded,
+    sectionAxis,
+    sectionFlip,
+    sectionOffsetPct,
+    accentId,
+  ]);
+
+  // Decoupled Auto-Spin loop wake/sleep without rebuilding WebGL context
+  useEffect(() => {
+    isAutoSpinRef.current = isAutoSpin;
+    if (isAutoSpin) {
+      loopRef.current?.invalidate(1);
+    }
+  }, [isAutoSpin]);
+
+  // Decoupled 2D <-> 3D Hover Highlighting without rebuilding WebGLRenderer
+  useEffect(() => {
+    const highlightGroup = highlightGroupRef.current;
+    if (!highlightGroup) return;
+
+    disposeObject3D(highlightGroup);
+    highlightGroup.clear();
+
+    const maxDim = Math.max(dimensions.height, dimensions.width, dimensions.length);
+    const accentColorHex =
+      accentId === 'mono' ? (isDark ? '#38bdf8' : '#0284c7') : getAccentConfig(accentId).hex;
+    const accentThreeColor = new THREE.Color(accentColorHex);
 
     if (hoveredTarget === 'fv') {
-      const fvArrow = new THREE.ArrowHelper(
-        new THREE.Vector3(0, 0, -1),
-        new THREE.Vector3(0, dimensions.height / 2, maxDim + 50),
-        42,
-        0x38bdf8,
-        14,
-        8
+      highlightGroup.add(
+        new THREE.ArrowHelper(
+          new THREE.Vector3(0, 0, -1),
+          new THREE.Vector3(0, dimensions.height / 2, maxDim + 50),
+          42,
+          0x38bdf8,
+          14,
+          8
+        )
       );
-      highlightGroup.add(fvArrow);
     } else if (hoveredTarget === 'tv') {
-      const tvArrow = new THREE.ArrowHelper(
-        new THREE.Vector3(0, -1, 0),
-        new THREE.Vector3(0, maxDim + 50, 0),
-        42,
-        0x10b981,
-        14,
-        8
+      highlightGroup.add(
+        new THREE.ArrowHelper(
+          new THREE.Vector3(0, -1, 0),
+          new THREE.Vector3(0, maxDim + 50, 0),
+          42,
+          0x10b981,
+          14,
+          8
+        )
       );
-      highlightGroup.add(tvArrow);
     } else if (hoveredTarget === 'sv') {
-      const svDir = displayOptions.sideViewMode === 'right' ? new THREE.Vector3(-1, 0, 0) : new THREE.Vector3(1, 0, 0);
-      const svOrigin = displayOptions.sideViewMode === 'right'
-        ? new THREE.Vector3(maxDim + 50, dimensions.height / 2, 0)
-        : new THREE.Vector3(-maxDim - 50, dimensions.height / 2, 0);
-      const svArrow = new THREE.ArrowHelper(
-        svDir,
-        svOrigin,
-        42,
-        0xf59e0b,
-        14,
-        8
-      );
-      highlightGroup.add(svArrow);
-    } else if (hoveredTarget === 'length' || hoveredTarget === 'width' || hoveredTarget === 'height') {
+      const svDir =
+        displayOptions.sideViewMode === 'right'
+          ? new THREE.Vector3(-1, 0, 0)
+          : new THREE.Vector3(1, 0, 0);
+      const svOrigin =
+        displayOptions.sideViewMode === 'right'
+          ? new THREE.Vector3(maxDim + 50, dimensions.height / 2, 0)
+          : new THREE.Vector3(-maxDim - 50, dimensions.height / 2, 0);
+      highlightGroup.add(new THREE.ArrowHelper(svDir, svOrigin, 42, 0xf59e0b, 14, 8));
+    } else if (
+      hoveredTarget === 'length' ||
+      hoveredTarget === 'width' ||
+      hoveredTarget === 'height'
+    ) {
       geometry.computeBoundingBox();
-      const bbox = geometry.boundingBox || new THREE.Box3(
-        new THREE.Vector3(-dimensions.length / 2, 0, -dimensions.width / 2),
-        new THREE.Vector3(dimensions.length / 2, dimensions.height, dimensions.width / 2)
-      );
+      const bbox =
+        geometry.boundingBox ||
+        new THREE.Box3(
+          new THREE.Vector3(-dimensions.length / 2, 0, -dimensions.width / 2),
+          new THREE.Vector3(dimensions.length / 2, dimensions.height, dimensions.width / 2)
+        );
       const p1 = new THREE.Vector3();
       const p2 = new THREE.Vector3();
       if (hoveredTarget === 'length') {
@@ -602,113 +733,20 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         p1.set(bbox.max.x + 4, bbox.min.y - 4, bbox.min.z);
         p2.set(bbox.max.x + 4, bbox.min.y - 4, bbox.max.z);
       }
-      barGeom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
-      barMat = new THREE.LineBasicMaterial({
+      const barGeom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+      const barMat = new THREE.LineBasicMaterial({
         color: accentThreeColor,
         linewidth: 3,
       });
-      const barLine = new THREE.Line(barGeom, barMat);
-      highlightGroup.add(barLine);
+      highlightGroup.add(new THREE.Line(barGeom, barMat));
     }
 
-    if (isExploded) {
-      glassBoxGroup.scale.set(1.22, 1.22, 1.22);
-      sightGroup.scale.set(1.22, 1.22, 1.22);
-    }
+    loopRef.current?.invalidate(1);
+  }, [hoveredTarget, geometry, dimensions, displayOptions.sideViewMode, accentId, isDark]);
 
-    // Animation Loop with Solid Switch Spring Transition & Auto-Spin
-    const shouldAnimateScale = prevGeometryRef.current !== geometry;
-    prevGeometryRef.current = geometry;
-    const solidAnimStartTime = performance.now();
-    let animId: number;
-    let lastMatrixUpdate = 0;
-
-    const animate = (time: number) => {
-      animId = requestAnimationFrame(animate);
-
-      // Smooth Solid-Switch Transition Scale (0.92 -> 1.0) only on solid change
-      if (shouldAnimateScale) {
-        const elapsed = performance.now() - solidAnimStartTime;
-        const progress = Math.min(1, Math.max(0, elapsed / 260));
-        const smoothScale = 0.92 + 0.08 * (1 - Math.pow(1 - progress, 3));
-        solidGroup.scale.set(smoothScale, smoothScale, smoothScale);
-      }
-
-      // Auto-Spin 3D Solid when user is not dragging
-      if (isAutoSpin && !isUserDraggingRef.current) {
-        solidGroup.rotation.y += 0.008;
-      }
-
-      controls.update();
-      renderer.render(scene, camera);
-
-      // Throttled ViewCube sync
-      if (time - lastMatrixUpdate > 30) {
-        setCameraMatrix(Array.from(camera.matrixWorldInverse.elements));
-        lastMatrixUpdate = time;
-      }
-    };
-    animate(0);
-
-    // Resize Observer
-    const handleResize = () => {
-      if (!container) return;
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      if (w === 0 || h === 0) return;
-
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-
-    const resizeObserver = new ResizeObserver(() => handleResize());
-    resizeObserver.observe(container);
-
-    return () => {
-      savedCamPosRef.current = camera.position.clone();
-      savedTargetRef.current = controls.target.clone();
-      controls.removeEventListener('start', onControlStart);
-      controls.removeEventListener('end', onControlEnd);
-      resizeObserver.disconnect();
-      cancelAnimationFrame(animId);
-      renderer.dispose();
-      solidMaterial.dispose();
-      edgesMaterial.dispose();
-      edgesGeom.dispose();
-      vpMat.dispose();
-      hpMat.dispose();
-      ppMat.dispose();
-      contactShadowMat.dispose();
-      contactShadowGeom.dispose();
-      shadowTexture.dispose();
-      controls.dispose();
-      cutPlaneGeom?.dispose();
-      cutPlaneMat?.dispose();
-      hatchGeom?.dispose();
-      hatchMat?.dispose();
-      barGeom?.dispose();
-      barMat?.dispose();
-    };
-  }, [
-    geometry,
-    dimensions,
-    rotation,
-    theme,
-    displayOptions,
-    isDark,
-    isWireframe,
-    isXRay,
-    isAutoSpin,
-    isExploded,
-    sectionAxis,
-    sectionFlip,
-    sectionOffsetPct,
-    accentId,
-    hoveredTarget,
-  ]);
-
-  const setCameraPreset = (preset: 'isometric' | 'front' | 'top' | 'side' | 'back' | 'right' | 'left' | 'bottom' | 'reset') => {
+  const setCameraPreset = (
+    preset: 'isometric' | 'front' | 'top' | 'side' | 'back' | 'right' | 'left' | 'bottom' | 'reset'
+  ) => {
     const controls = controlsRef.current;
     const camera = cameraRef.current;
     if (!controls || !camera) return;
@@ -760,6 +798,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     }
     controls.target.set(0, 0, 0);
     controls.update();
+    loopRef.current?.invalidate(4);
   };
 
   return (
@@ -772,6 +811,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       }`}
     >
       <canvas ref={canvasRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
+      {webglContextLost && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 text-white text-xs px-4 text-center"
+        >
+          WebGL 3D context paused by browser — resize pane or reload to restore.
+        </div>
+      )}
 
       {/* Top HUD Bar: Title + Camera Presets on left, ViewCube on right */}
       <div className="absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
@@ -941,7 +988,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               onClick={() => setIsUnfoldPlaying(!isUnfoldPlaying)}
               className="px-3 py-1.5 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
             >
-              {isUnfoldPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              {isUnfoldPlaying ? (
+                <Pause className="w-3.5 h-3.5" />
+              ) : (
+                <Play className="w-3.5 h-3.5" />
+              )}
               <span>{isUnfoldPlaying ? 'Pause' : 'Unfold'}</span>
             </button>
 
@@ -1054,7 +1105,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               onClick={() => setSectionCutOpen((prev) => !prev)}
               title="Section Cut Plane"
               className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-                sectionAxis !== 'off' || sectionCutOpen ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+                sectionAxis !== 'off' || sectionCutOpen
+                  ? 'glass-pill-active font-semibold'
+                  : 'opacity-70 hover:opacity-100'
               }`}
             >
               <Scissors className="w-3.5 h-3.5" />

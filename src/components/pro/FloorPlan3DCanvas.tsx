@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box } from 'lucide-react';
 import { ProRoom } from '../../types/pro';
+import { createOnDemandLoop, disposeObject3D } from '../../utils/threeLifecycle';
 
 export interface FloorPlan3DCanvasProps {
   rooms: ProRoom[];
@@ -29,6 +30,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
 }) => {
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
   const container3dRef = useRef<HTMLDivElement | null>(null);
+  const [contextLost, setContextLost] = useState(false);
 
   useEffect(() => {
     const canvas = canvas3dRef.current;
@@ -43,11 +45,6 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(isDark ? 0x09090b : 0xf8fafc);
-
-    const handleContextLost = (e: Event) => {
-      e.preventDefault();
-    };
-    canvas.addEventListener('webglcontextlost', handleContextLost, false);
 
     const spanMax = Math.max(4000, maxX - minX, maxY - minY);
     const camera = new THREE.PerspectiveCamera(
@@ -100,11 +97,9 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     });
 
     const wallHeight = floorHeightMm || 3000;
-    const geomsToDispose: THREE.BufferGeometry[] = [];
 
     rooms.forEach((r) => {
       const floorGeom = new THREE.BoxGeometry(r.width, 100, r.depth);
-      geomsToDispose.push(floorGeom);
       const floorMesh = new THREE.Mesh(floorGeom, floorMaterial);
       floorMesh.position.set(r.x + r.width / 2, 50, r.y + r.depth / 2);
       floorMesh.receiveShadow = true;
@@ -114,7 +109,6 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       const t = r.wallExtMm;
 
       const nGeom = new THREE.BoxGeometry(r.width, wallHeight, t);
-      geomsToDispose.push(nGeom);
       const nMesh = new THREE.Mesh(nGeom, wallMaterial);
       nMesh.position.set(r.x + r.width / 2, 100 + wallHeight / 2, r.y + r.depth - t / 2);
       nMesh.castShadow = true;
@@ -122,7 +116,6 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       scene.add(nMesh);
 
       const sGeom = new THREE.BoxGeometry(r.width, wallHeight, t);
-      geomsToDispose.push(sGeom);
       const sMesh = new THREE.Mesh(sGeom, wallMaterial);
       sMesh.position.set(r.x + r.width / 2, 100 + wallHeight / 2, r.y + t / 2);
       sMesh.castShadow = true;
@@ -130,7 +123,6 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       scene.add(sMesh);
 
       const wGeom = new THREE.BoxGeometry(t, wallHeight, Math.max(0, r.depth - 2 * t));
-      geomsToDispose.push(wGeom);
       const wMesh = new THREE.Mesh(wGeom, wallMaterial);
       wMesh.position.set(r.x + t / 2, 100 + wallHeight / 2, r.y + r.depth / 2);
       wMesh.castShadow = true;
@@ -138,7 +130,6 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       scene.add(wMesh);
 
       const eGeom = new THREE.BoxGeometry(t, wallHeight, Math.max(0, r.depth - 2 * t));
-      geomsToDispose.push(eGeom);
       const eMesh = new THREE.Mesh(eGeom, wallMaterial);
       eMesh.position.set(r.x + r.width - t / 2, 100 + wallHeight / 2, r.y + r.depth / 2);
       eMesh.castShadow = true;
@@ -146,13 +137,15 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       scene.add(eMesh);
     });
 
-    let animId: number;
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
+    const loop = createOnDemandLoop({
+      container,
+      canvas,
+      renderer,
+      scene,
+      camera,
+      controls,
+      onContextChange: setContextLost,
+    });
 
     const handleResize = () => {
       if (!container) return;
@@ -162,20 +155,17 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      loop.renderNow();
     };
     const observer = new ResizeObserver(handleResize);
     observer.observe(container);
 
     return () => {
-      canvas.removeEventListener('webglcontextlost', handleContextLost);
       observer.disconnect();
-      cancelAnimationFrame(animId);
+      loop.dispose();
       controls.dispose();
+      disposeObject3D(scene);
       renderer.dispose();
-      gridHelperDispose(groundGrid);
-      wallMaterial.dispose();
-      floorMaterial.dispose();
-      geomsToDispose.forEach((g) => g.dispose());
     };
   }, [rooms, floorHeightMm, isDark, minX, maxX, minY, maxY, showWalls]);
 
@@ -186,7 +176,18 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
         isSplit ? 'w-full lg:w-1/2 h-1/2 lg:h-full' : 'w-full h-full'
       }`}
     >
-      <canvas ref={canvas3dRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
+      <canvas
+        ref={canvas3dRef}
+        className="w-full h-full block cursor-grab active:cursor-grabbing"
+      />
+      {contextLost && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 text-white text-xs px-4 text-center"
+        >
+          3D WebGL context paused by browser — resize or reload to restore.
+        </div>
+      )}
       <div className="absolute top-3 right-3 z-10 px-3 py-1.5 rounded-full glass-pill text-[11px] flex items-center gap-2">
         <Box className="w-3.5 h-3.5 opacity-75" />
         <span>Extruded 3D Orbit View</span>
@@ -194,12 +195,3 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     </div>
   );
 };
-
-function gridHelperDispose(grid: THREE.GridHelper): void {
-  grid.geometry.dispose();
-  if (Array.isArray(grid.material)) {
-    grid.material.forEach((m) => m.dispose());
-  } else {
-    grid.material.dispose();
-  }
-}

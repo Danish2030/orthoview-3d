@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { StaircaseConfig } from '../../types/pro';
+import { createOnDemandLoop, disposeObject3D } from '../../utils/threeLifecycle';
 
 export interface StaircaseCalcMetrics {
   totalRisers: number;
@@ -44,16 +45,12 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
 }) => {
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
   const container3dRef = useRef<HTMLDivElement | null>(null);
+  const [contextLost, setContextLost] = useState(false);
 
   useEffect(() => {
     const canvas = canvas3dRef.current;
     const container = container3dRef.current;
     if (!canvas || !container) return;
-
-    const handleContextLost = (e: Event) => {
-      e.preventDefault();
-    };
-    canvas.addEventListener('webglcontextlost', handleContextLost);
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -123,7 +120,6 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
       metalness: 0.7,
     });
 
-    const geoms: THREE.BufferGeometry[] = [];
     const addBox = (
       w: number,
       h: number,
@@ -134,7 +130,6 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
       mat: THREE.Material
     ) => {
       const g = new THREE.BoxGeometry(w, h, d);
-      geoms.push(g);
       const m = new THREE.Mesh(g, mat);
       m.position.set(x, y, z);
       m.castShadow = true;
@@ -147,7 +142,6 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
       const len = dir.length();
       if (len < 10) return;
       const g = new THREE.CylinderGeometry(24, 24, len, 10);
-      geoms.push(g);
       const m = new THREE.Mesh(g, handrailMat);
       m.position.copy(p1).add(p2).multiplyScalar(0.5);
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
@@ -155,7 +149,6 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
 
       [p1, p2].forEach((pt) => {
         const pg = new THREE.CylinderGeometry(16, 16, handrailH, 8);
-        geoms.push(pg);
         const pm = new THREE.Mesh(pg, postMat);
         pm.position.set(pt.x, pt.y - handrailH / 2, pt.z);
         scene.add(pm);
@@ -247,7 +240,11 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
       }
       addRailSegment(
         new THREE.Vector3(calc.goingFlight1 + 60, calc.midLandingHeight + handrailH, W),
-        new THREE.Vector3(calc.goingFlight1 + 60, stair.floorHeightMm + handrailH, W + calc.goingFlight2)
+        new THREE.Vector3(
+          calc.goingFlight1 + 60,
+          stair.floorHeightMm + handrailH,
+          W + calc.goingFlight2
+        )
       );
     } else {
       const qL = L;
@@ -310,13 +307,15 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
       );
     }
 
-    let animId: number;
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
+    const loop = createOnDemandLoop({
+      container,
+      canvas,
+      renderer,
+      scene,
+      camera,
+      controls,
+      onContextChange: setContextLost,
+    });
 
     const handleResize = () => {
       if (!container) return;
@@ -326,33 +325,34 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      loop.renderNow();
     };
     const observer = new ResizeObserver(handleResize);
     observer.observe(container);
 
     return () => {
-      canvas.removeEventListener('webglcontextlost', handleContextLost);
       observer.disconnect();
-      cancelAnimationFrame(animId);
+      loop.dispose();
       controls.dispose();
+      disposeObject3D(scene);
       renderer.dispose();
-      gridHelper.geometry.dispose();
-      if (Array.isArray(gridHelper.material)) {
-        gridHelper.material.forEach((m) => m.dispose());
-      } else {
-        gridHelper.material.dispose();
-      }
-      concreteMat.dispose();
-      treadMat.dispose();
-      handrailMat.dispose();
-      postMat.dispose();
-      geoms.forEach((g) => g.dispose());
     };
   }, [stair, calc, isDark, accentHex, handrailH]);
 
   return (
     <div ref={container3dRef} className="w-full h-full min-h-0 relative">
-      <canvas ref={canvas3dRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
+      <canvas
+        ref={canvas3dRef}
+        className="w-full h-full block cursor-grab active:cursor-grabbing"
+      />
+      {contextLost && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 text-white text-xs px-4 text-center"
+        >
+          3D WebGL context paused by browser — resize or reload to restore.
+        </div>
+      )}
       <div className="absolute bottom-3 left-4 px-3 py-1 rounded-full glass-pill text-[10px] font-cad-mono opacity-80 pointer-events-none">
         Drag to orbit • Scroll to zoom • {stair.type.toUpperCase()} 3D Model
       </div>
