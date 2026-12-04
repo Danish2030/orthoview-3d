@@ -503,6 +503,13 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
             depth,
             wallExtMm: finiteNum(r?.wallExtMm, 230, 75, 600),
             wallIntMm: finiteNum(r?.wallIntMm, 115, 75, 450),
+            floorType:
+              r?.floorType === 'vitrified' ||
+              r?.floorType === 'granite' ||
+              r?.floorType === 'anti-skid' ||
+              r?.floorType === 'hardwood'
+                ? r.floorType
+                : 'vitrified',
             doors: Array.isArray(r?.doors)
               ? r.doors.map((d, di) => ({
                   id: d?.id || `d-rec-${idx}-${di}`,

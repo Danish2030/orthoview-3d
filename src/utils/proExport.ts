@@ -171,10 +171,10 @@ function downloadFile(content: string, filename: string, mimeType: string): void
 }
 
 /**
- * Generates an AutoCAD R12 (AC1009) compliant DXF file with valid group codes (10/20/11/21),
+ * Generates an AutoCAD R12 (AC1009) compliant DXF string with valid group codes (10/20/11/21),
  * LTYPE + LAYER tables, active-layer filtering, door swing ARCs, and room TEXT labels.
  */
-export function exportProjectAsDxf(project: ProProjectState): void {
+export function buildProProjectDxf(project: ProProjectState): string {
   const lines: string[] = [];
   const activeSet = new Set<CadLayerId>(project.activeLayerIds || []);
   const isLayerOn = (id: CadLayerId) => activeSet.size === 0 || activeSet.has(id);
@@ -346,9 +346,18 @@ export function exportProjectAsDxf(project: ProProjectState): void {
 
   lines.push('0', 'ENDSEC', '0', 'EOF');
 
-  const dxfContent = lines.join('\r\n');
+  return lines.join('\r\n');
+}
+
+export function exportProjectAsDxf(project: ProProjectState): void {
+  const isImperial = project.unitSystem === 'imperial';
+  const dxfContent = buildProProjectDxf(project);
   const safeName = project.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  downloadFile(dxfContent, `${safeName}_vector_cad_${isImperial ? 'imperial' : 'metric'}.dxf`, 'application/dxf');
+  downloadFile(
+    dxfContent,
+    `${safeName}_vector_cad_${isImperial ? 'imperial' : 'metric'}.dxf`,
+    'application/dxf'
+  );
 }
 
 /**
@@ -553,9 +562,13 @@ export function exportGfcSvgSheetFile(project: ProProjectState, innerSvgOrModule
 }
 
 /**
- * Exports live-calculated BOQ and Joinery schedules as a structured CSV spreadsheet
+ * Builds CSV spreadsheet content for BOQ & Joinery schedules.
  */
-export function exportBoqAsCsv(project: ProProjectState, boqRows?: BoqRow[]): void {
+export function buildBoqCsv(
+  project: ProProjectState,
+  boqRows?: BoqRow[],
+  dateLabel?: string
+): string {
   const lines: string[] = [];
   const rows = boqRows && boqRows.length > 0 ? boqRows : computeBoqTakeoff(project).rows;
 
@@ -563,7 +576,7 @@ export function exportBoqAsCsv(project: ProProjectState, boqRows?: BoqRow[]): vo
   lines.push(`"Project:","${project.gfcMeta.projectTitle}"`);
   lines.push(`"Client:","${project.gfcMeta.clientName}"`);
   lines.push(`"Floors:","${project.buildingLevels.numFloors || 1}"`);
-  lines.push(`"Date:","${new Date().toLocaleDateString('en-GB')}"`);
+  lines.push(`"Date:","${dateLabel ?? new Date().toLocaleDateString('en-GB')}"`);
   lines.push(`"Status:","${project.gfcMeta.revisions[project.gfcMeta.revisions.length - 1]?.status || 'GFC'}"`);
   lines.push('');
 
@@ -608,7 +621,11 @@ export function exportBoqAsCsv(project: ProProjectState, boqRows?: BoqRow[]): vo
     );
   });
 
-  const csvContent = lines.join('\n');
+  return lines.join('\n');
+}
+
+export function exportBoqAsCsv(project: ProProjectState, boqRows?: BoqRow[]): void {
+  const csvContent = buildBoqCsv(project, boqRows);
   const safeName = project.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
   downloadFile(csvContent, `${safeName}_boq_schedule.csv`, 'text/csv;charset=utf-8;');
 }

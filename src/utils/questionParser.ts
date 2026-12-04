@@ -386,7 +386,8 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
   for (const entry of SOLID_KEYWORDS) {
     let score = 0;
     for (const kw of entry.keywords) {
-      if (text.includes(kw)) {
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`\\b${escaped}\\b`).test(text)) {
         score += kw.includes(' ') || kw.includes('-') ? 3 : 1;
       }
     }
@@ -467,11 +468,13 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
 
   const hpAngle = extractNumber(text, [
     /(?:inclined|tilted|angle|makes)\s*(?:at|by|of|an\s*angle\s*of)?\s*(\d+(?:\.\d+)?)\s*(?:°|deg|degrees?)\s*(?:to|with)\s*(?:the\s*)?(?:hp|h\.p\.|horizontal\s*plane)/,
-    /(?:hp|h\.p\.)\s*(?:inclination|angle)?\s*(?:=|of|at|:)?\s*(\d+(?:\.\d+)?)\s*(?:°|deg|degrees?)/,
+    /(\d+(?:\.\d+)?)\s*(?:°|deg|degrees?)\s*(?:to|with)\s*(?:the\s*)?(?:hp|h\.p\.|horizontal\s*plane)/,
+    /(?:hp|h\.p\.)\s*(?:inclination|angle)?\s*(?:=|of|at|:)?\s*(\d+(?:\.\d+)?)/,
   ]);
   const vpAngle = extractNumber(text, [
     /(?:inclined|tilted|angle|makes)\s*(?:at|by|of|an\s*angle\s*of)?\s*(\d+(?:\.\d+)?)\s*(?:°|deg|degrees?)\s*(?:to|with)\s*(?:the\s*)?(?:vp|v\.p\.|vertical\s*plane)/,
-    /(?:vp|v\.p\.)\s*(?:inclination|angle)?\s*(?:=|of|at|:)?\s*(\d+(?:\.\d+)?)\s*(?:°|deg|degrees?)/,
+    /(\d+(?:\.\d+)?)\s*(?:°|deg|degrees?)\s*(?:to|with)\s*(?:the\s*)?(?:vp|v\.p\.|vertical\s*plane)/,
+    /(?:vp|v\.p\.)\s*(?:inclination|angle)?\s*(?:=|of|at|:)?\s*(\d+(?:\.\d+)?)/,
   ]);
 
   if (text.includes('generator') && detectedSolid === 'cone' && hpAngle === null) {
