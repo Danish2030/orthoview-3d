@@ -7,6 +7,9 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
+  resolve: {
+    dedupe: ['three'],
+  },
   test: {
     environment: './src/test/vitest-jsdom-env.ts',
     environmentOptions: {
@@ -18,14 +21,16 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['tests/e2e/**', 'node_modules/**', 'dist/**'],
     coverage: {
-      provider: 'v8',
+      provider: 'custom',
+      customProviderModule: './node_modules/@vitest/coverage-v8/dist/index.js',
       reporter: ['text', 'html', 'json-summary'],
       include: ['src/utils/**/*.ts'],
       exclude: ['src/**/*.d.ts', 'src/test/**', 'src/__tests__/**'],
       thresholds: {
-        lines: 65,
-        functions: 65,
-        branches: 55,
+        lines: 75,
+        statements: 75,
+        functions: 75,
+        branches: 65,
       },
     },
   },
