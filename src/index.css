@@ -10,7 +10,7 @@
   --surface-border: rgba(15, 15, 20, 0.09);
   --surface-border-strong: rgba(15, 15, 20, 0.18);
   --ink-primary: #0d0d10;
-  --ink-muted: #6b6d76;
+  --ink-muted: #52555e;
   --input-bg: rgba(255, 255, 255, 0.92);
   --pill-active-bg: #0d0d10;
   --pill-active-text: #ffffff;
@@ -29,7 +29,7 @@
   --surface-border: rgba(255, 255, 255, 0.1);
   --surface-border-strong: rgba(255, 255, 255, 0.22);
   --ink-primary: #f4f4f6;
-  --ink-muted: #8e9099;
+  --ink-muted: #a1a4ad;
   --input-bg: rgba(12, 12, 16, 0.75);
   --pill-active-bg: #f4f4f6;
   --pill-active-text: #09090b;
@@ -48,7 +48,12 @@
   body {
     margin: 0;
     padding: 0;
-    font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+    font-family:
+      'Plus Jakarta Sans',
+      'Inter',
+      system-ui,
+      -apple-system,
+      sans-serif;
     background-color: var(--surface-canvas);
     color: var(--ink-primary);
     -webkit-font-smoothing: antialiased;
@@ -90,7 +95,10 @@
   border: 1px solid var(--surface-border);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .glass-card:hover {
@@ -122,7 +130,9 @@
   background: var(--input-bg);
   border: 1px solid var(--surface-border);
   color: var(--ink-primary);
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .glass-input:focus {
@@ -144,7 +154,7 @@
 }
 
 .font-cad-mono {
-  font-family: "JetBrains Mono", Menlo, Monaco, monospace;
+  font-family: 'JetBrains Mono', Menlo, Monaco, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -170,11 +180,11 @@
   background: rgba(128, 128, 140, 0.5);
 }
 
-input[type="range"] {
+input[type='range'] {
   accent-color: var(--accent-hex, #18181b);
 }
 
-.dark input[type="range"] {
+.dark input[type='range'] {
   accent-color: var(--accent-hex, #f4f4f6);
 }
 
@@ -225,7 +235,8 @@ input[type="range"] {
 }
 
 @keyframes scanBeam {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0%);
     opacity: 0.35;
   }
@@ -259,4 +270,20 @@ input[type="range"] {
   transform: translateZ(0);
   will-change: transform;
   contain: layout paint;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-plotter {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
 }
