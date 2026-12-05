@@ -467,7 +467,16 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                   <div className="font-semibold opacity-90">Heuristic Assumptions (BOQ Notes):</div>
                   <ul className="list-disc pl-4 space-y-0.5 leading-snug">
                     {takeoff.concreteHeuristics.map((note) => (
-                      <li key={note}>{note}</li>
+                      <li
+                        key={note}
+                        className={
+                          note.startsWith('Warning')
+                            ? 'text-amber-700 dark:text-amber-300 font-medium'
+                            : undefined
+                        }
+                      >
+                        {note}
+                      </li>
                     ))}
                   </ul>
                 </div>

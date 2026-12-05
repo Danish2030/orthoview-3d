@@ -33,6 +33,8 @@ export interface BoqConcreteBreakdown {
   footingDepthM: number;
 }
 
+export const COLUMN_DENSITY_WARNING_SQM_PER_COL = 6.0;
+
 export interface BoqTakeoffSummary {
   totalFloorAreaSqM: number;
   totalCarpetAreaSqM: number;
@@ -43,6 +45,7 @@ export interface BoqTakeoffSummary {
   totalConcreteCuM: number;
   concreteBreakdown: BoqConcreteBreakdown;
   concreteHeuristics: string[];
+  columnDensityWarning: string | null;
   brickCount: number;
   plasterAreaSqM: number;
   tileCount: number;
@@ -151,6 +154,18 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
     `Secondary heuristics: Trench excavation = 1.8 × footing volume; TMT Fe500D steel = 85 kg/m³ concrete; masonry = ${settings.brickType === 'aac-block' ? '42 AAC blocks/m³' : '500 clay bricks/m³'}; flooring tiles include +10% wastage over net clear floor area.`,
   ];
 
+  const colCount = project.columnGrid.columns.length;
+  const builtUpPerColSqM =
+    colCount > 0 && totalFloorAreaSqM > 0 ? totalFloorAreaSqM / colCount : Infinity;
+  const colsPer100SqM = totalFloorAreaSqM > 0 ? (colCount / totalFloorAreaSqM) * 100 : 0;
+  const columnDensityWarning =
+    colCount > 0 && builtUpPerColSqM < COLUMN_DENSITY_WARNING_SQM_PER_COL
+      ? `Warning (dense column layout): ${colCount} columns over ${totalFloorAreaSqM.toFixed(2)} m² built-up (${builtUpPerColSqM.toFixed(2)} m²/col, ${colsPer100SqM.toFixed(2)} cols/100 m²) exceeds the 1 column per ${COLUMN_DENSITY_WARNING_SQM_PER_COL.toFixed(0)} m² threshold (staggered room grids can overlap footings — review with a structural engineer).`
+      : null;
+  if (columnDensityWarning) {
+    concreteHeuristics.push(columnDensityWarning);
+  }
+
   // 2. Masonry: Exact per-wall net volume sum across all floors (exterior wallExtMm + shared interior wallIntMm);
   //    500 clay bricks/m³ or 42 AAC blocks/m³
   const wallVolumeCuM = resolvedFloors.reduce((sum, f) => sum + f.netWallVolumeCuM, 0);
@@ -232,6 +247,7 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
     totalConcreteCuM,
     concreteBreakdown,
     concreteHeuristics,
+    columnDensityWarning,
     brickCount,
     plasterAreaSqM,
     tileCount,
