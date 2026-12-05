@@ -104,14 +104,24 @@ test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Sc
               window.location.hash = h;
             }, surface.hash || '#/');
             await page.waitForFunction(
-              () =>
-                !document.body.innerText.includes('Loading Pro Builders Hub') &&
-                !document.body.innerText.includes('Loading Pro CAD Workspace') &&
-                !document.body.innerText.includes('Loading CAD Studio') &&
-                !document.body.innerText.includes('Loading Dashboard'),
+              () => {
+                const bodyText = document.body.innerText;
+                if (
+                  bodyText.includes('Loading Pro Builders Hub') ||
+                  bodyText.includes('Loading Pro CAD Workspace') ||
+                  bodyText.includes('Loading CAD Studio') ||
+                  bodyText.includes('Loading Dashboard')
+                ) {
+                  return false;
+                }
+                const animated = Array.from(document.querySelectorAll('.animate-view-enter'));
+                return animated.every(
+                  (el) => Number.parseFloat(window.getComputedStyle(el).opacity || '1') >= 0.99
+                );
+              },
               { timeout: 10_000 }
             );
-            await page.waitForTimeout(150);
+            await page.waitForTimeout(80);
 
             const results = await new AxeBuilder({ page }).analyze();
             const severe = results.violations.filter(
