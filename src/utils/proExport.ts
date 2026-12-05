@@ -3,6 +3,11 @@ import { sanitizeCsvCell, formatCsvRow } from '../core/csv';
 import { DxfR12Writer } from '../core/dxfWriter';
 import { escapeHtml, escapeXml, stripUnsafeSvgMarkup } from '../core/svgPrimitives';
 import { CadLayerId, ProProjectState } from '../types/pro';
+import {
+  buildFloorPlanGeometry,
+  buildJoinerySchedule,
+  buildWallSolidSpans,
+} from './floorPlanGeometry';
 
 export interface BoqRow {
   itemNo: string;
@@ -15,6 +20,11 @@ export interface BoqRow {
 
 export interface BoqTakeoffSummary {
   totalFloorAreaSqM: number;
+  totalCarpetAreaSqM: number;
+  wallLengthPerFloorM: number;
+  netWallAreaSqM: number;
+  wallVolumeCuM: number;
+  openingAreaSqM: number;
   totalConcreteCuM: number;
   brickCount: number;
   plasterAreaSqM: number;
@@ -26,44 +36,27 @@ export interface BoqTakeoffSummary {
 
 /**
  * Single source of truth for Professional BOQ & Material Takeoff calculations.
- * Accounts for numFloors, shared internal wall factor (0.78), door/window deductions,
- * column/footing concrete, and staircase waist slab volume.
+ * Derived directly from `buildFloorPlanGeometry()` (Shoelace polygon union built-up area,
+ * exact clear carpet area, deduplicated exterior + shared interior wall lengths/volumes,
+ * exact door/window opening deductions, column/footing concrete, and staircase waist slab).
  */
 export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
   const numFloors = Math.max(1, project.buildingLevels.numFloors || 1);
-  const wallHeightM = Math.max(2.1, (project.buildingLevels.floorHeightMm || 3000) / 1000);
+  const wallHeightMm = Math.max(2100, project.buildingLevels.floorHeightMm || 3000);
+  const wallHeightM = wallHeightMm / 1000;
   const slabThickM = Math.max(0.1, (project.buildingLevels.slabThicknessMm || 125) / 1000);
   const plinthHeightM = Math.max(0.3, (project.buildingLevels.plinthHeightMm || 600) / 1000);
   const settings = project.boqSettings;
 
-  let singleFloorAreaSqM = 0;
-  let singleFloorWallPerimM = 0;
-  let singleFloorOpeningsSqM = 0;
+  const geom = buildFloorPlanGeometry(project.rooms, wallHeightMm);
 
-  for (const r of project.rooms) {
-    const wM = Math.max(0, r.width) / 1000;
-    const dM = Math.max(0, r.depth) / 1000;
-    singleFloorAreaSqM += wM * dM;
-    singleFloorWallPerimM += 2 * (wM + dM);
+  const totalFloorAreaSqM = geom.builtUpAreaSqM * numFloors;
+  const totalCarpetAreaSqM = geom.carpetAreaSqM * numFloors;
+  const wallLengthPerFloorM = geom.totalWallLengthM;
+  const openingAreaSqM = geom.openingAreaSqM * numFloors;
+  const netWallAreaSqM = geom.netWallAreaSqM * numFloors;
 
-    for (const door of r.doors) {
-      singleFloorOpeningsSqM += (Math.max(0, door.widthMm) / 1000) * 2.1;
-    }
-    for (const win of r.windows) {
-      singleFloorOpeningsSqM +=
-        (Math.max(0, win.widthMm) / 1000) * (Math.max(0, win.heightMm) / 1000);
-    }
-  }
-
-  // Apply 0.78 shared-wall factor when multiple adjacent rooms exist to avoid double-counting interior partitions
-  const sharedWallFactor = project.rooms.length > 1 ? 0.78 : 1.0;
-  const effectivePerimM = singleFloorWallPerimM * sharedWallFactor;
-
-  const totalFloorAreaSqM = singleFloorAreaSqM * numFloors;
-  const grossWallAreaSqM = effectivePerimM * wallHeightM * numFloors;
-  const netWallAreaSqM = Math.max(0, grossWallAreaSqM - singleFloorOpeningsSqM * numFloors);
-
-  // 1. Concrete (m³): Floor Slabs + Columns (all floors + plinth) + Isolated Footings + Staircase Waist Slab
+  // 1. Concrete (m³): Floor Slabs (exact union built-up) + Columns (all floors + plinth) + Isolated Footings + Staircase Waist Slab
   const slabVol = totalFloorAreaSqM * slabThickM;
   let colVol = 0;
   let footingVol = 0;
@@ -78,18 +71,19 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
 
   const totalConcreteCuM = slabVol + colVol + footingVol + stairVol;
 
-  // 2. Masonry: 230mm average wall thickness; 500 bricks/m³ or ~42 AAC blocks/m³
-  const wallVolumeCuM = netWallAreaSqM * 0.21;
+  // 2. Masonry: Exact per-wall net volume sum (exterior wallExtMm + shared interior wallIntMm);
+  //    500 clay bricks/m³ or 42 AAC blocks/m³
+  const wallVolumeCuM = geom.netWallVolumeCuM * numFloors;
   const isAac = settings.brickType === 'aac-block';
   const brickCount = Math.round(isAac ? wallVolumeCuM * 42 : wallVolumeCuM * 500);
 
-  // 3. Plastering Area: Both faces of net walls + ceiling soffit
-  const plasterAreaSqM = netWallAreaSqM * 2.0 + totalFloorAreaSqM * 0.85;
+  // 3. Plastering Area: Both faces of exact deduplicated net masonry walls + clear ceiling soffit (carpet area)
+  const plasterAreaSqM = netWallAreaSqM * 2.0 + totalCarpetAreaSqM;
 
-  // 4. Flooring Tiles (+10% cutting wastage)
+  // 4. Flooring Tiles: Clear carpet floor area (+10% cutting wastage per IS 1200)
   const tileSideM = (settings.tileSizeMm || 600) / 1000;
   const singleTileArea = Math.max(0.01, tileSideM * tileSideM);
-  const tileCount = Math.ceil((totalFloorAreaSqM * 1.1) / singleTileArea);
+  const tileCount = Math.ceil((totalCarpetAreaSqM * 1.1) / singleTileArea);
 
   // 5. Reinforcement Steel (approx 85 kg/m³ of RCC)
   const totalSteelKg = Math.round(totalConcreteCuM * 85);
@@ -150,6 +144,11 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
 
   return {
     totalFloorAreaSqM,
+    totalCarpetAreaSqM,
+    wallLengthPerFloorM,
+    netWallAreaSqM,
+    wallVolumeCuM,
+    openingAreaSqM,
     totalConcreteCuM,
     brickCount,
     plasterAreaSqM,
@@ -261,60 +260,64 @@ export function buildProProjectDxf(project: ProProjectState): string {
     addLine(layer, x, y + h, x, y);
   };
 
-  // 1. Export Floor Plan Rooms, Walls, Doors, Windows & Room Labels
-  for (const room of project.rooms) {
-    addRect('A-WALL', room.x, room.y, room.width, room.depth);
-    const t = room.wallExtMm;
-    if (room.width > 2 * t && room.depth > 2 * t) {
-      addRect('A-WALL', room.x + t, room.y + t, room.width - 2 * t, room.depth - 2 * t);
-    }
+  const geom = buildFloorPlanGeometry(
+    project.rooms,
+    project.buildingLevels.floorHeightMm || 3000
+  );
 
+  // 1a. Export Deduplicated Walls (A-WALL) broken cleanly around door & window openings
+  for (const wall of geom.walls) {
+    const solidSpans = buildWallSolidSpans(wall);
+    for (const span of solidSpans) {
+      if (wall.orientation === 'H') {
+        addRect('A-WALL', span.start, wall.y0, span.end - span.start, wall.y1 - wall.y0);
+      } else {
+        addRect('A-WALL', wall.x0, span.start, wall.x1 - wall.x0, span.end - span.start);
+      }
+    }
+  }
+
+  // 1b. Export Canonical Doors & Windows (A-DOOR) aligned to host wall thickness
+  for (const op of geom.openings) {
+    if (op.kind === 'door') {
+      if (op.wallSide === 'S') {
+        addLine('A-DOOR', op.start, op.y1, op.start, op.y1 + op.widthMm);
+        addArc('A-DOOR', op.start, op.y1, op.widthMm, 270, 360);
+      } else if (op.wallSide === 'N') {
+        addLine('A-DOOR', op.start, op.y0, op.start, op.y0 - op.widthMm);
+        addArc('A-DOOR', op.start, op.y0, op.widthMm, 0, 90);
+      } else if (op.wallSide === 'W') {
+        addLine('A-DOOR', op.x1, op.start, op.x1 + op.widthMm, op.start);
+        addArc('A-DOOR', op.x1, op.start, op.widthMm, 270, 360);
+      } else {
+        addLine('A-DOOR', op.x0, op.start, op.x0 - op.widthMm, op.start);
+        addArc('A-DOOR', op.x0, op.start, op.widthMm, 180, 270);
+      }
+    } else {
+      addRect('A-DOOR', op.x0, op.y0, op.x1 - op.x0, op.y1 - op.y0);
+      if (op.orientation === 'H') {
+        const midY = (op.y0 + op.y1) * 0.5;
+        addLine('A-DOOR', op.x0, midY, op.x1, midY);
+      } else {
+        const midX = (op.x0 + op.x1) * 0.5;
+        addLine('A-DOOR', midX, op.y0, midX, op.y1);
+      }
+    }
+  }
+
+  // 1c. Export Room Labels & Dimensions (A-DIMS)
+  for (const room of project.rooms) {
+    const rm = geom.roomMetricsById.get(room.id);
+    const labelX = rm ? rm.centroid.x - room.width * 0.22 : room.x + room.width * 0.25;
+    const labelY = rm ? rm.centroid.y : room.y + room.depth * 0.5;
+    addText('A-DIMS', labelX, labelY, 160, room.name.toUpperCase());
     addText(
       'A-DIMS',
-      room.x + room.width * 0.25,
-      room.y + room.depth * 0.5,
-      160,
-      room.name.toUpperCase()
-    );
-    addText(
-      'A-DIMS',
-      room.x + room.width * 0.25,
-      room.y + room.depth * 0.5 + 240,
+      labelX,
+      labelY + 240,
       110,
       `${formatRoomDim(room.width)} x ${formatRoomDim(room.depth)}`
     );
-
-    for (const d of room.doors) {
-      if (d.wall === 'S') {
-        const dx = room.x + d.offset;
-        addLine('A-DOOR', dx, room.y, dx, room.y + d.widthMm);
-        addArc('A-DOOR', dx, room.y, d.widthMm, 270, 360);
-      } else if (d.wall === 'N') {
-        const dx = room.x + d.offset;
-        addLine('A-DOOR', dx, room.y + room.depth, dx, room.y + room.depth - d.widthMm);
-        addArc('A-DOOR', dx, room.y + room.depth, d.widthMm, 0, 90);
-      } else if (d.wall === 'W') {
-        const dy = room.y + d.offset;
-        addLine('A-DOOR', room.x, dy, room.x + d.widthMm, dy);
-        addArc('A-DOOR', room.x, dy, d.widthMm, 270, 360);
-      } else if (d.wall === 'E') {
-        const dy = room.y + d.offset;
-        addLine('A-DOOR', room.x + room.width, dy, room.x + room.width - d.widthMm, dy);
-        addArc('A-DOOR', room.x + room.width, dy, d.widthMm, 180, 270);
-      }
-    }
-
-    for (const w of room.windows) {
-      if (w.wall === 'S') {
-        addRect('A-DOOR', room.x + w.offset, room.y, w.widthMm, t);
-      } else if (w.wall === 'N') {
-        addRect('A-DOOR', room.x + w.offset, room.y + room.depth - t, w.widthMm, t);
-      } else if (w.wall === 'W') {
-        addRect('A-DOOR', room.x, room.y + w.offset, t, w.widthMm);
-      } else if (w.wall === 'E') {
-        addRect('A-DOOR', room.x + room.width - t, room.y + w.offset, t, w.widthMm);
-      }
-    }
   }
 
   // 2. Export Columns & Footings (S-COLS)
@@ -361,39 +364,76 @@ export function exportProjectAsDxf(project: ProProjectState): void {
  * (used when exporting from ProDashboard or a non-SVG 3D/table tab).
  */
 function buildFallbackPlanInnerSvg(project: ProProjectState): { viewBox: string; body: string } {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-
-  for (const r of project.rooms) {
-    if (r.x < minX) minX = r.x;
-    if (r.y < minY) minY = r.y;
-    if (r.x + r.width > maxX) maxX = r.x + r.width;
-    if (r.y + r.depth > maxY) maxY = r.y + r.depth;
-  }
-  if (!Number.isFinite(minX)) {
-    minX = 0;
-    minY = 0;
-    maxX = 8000;
-    maxY = 8000;
-  }
+  const geom = buildFloorPlanGeometry(
+    project.rooms,
+    project.buildingLevels.floorHeightMm || 3000
+  );
+  const { minX, minY, maxX, maxY } = geom;
 
   const pad = 900;
   const vb = `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`;
-  const roomsSvg = project.rooms
+
+  const floorPolysSvg = geom.roomMetrics
+    .map((rm) => {
+      const pts = rm.polygon.map((p) => `${p.x},${p.y}`).join(' ');
+      return `<polygon points="${pts}" fill="#f8fafc" stroke="none" />`;
+    })
+    .join('');
+
+  const wallsSvg = geom.walls
+    .map((wall) =>
+      buildWallSolidSpans(wall)
+        .map((span) => {
+          const x = wall.orientation === 'H' ? span.start : wall.x0;
+          const y = wall.orientation === 'H' ? wall.y0 : span.start;
+          const w = wall.orientation === 'H' ? span.end - span.start : wall.x1 - wall.x0;
+          const h = wall.orientation === 'H' ? wall.y1 - wall.y0 : span.end - span.start;
+          const fill = wall.kind === 'exterior' ? '#cbd5e1' : '#e2e8f0';
+          return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="#0f172a" stroke-width="35" />`;
+        })
+        .join('')
+    )
+    .join('');
+
+  const openingsSvg = geom.openings
+    .map((op) => {
+      if (op.kind === 'window') {
+        const w = op.x1 - op.x0;
+        const h = op.y1 - op.y0;
+        const line =
+          op.orientation === 'H'
+            ? `<line x1="${op.x0}" y1="${(op.y0 + op.y1) / 2}" x2="${op.x1}" y2="${(op.y0 + op.y1) / 2}" stroke="#0284c7" stroke-width="30" />`
+            : `<line x1="${(op.x0 + op.x1) / 2}" y1="${op.y0}" x2="${(op.x0 + op.x1) / 2}" y2="${op.y1}" stroke="#0284c7" stroke-width="30" />`;
+        return `<rect x="${op.x0}" y="${op.y0}" width="${w}" height="${h}" fill="#e0f2fe" stroke="#0284c7" stroke-width="22" />${line}`;
+      }
+      let arcPath = '';
+      if (op.wallSide === 'S') {
+        arcPath = `M ${op.start} ${op.y1} L ${op.start} ${op.y1 + op.widthMm} A ${op.widthMm} ${op.widthMm} 0 0 0 ${op.end} ${op.y1}`;
+      } else if (op.wallSide === 'N') {
+        arcPath = `M ${op.start} ${op.y0} L ${op.start} ${op.y0 - op.widthMm} A ${op.widthMm} ${op.widthMm} 0 0 1 ${op.end} ${op.y0}`;
+      } else if (op.wallSide === 'W') {
+        arcPath = `M ${op.x1} ${op.start} L ${op.x1 + op.widthMm} ${op.start} A ${op.widthMm} ${op.widthMm} 0 0 0 ${op.x1} ${op.end}`;
+      } else {
+        arcPath = `M ${op.x0} ${op.start} L ${op.x0 - op.widthMm} ${op.start} A ${op.widthMm} ${op.widthMm} 0 0 1 ${op.x0} ${op.end}`;
+      }
+      return `<path d="${arcPath}" fill="none" stroke="#d97706" stroke-width="24" stroke-dasharray="35 25" />`;
+    })
+    .join('');
+
+  const labelsSvg = project.rooms
     .map((r) => {
-      const t = r.wallExtMm;
+      const rm = geom.roomMetricsById.get(r.id);
+      const cx = rm ? rm.centroid.x : r.x + r.width / 2;
+      const cy = rm ? rm.centroid.y : r.y + r.depth / 2;
+      const carpetTxt = rm ? `${rm.carpetAreaSqM.toFixed(2)} m²` : `${(r.width / 1000).toFixed(2)}m × ${(r.depth / 1000).toFixed(2)}m`;
       return `
-        <rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.depth}" fill="#f8fafc" stroke="#0f172a" stroke-width="55" />
-        <rect x="${r.x + t}" y="${r.y + t}" width="${Math.max(100, r.width - 2 * t)}" height="${Math.max(100, r.depth - 2 * t)}" fill="none" stroke="#334155" stroke-width="25" />
-        <text x="${r.x + r.width / 2}" y="${r.y + r.depth / 2 - 40}" text-anchor="middle" font-size="220" font-weight="700" fill="#0f172a">${escapeXml(r.name)}</text>
-        <text x="${r.x + r.width / 2}" y="${r.y + r.depth / 2 + 210}" text-anchor="middle" font-size="165" fill="#475569">${(r.width / 1000).toFixed(2)}m × ${(r.depth / 1000).toFixed(2)}m</text>
+        <text x="${cx}" y="${cy - 40}" text-anchor="middle" font-size="210" font-weight="700" fill="#0f172a">${escapeXml(r.name)}</text>
+        <text x="${cx}" y="${cy + 200}" text-anchor="middle" font-size="160" fill="#475569">${carpetTxt}</text>
       `;
     })
     .join('');
 
-  return { viewBox: vb, body: roomsSvg };
+  return { viewBox: vb, body: `${floorPolysSvg}${wallsSvg}${openingsSvg}${labelsSvg}` };
 }
 
 /**
@@ -623,57 +663,41 @@ export function buildBoqCsv(
     ])
   );
 
-  const doorMap = new Map<string, { width: number; height: number; count: number }>();
-  const winMap = new Map<string, { width: number; height: number; sill: number; count: number }>();
+  const geom = buildFloorPlanGeometry(
+    project.rooms,
+    project.buildingLevels.floorHeightMm || 3000
+  );
+  const joinery = buildJoinerySchedule(geom);
 
-  for (const r of project.rooms) {
-    for (const d of r.doors) {
-      const prev = doorMap.get(d.tag) || { width: d.widthMm, height: 2100, count: 0 };
-      prev.count++;
-      doorMap.set(d.tag, prev);
-    }
-    for (const w of r.windows) {
-      const prev = winMap.get(w.tag) || {
-        width: w.widthMm,
-        height: w.heightMm,
-        sill: w.sillMm,
-        count: 0,
-      };
-      prev.count++;
-      winMap.set(w.tag, prev);
+  for (const item of joinery) {
+    if (item.kind === 'door') {
+      lines.push(
+        formatCsvRow([
+          item.tag,
+          'Flush Door / Hardwood',
+          item.widthMm,
+          item.heightMm,
+          0,
+          item.count,
+          'Teak wood frame with 35mm flush shutter',
+        ])
+      );
+    } else {
+      lines.push(
+        formatCsvRow([
+          item.tag,
+          item.isVentilator ? 'Louvered Ventilator' : 'Glazed Window',
+          item.widthMm,
+          item.heightMm,
+          item.sillMm,
+          item.count,
+          item.isVentilator
+            ? 'Frosted glass louvers with exhaust provision'
+            : 'UPVC 2-track sliding window with 5mm toughened glass',
+        ])
+      );
     }
   }
-
-  doorMap.forEach((v, tag) => {
-    lines.push(
-      formatCsvRow([
-        tag,
-        'Flush Door / Hardwood',
-        v.width,
-        v.height,
-        0,
-        v.count,
-        'Teak wood frame with 35mm flush shutter',
-      ])
-    );
-  });
-
-  winMap.forEach((v, tag) => {
-    const isVent = tag.startsWith('V');
-    lines.push(
-      formatCsvRow([
-        tag,
-        isVent ? 'Louvered Ventilator' : 'Glazed Window',
-        v.width,
-        v.height,
-        v.sill,
-        v.count,
-        isVent
-          ? 'Frosted glass louvers with exhaust provision'
-          : 'UPVC 2-track sliding window with 5mm toughened glass',
-      ])
-    );
-  });
 
   return lines.join('\n');
 }
