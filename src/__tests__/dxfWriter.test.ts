@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DxfR12Writer } from '../core/dxfWriter';
 
 describe('DxfR12Writer core primitive', () => {
-  it('emits compliant AC1009 headers, layer states, LINE/ARC/TEXT entities and EOF', () => {
+  it('emits strict R12 AC1009 headers (without $INSUNITS), layer states, LINE/ARC/TEXT entities and EOF', () => {
     const writer = new DxfR12Writer();
-    writer.writeHeader({ insUnits: 4, measurement: 1, lunits: 2 });
+    writer.writeHeader({ measurement: 1, lunits: 2 });
     writer.beginTables();
     writer.writeLineTypesTable([{ name: 'CONTINUOUS', description: 'Solid line' }]);
     writer.writeLayersTable([
@@ -19,6 +19,9 @@ describe('DxfR12Writer core primitive', () => {
 
     const output = writer.finalize('\r\n');
     expect(output).toContain('$ACADVER\r\n1\r\nAC1009');
+    expect(output).not.toContain('$INSUNITS');
+    expect(output).toContain('$MEASUREMENT\r\n70\r\n1');
+    expect(output).toContain('$LUNITS\r\n70\r\n2');
     expect(output).toContain('LAYER\r\n2\r\nA-WALL\r\n70\r\n0\r\n62\r\n4');
     expect(output).toContain('LAYER\r\n2\r\nE-LITE\r\n70\r\n0\r\n62\r\n-5');
     expect(output).toContain('0\r\nLINE\r\n8\r\nA-WALL');

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import {
   X,
@@ -99,6 +99,42 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     titleBlockMeta,
     titleBlockOptions,
   ]);
+
+  const [previewState, setPreviewState] = useState<{ svg: string; url: string }>({
+    svg: '',
+    url: '',
+  });
+
+  useEffect(() => {
+    if (!previewSvg) return;
+    let active = true;
+    let objectUrl = '';
+
+    const assignUrl = () => {
+      if (!active) return;
+      if (typeof URL.createObjectURL === 'function') {
+        objectUrl = URL.createObjectURL(
+          new Blob([previewSvg], { type: 'image/svg+xml;charset=utf-8' })
+        );
+        setPreviewState({ svg: previewSvg, url: objectUrl });
+      } else {
+        setPreviewState({
+          svg: previewSvg,
+          url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewSvg)}`,
+        });
+      }
+    };
+
+    queueMicrotask(assignUrl);
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [previewSvg]);
+
+  const previewUrl = previewSvg && previewState.svg === previewSvg ? previewState.url : '';
 
   if (!isOpen) return null;
 
@@ -321,15 +357,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
               <span className="text-[10px] opacity-50 font-mono">1400×990 px</span>
             </div>
-            <div
-              className="w-full rounded-2xl border border-black/15 bg-white p-2 shadow-inner overflow-hidden"
-              dangerouslySetInnerHTML={{
-                __html: previewSvg.replace(
-                  '<svg ',
-                  '<svg style="width:100%;height:auto;display:block;" '
-                ),
-              }}
-            />
+            <div className="w-full rounded-2xl border border-black/15 bg-white p-2 shadow-inner overflow-hidden">
+              {previewUrl && (
+                <img
+                  src={previewUrl}
+                  alt="Live A3 AutoCAD drawing sheet preview"
+                  className="w-full h-auto block"
+                />
+              )}
+            </div>
             <div className="p-3 rounded-2xl glass-card text-[11px] opacity-75 flex items-start gap-2">
               <Info className="w-4 h-4 shrink-0 mt-0.5 opacity-75" />
               <span>

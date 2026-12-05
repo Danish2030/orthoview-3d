@@ -1,6 +1,10 @@
 export interface DxfHeaderOptions {
   acadVersion?: string;
-  insUnits: number;
+  /**
+   * AutoCAD R12 (`AC1009`) HEADER variables. `$INSUNITS` was introduced in
+   * AutoCAD 2000 (`AC1015`) per the AutoCAD DXF Reference Specification and is
+   * intentionally omitted here so `AC1009` outputs remain strict R12 compliant.
+   */
   measurement: number;
   lunits: number;
 }
@@ -45,7 +49,6 @@ export class DxfR12Writer {
   writeHeader(opts: DxfHeaderOptions): void {
     this.lines.push('0', 'SECTION', '2', 'HEADER');
     this.lines.push('9', '$ACADVER', '1', sanitizeDxfText(opts.acadVersion ?? 'AC1009'));
-    this.lines.push('9', '$INSUNITS', '70', String(opts.insUnits));
     this.lines.push('9', '$MEASUREMENT', '70', String(opts.measurement));
     this.lines.push('9', '$LUNITS', '70', String(opts.lunits));
     this.lines.push('0', 'ENDSEC');

@@ -224,7 +224,6 @@ export function buildProProjectDxf(project: ProProjectState): string {
 
   writer.writeHeader({
     acadVersion: 'AC1009',
-    insUnits: isImperial ? 1 : 4,
     measurement: isImperial ? 0 : 1,
     lunits: isImperial ? 4 : 2,
   });

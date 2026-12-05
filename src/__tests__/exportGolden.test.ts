@@ -48,9 +48,10 @@ describe('exportDrawingSheet & proExport golden snapshots', () => {
     };
 
     const dxf = buildAutoCADDXF(params);
-    expect(dxf).toContain('$ACADVER');
-    expect(dxf).toContain('$INSUNITS');
-    expect(dxf).toContain('$MEASUREMENT');
+    expect(dxf).toContain('$ACADVER\n1\nAC1009');
+    expect(dxf).not.toContain('$INSUNITS');
+    expect(dxf).toContain('$MEASUREMENT\n70\n1');
+    expect(dxf).toContain('$LUNITS\n70\n2');
     expect(dxf).toContain('EOF');
     expect(dxf).not.toContain('NaN');
     expect(dxf).toMatchSnapshot();
@@ -84,7 +85,9 @@ describe('exportDrawingSheet & proExport golden snapshots', () => {
     expect(dxfMetric).toMatchSnapshot();
 
     const dxfImperial = buildProProjectDxf({ ...DEFAULT_PRO_PROJECT, unitSystem: 'imperial' });
-    expect(dxfImperial).toContain('$INSUNITS\r\n70\r\n1');
+    expect(dxfImperial).toContain('$ACADVER\r\n1\r\nAC1009');
+    expect(dxfImperial).not.toContain('$INSUNITS');
+    expect(dxfImperial).toContain('$MEASUREMENT\r\n70\r\n0');
     expect(dxfImperial).toContain('$LUNITS\r\n70\r\n4');
     expect(dxfImperial).not.toContain('NaN');
     expect(dxfImperial).toMatchSnapshot();
