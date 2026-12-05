@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildColumnGridFromRooms, DEFAULT_PRO_PROJECT, sanitizeProProject } from '../types/pro';
 import { computeBuildingMetrics } from '../utils/proMetrics';
-import { computeBoqTakeoff } from '../utils/proExport';
+import { buildBoqCsv, computeBoqTakeoff } from '../utils/proExport';
 import { applyStarterPreset, PRO_STARTER_PRESETS } from '../utils/proPresets';
 import {
   formatArea,
@@ -292,5 +292,48 @@ describe('proMetrics & pro.ts sanitization', () => {
     );
     expect(invalidMetrics.farCompliant).toBe(false);
     expect(invalidMetrics.coverageCompliant).toBe(false);
+  });
+
+  it('produces physically ordered concrete breakdown with beams, plinth beam, 1500mm pedestal, and documented heuristics across all 4 presets', () => {
+    const byId = Object.fromEntries(
+      PRO_STARTER_PRESETS.map((preset) => {
+        const proj = applyStarterPreset(DEFAULT_PRO_PROJECT, preset.id);
+        const boq = computeBoqTakeoff(proj);
+        const metrics = computeBuildingMetrics(proj);
+        const cb = boq.concreteBreakdown;
+        expect(cb.columnHeightM).toBeCloseTo(metrics.columnHeightM, 6);
+        expect(cb.plinthBeamsCuM).toBeGreaterThan(0);
+        expect(cb.floorBeamsCuM).toBeGreaterThan(0);
+        expect(
+          cb.footingsCuM +
+            cb.columnsCuM +
+            cb.plinthBeamsCuM +
+            cb.floorBeamsCuM +
+            cb.slabsCuM +
+            cb.stairsCuM
+        ).toBeCloseTo(boq.totalConcreteCuM, 6);
+        return [preset.id, boq] as const;
+      })
+    );
+
+    expect(byId['1bhk-compact'].totalConcreteCuM).toBeLessThan(byId['2bhk-villa'].totalConcreteCuM);
+    expect(byId['2bhk-villa'].totalConcreteCuM).toBeLessThan(
+      byId['commercial-shop'].totalConcreteCuM
+    );
+    expect(byId['commercial-shop'].totalConcreteCuM).toBeLessThan(
+      byId['3bhk-duplex'].totalConcreteCuM
+    );
+    expect(byId['1bhk-compact'].concreteBreakdown.stairsCuM).toBe(0);
+    expect(byId['3bhk-duplex'].concreteBreakdown.stairsCuM).toBeGreaterThan(0);
+
+    const noPlinthBeamBoq = computeBoqTakeoff({
+      ...DEFAULT_PRO_PROJECT,
+      columnGrid: { ...DEFAULT_PRO_PROJECT.columnGrid, showPlinthBeam: false },
+    });
+    expect(noPlinthBeamBoq.concreteBreakdown.plinthBeamsCuM).toBe(0);
+
+    const csv = buildBoqCsv(DEFAULT_PRO_PROJECT, undefined, '04/12/2026');
+    expect(csv).toContain('CONCRETE ELEMENT BREAKDOWN (HEURISTIC ESTIMATE)');
+    expect(csv).toContain('1500 mm foundation pedestal heuristic');
   });
 });

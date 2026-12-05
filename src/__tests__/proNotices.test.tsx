@@ -39,5 +39,7 @@ describe('Phase B.2 Commit 6: Estimate and regulatory verification notices', () 
     );
 
     expect(screen.getByText(NOTICE_TEXT)).toBeTruthy();
+    expect(screen.getByText(/Concrete Breakdown & Structural Heuristics/i)).toBeTruthy();
+    expect(screen.getByText(/1500 mm foundation pedestal heuristic/i)).toBeTruthy();
   });
 });

@@ -394,6 +394,46 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                   </tbody>
                 </table>
               </div>
+
+              {/* Concrete Breakdown & Structural Estimation Heuristics */}
+              <div className="p-4 rounded-2xl border border-current/15 glass-card space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold uppercase tracking-wider opacity-75">
+                    Concrete Breakdown &amp; Structural Heuristics
+                  </span>
+                  <span className="font-cad-mono font-bold text-[var(--accent-hex)] tabular-nums">
+                    Total: {formatVolume(takeoff.totalConcreteCuM, project.unitSystem)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                  {[
+                    { label: 'Footings', val: takeoff.concreteBreakdown.footingsCuM },
+                    { label: 'Columns (w/ pedestal)', val: takeoff.concreteBreakdown.columnsCuM },
+                    { label: 'Plinth Beams', val: takeoff.concreteBreakdown.plinthBeamsCuM },
+                    { label: 'Floor/Roof Beams', val: takeoff.concreteBreakdown.floorBeamsCuM },
+                    { label: 'Slabs', val: takeoff.concreteBreakdown.slabsCuM },
+                    { label: 'Staircase', val: takeoff.concreteBreakdown.stairsCuM },
+                  ].map((part) => (
+                    <div
+                      key={part.label}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-current/[0.03] border border-current/10"
+                    >
+                      <span className="opacity-75 truncate">{part.label}</span>
+                      <span className="font-cad-mono font-bold tabular-nums shrink-0">
+                        {formatVolume(part.val, project.unitSystem)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="pt-1 border-t border-current/10 space-y-1 text-[11px] opacity-75">
+                  <div className="font-semibold opacity-90">Heuristic Assumptions (BOQ Notes):</div>
+                  <ul className="list-disc pl-4 space-y-0.5 leading-snug">
+                    {takeoff.concreteHeuristics.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             </div>
           )}
 

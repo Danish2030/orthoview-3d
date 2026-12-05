@@ -106,10 +106,16 @@ For each canonical wall $w$ with trimmed length $L_w$ (`mm`), thickness $t_w$ (`
 
 Total multi-floor BOQ quantities (`computeBoqTakeoff`):
 
-- **Slab Concrete Volume:** $V_{\text{slab}} = A_{\text{built-up, floor}} \cdot N_{\text{floors}} \cdot t_{\text{slab}}$
+- **Concrete Breakdown ($V\_{\text{total}} = V\_{\text{footing}} + V\_{\text{col}} + V\_{\text{plinth-beam}} + V\_{\text{beam}} + V\_{\text{slab}} + V\_{\text{stair}}$):**
+  - **Isolated Footings (heuristic):** $V_{\text{footing}} = \sum_{c} W_{f,c} \cdot L_{f,c} \cdot d_f$, where flat rectangular pad thickness heuristic $d_f = 0.35\text{ m}$ (`1F`) or $0.45\text{ m}$ (`2F+`).
+  - **RCC Columns (heuristic):** $V_{\text{col}} = \sum_{c} w_c \cdot d_c \cdot H_{\text{col}}$, where $H_{\text{col}} = 1.50\text{ m (pedestal)} + H_{\text{plinth}} + N_{\text{floors}}(H_{\text{floor}} + t_{\text{slab}})$.
+  - **Plinth Beams (heuristic):** $V_{\text{plinth-beam}} = L_{\text{grid}} \cdot w_b \cdot d_b$ when `showPlinthBeam` is enabled ($L_{\text{grid}}$ summed along adjacent column spans).
+  - **Floor / Roof Tie Beams (heuristic):** $V_{\text{beam}} = N_{\text{floors}} \cdot L_{\text{grid}} \cdot w_b \cdot \max(0, d_b - t_{\text{slab}})$ (downstand web below slab).
+  - **Slab Concrete Volume:** $V_{\text{slab}} = \sum_{f} A_{\text{built-up}, f} \cdot t_{\text{slab}}$ (minus upper-floor stair/lift voids).
+  - **Staircase Volume (heuristic):** $V_{\text{stair}} = w_{\text{flight}} \cdot 4.2\text{ m} \cdot (t_{\text{waist}} + 0.08\text{ m}) \cdot \max(0, N_{\text{floors}} - 1)$.
 - **Bricks / AAC Blocks:** $\text{round}(V_{\text{wall, total}} \times 500)$ for clay bricks or $\text{round}(V_{\text{wall, total}} \times 42)$ for AAC blocks
-- **Plastering Area:** $2 \cdot A_{\text{net, total}} + A_{\text{carpet, total}}$ (both wall faces + clear ceiling soffit)
-- **Flooring Tiles (IS 1200 + 10% wastage):** $\lceil (A_{\text{carpet, total}} \times 1.10) / s_{\text{tile}}^2 \rceil$
+- **Plastering Area:** $2 \cdot A_{\text{net, total}} + A_{\text{net clear, total}}$ (both wall faces + clear ceiling soffit)
+- **Flooring Tiles (+10% cutting wastage heuristic):** $\lceil (A_{\text{net clear, total}} \times 1.10) / s_{\text{tile}}^2 \rceil$
 
 ---
 

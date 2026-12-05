@@ -111,7 +111,7 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
 
   // Sync grid & column centers from Floor Plan rooms
   const handleSyncGridFromPlan = () => {
-    const synced = buildColumnGridFromRooms(project.rooms, grid);
+    const synced = buildColumnGridFromRooms(project.rooms, grid, project.buildingLevels.numFloors);
     onUpdateProject({
       ...project,
       columnGrid: synced,

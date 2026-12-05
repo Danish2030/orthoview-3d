@@ -149,7 +149,7 @@ export function applyStarterPreset(
       id: 'proj-1bhk-compact',
       name: 'Compact Studio (1BHK)',
       rooms,
-      columnGrid: buildColumnGridFromRooms(rooms, current.columnGrid),
+      columnGrid: buildColumnGridFromRooms(rooms, current.columnGrid, 1),
       buildingLevels: {
         ...current.buildingLevels,
         numFloors: 1,
@@ -401,7 +401,7 @@ export function applyStarterPreset(
       id: 'proj-3bhk-duplex',
       name: 'Grand 3BHK Duplex (G+1)',
       rooms,
-      columnGrid: buildColumnGridFromRooms(rooms, current.columnGrid),
+      columnGrid: buildColumnGridFromRooms(rooms, current.columnGrid, 2),
       buildingLevels: {
         ...current.buildingLevels,
         numFloors: 2,
@@ -590,7 +590,7 @@ export function applyStarterPreset(
     id: 'proj-commercial-shop',
     name: 'Commercial Retail Shopfront',
     rooms: shopRooms,
-    columnGrid: buildColumnGridFromRooms(shopRooms, current.columnGrid),
+    columnGrid: buildColumnGridFromRooms(shopRooms, current.columnGrid, 1),
     buildingLevels: {
       ...current.buildingLevels,
       floorHeightMm: 3600,

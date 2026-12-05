@@ -20,6 +20,18 @@ export interface BoqRow {
   amount: number;
 }
 
+export interface BoqConcreteBreakdown {
+  footingsCuM: number;
+  columnsCuM: number;
+  plinthBeamsCuM: number;
+  floorBeamsCuM: number;
+  slabsCuM: number;
+  stairsCuM: number;
+  beamLengthM: number;
+  columnHeightM: number;
+  footingDepthM: number;
+}
+
 export interface BoqTakeoffSummary {
   totalFloorAreaSqM: number;
   totalCarpetAreaSqM: number;
@@ -28,6 +40,8 @@ export interface BoqTakeoffSummary {
   wallVolumeCuM: number;
   openingAreaSqM: number;
   totalConcreteCuM: number;
+  concreteBreakdown: BoqConcreteBreakdown;
+  concreteHeuristics: string[];
   brickCount: number;
   plasterAreaSqM: number;
   tileCount: number;
@@ -36,11 +50,33 @@ export interface BoqTakeoffSummary {
   rows: BoqRow[];
 }
 
+function computeGridBeamLengthM(columns: ProProjectState['columnGrid']['columns']): number {
+  if (!columns || columns.length < 2) return 0;
+  const xs = Array.from(new Set(columns.map((c) => Math.round(c.x)))).sort((a, b) => a - b);
+  const ys = Array.from(new Set(columns.map((c) => Math.round(c.y)))).sort((a, b) => a - b);
+  let totalMm = 0;
+
+  for (const y of ys) {
+    const rowCols = columns.filter((c) => Math.abs(c.y - y) < 50).sort((a, b) => a.x - b.x);
+    for (let i = 0; i < rowCols.length - 1; i++) {
+      totalMm += Math.max(0, rowCols[i + 1].x - rowCols[i].x);
+    }
+  }
+  for (const x of xs) {
+    const colCols = columns.filter((c) => Math.abs(c.x - x) < 50).sort((a, b) => a.y - b.y);
+    for (let i = 0; i < colCols.length - 1; i++) {
+      totalMm += Math.max(0, colCols[i + 1].y - colCols[i].y);
+    }
+  }
+  return totalMm / 1000;
+}
+
 /**
  * Single source of truth for Professional BOQ & Material Takeoff calculations.
  * Derived directly from `buildFloorPlanGeometry()` (Shoelace polygon union built-up area,
  * exact clear carpet area, deduplicated exterior + shared interior wall lengths/volumes,
- * exact door/window opening deductions, column/footing concrete, and staircase waist slab).
+ * exact door/window opening deductions, isolated footings, pedestal-inclusive columns,
+ * plinth & tie beams, floor slabs, and staircase waist slab heuristics).
  */
 export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
   const rawFloors = project.buildingLevels.numFloors ?? 1;
@@ -65,20 +101,54 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
   const openingAreaSqM = resolvedFloors.reduce((sum, f) => sum + f.openingAreaSqM, 0);
   const netWallAreaSqM = resolvedFloors.reduce((sum, f) => sum + f.netWallAreaSqM, 0);
 
-  // 1. Concrete (m³): Floor Slabs (exact union built-up minus upper-floor stair/lift voids) + Columns (all floors + plinth) + Isolated Footings + Staircase Waist Slab
-  const slabVol = totalFloorAreaSqM * slabThickM;
-  let colVol = 0;
-  let footingVol = 0;
-  const totalColHeightM = plinthHeightM + numFloors * (wallHeightM + slabThickM);
+  // 1. Concrete (m³): Footings + Columns (1500mm foundation pedestal + plinth + storeys) + Plinth Beams + Floor/Roof Beams (downstand) + Slabs + Stairs
+  const slabsCuM = totalFloorAreaSqM * slabThickM;
+  const footingDepthM = numFloors >= 2 ? 0.45 : 0.35;
+  const pedestalHeightM = 1.5;
+  const columnHeightM = pedestalHeightM + plinthHeightM + numFloors * (wallHeightM + slabThickM);
+  let columnsCuM = 0;
+  let footingsCuM = 0;
   for (const col of project.columnGrid.columns) {
-    colVol += (col.widthMm / 1000) * (col.depthMm / 1000) * totalColHeightM;
-    footingVol += (col.footingWidthMm / 1000) * (col.footingLengthMm / 1000) * 0.45;
+    columnsCuM += (col.widthMm / 1000) * (col.depthMm / 1000) * columnHeightM;
+    footingsCuM += (col.footingWidthMm / 1000) * (col.footingLengthMm / 1000) * footingDepthM;
   }
+
+  const beamLengthM = computeGridBeamLengthM(project.columnGrid.columns);
+  const beamWidthM = (project.columnGrid.beamWidthMm ?? 230) / 1000;
+  const beamDepthM = (project.columnGrid.beamDepthMm ?? 380) / 1000;
+  const plinthBeamsCuM = project.columnGrid.showPlinthBeam
+    ? beamLengthM * beamWidthM * beamDepthM
+    : 0;
+  const beamDownstandM = Math.max(0, beamDepthM - slabThickM);
+  const floorBeamsCuM = beamLengthM * beamWidthM * beamDownstandM * numFloors;
+
   const stairW = (project.staircase.flightWidthMm ?? 1200) / 1000;
   const stairWaist = (project.staircase.waistSlabMm ?? 150) / 1000;
-  const stairVol = numFloors > 0 ? stairW * 4.2 * (stairWaist + 0.08) * numFloors : 0;
+  const stairFlights = Math.max(0, numFloors - 1);
+  const stairsCuM = stairW * 4.2 * (stairWaist + 0.08) * stairFlights;
 
-  const totalConcreteCuM = slabVol + colVol + footingVol + stairVol;
+  const totalConcreteCuM =
+    footingsCuM + columnsCuM + plinthBeamsCuM + floorBeamsCuM + slabsCuM + stairsCuM;
+
+  const concreteBreakdown: BoqConcreteBreakdown = {
+    footingsCuM,
+    columnsCuM,
+    plinthBeamsCuM,
+    floorBeamsCuM,
+    slabsCuM,
+    stairsCuM,
+    beamLengthM,
+    columnHeightM,
+    footingDepthM,
+  };
+
+  const concreteHeuristics: string[] = [
+    `1500 mm foundation pedestal heuristic assumed below GL for every column (total height ${columnHeightM.toFixed(2)} m, synced with Column Grid view).`,
+    `Flat isolated footing thickness heuristic: ${Math.round(footingDepthM * 1000)} mm uniform rectangular pad (${numFloors >= 2 ? 'multi-storey >=2F' : 'single-storey 1F'}) without soil bearing capacity (SBC) design.`,
+    `Beams: Plinth beam (${Math.round(beamWidthM * 1000)}×${Math.round(beamDepthM * 1000)} mm when enabled) + ${numFloors} floor/roof tie beam level(s) using downstand web (${Math.round(beamDownstandM * 1000)} mm below slab) along ${beamLengthM.toFixed(2)} m grid spans without column-node deduction.`,
+    `Staircase heuristic: ${stairFlights} internal flight(s) (numFloors - 1) at fixed 4.20 m run × flight width × (waist + 80 mm step tread average).`,
+    `Secondary heuristics: Trench excavation = 1.8 × footing volume; TMT Fe500D steel = 85 kg/m³ concrete; masonry = ${settings.brickType === 'aac-block' ? '42 AAC blocks/m³' : '500 clay bricks/m³'}; flooring tiles include +10% wastage over net clear floor area.`,
+  ];
 
   // 2. Masonry: Exact per-wall net volume sum across all floors (exterior wallExtMm + shared interior wallIntMm);
   //    500 clay bricks/m³ or 42 AAC blocks/m³
@@ -103,13 +173,13 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
       itemNo: '1.01',
       desc: 'Earthwork excavation in foundation trenches including shoring & dewatering as per IS 1200',
       unit: 'm³',
-      qty: footingVol * 1.8,
+      qty: footingsCuM * 1.8,
       rate: 350,
-      amount: footingVol * 1.8 * 350,
+      amount: footingsCuM * 1.8 * 350,
     },
     {
       itemNo: '2.01',
-      desc: `Ready-mix ${settings.concreteGrade} Reinforced Cement Concrete for footings, columns, slabs & stairs`,
+      desc: `Ready-mix ${settings.concreteGrade} Reinforced Cement Concrete for footings, columns, plinth/tie beams, slabs & stairs`,
       unit: 'm³',
       qty: totalConcreteCuM,
       rate: concreteRate,
@@ -159,6 +229,8 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
     wallVolumeCuM,
     openingAreaSqM,
     totalConcreteCuM,
+    concreteBreakdown,
+    concreteHeuristics,
     brickCount,
     plasterAreaSqM,
     tileCount,
@@ -651,7 +723,8 @@ export function buildBoqCsv(
   dateLabel?: string
 ): string {
   const lines: string[] = [];
-  const rows = boqRows && boqRows.length > 0 ? boqRows : computeBoqTakeoff(project).rows;
+  const takeoff = computeBoqTakeoff(project);
+  const rows = boqRows && boqRows.length > 0 ? boqRows : takeoff.rows;
 
   lines.push(formatCsvRow(['VECTORDESK PROFESSIONAL BILL OF QUANTITIES (BOQ)']));
   lines.push(formatCsvRow(['Project:', project.gfcMeta.projectTitle]));
@@ -677,6 +750,55 @@ export function buildBoqCsv(
     grandTotal += row.amount;
   }
   lines.push(`"","ESTIMATED GRAND TOTAL (EXCL. TAX)","","","",${grandTotal.toFixed(2)}`);
+  lines.push('');
+
+  const cb = takeoff.concreteBreakdown;
+  lines.push(formatCsvRow(['CONCRETE ELEMENT BREAKDOWN (HEURISTIC ESTIMATE)']));
+  lines.push(formatCsvRow(['Element', 'Volume (m3)', 'Notes']));
+  lines.push(
+    formatCsvRow([
+      'Isolated Footings',
+      cb.footingsCuM.toFixed(2),
+      `Flat pad depth ${Math.round(cb.footingDepthM * 1000)} mm`,
+    ])
+  );
+  lines.push(
+    formatCsvRow([
+      'RCC Columns (incl. 1500 mm pedestal)',
+      cb.columnsCuM.toFixed(2),
+      `Column height ${cb.columnHeightM.toFixed(2)} m`,
+    ])
+  );
+  lines.push(
+    formatCsvRow([
+      'Plinth Beams',
+      cb.plinthBeamsCuM.toFixed(2),
+      `Grid span ${cb.beamLengthM.toFixed(2)} m`,
+    ])
+  );
+  lines.push(
+    formatCsvRow([
+      'Floor / Roof Tie Beams (downstand)',
+      cb.floorBeamsCuM.toFixed(2),
+      'Web depth below slab thickness across floors',
+    ])
+  );
+  lines.push(
+    formatCsvRow(['RCC Slabs', cb.slabsCuM.toFixed(2), 'Built-up union minus upper voids'])
+  );
+  lines.push(
+    formatCsvRow([
+      'Staircase Flight(s)',
+      cb.stairsCuM.toFixed(2),
+      'max(0, floors - 1) internal flights',
+    ])
+  );
+  lines.push('');
+
+  lines.push(formatCsvRow(['ESTIMATION ASSUMPTIONS & HEURISTICS']));
+  for (const note of takeoff.concreteHeuristics) {
+    lines.push(formatCsvRow([note]));
+  }
   lines.push('');
 
   lines.push(formatCsvRow(['DOOR & WINDOW JOINERY SCHEDULE']));

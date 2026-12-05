@@ -645,7 +645,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                 {formatVolume(kpis.totalConcreteCuM, project.unitSystem)}
               </span>
               <span className="block text-[10px] opacity-55 mt-0.5">
-                Footings + Columns + Slabs
+                Footings, Columns, Beams &amp; Slabs
               </span>
             </div>
           </div>
