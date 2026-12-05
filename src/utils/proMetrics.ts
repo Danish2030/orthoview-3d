@@ -41,7 +41,12 @@ export interface UnifiedBuildingMetrics {
   farCompliant: boolean;
   coverageCompliant: boolean;
   hasZeroBuildableArea: boolean;
+  validationErrors: string[];
+  validationWarnings: string[];
 }
+
+const finiteNumber = (val: number | null | undefined, fallback: number): number =>
+  typeof val === 'number' && Number.isFinite(val) ? val : fallback;
 
 /**
  * Single source of truth for architectural, elevation, site, and KPI metrics across
@@ -57,10 +62,27 @@ export interface UnifiedBuildingMetrics {
  * - Allowable Envelope FAR = (Buildable Setback Envelope Area * proposedFloors) / Plot Area.
  */
 export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildingMetrics {
-  const numFloors = Math.max(1, Math.round(project.buildingLevels.numFloors || 1));
-  const rooms = project.rooms || [];
-  const floorH = Math.max(2000, project.buildingLevels.floorHeightMm || 3000);
+  const validationErrors: string[] = [];
+  const validationWarnings: string[] = [];
 
+  const levels = project.buildingLevels;
+  const rawNumFloors = levels.numFloors ?? 1;
+  if (!Number.isFinite(rawNumFloors) || rawNumFloors < 1) {
+    validationErrors.push('Number of floors must be at least 1.');
+  }
+  const numFloors = Math.max(1, Math.round(finiteNumber(rawNumFloors, 1)));
+
+  const rawFloorH = levels.floorHeightMm ?? 3000;
+  if (!Number.isFinite(rawFloorH) || rawFloorH <= 0) {
+    validationErrors.push('Floor-to-ceiling clear height must be greater than 0 mm.');
+  } else if (rawFloorH < 2100) {
+    validationWarnings.push(
+      'Floor-to-ceiling clear height below 2100 mm may violate habitable headroom rules.'
+    );
+  }
+  const floorH = Math.max(2000, finiteNumber(rawFloorH, 3000));
+
+  const rooms = project.rooms ?? [];
   const geom = buildFloorPlanGeometry(rooms, floorH);
 
   const carpetAreaPerFloorSqM = geom.carpetAreaSqM;
@@ -82,24 +104,88 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
   const totalCarpetAreaSqM = carpetAreaPerFloorSqM * numFloors;
   const totalBuiltUpAreaSqM = builtUpPerFloorSqM * numFloors;
 
-  const plinth = Math.max(0, project.buildingLevels.plinthHeightMm || 600);
-  const slabT = Math.max(100, project.buildingLevels.slabThicknessMm || 125);
-  const parapet = Math.max(0, project.buildingLevels.parapetHeightMm || 900);
+  const rawPlinth = levels.plinthHeightMm ?? 600;
+  if (!Number.isFinite(rawPlinth) || rawPlinth < 0) {
+    validationErrors.push('Plinth height cannot be negative.');
+  }
+  const plinth = Math.max(0, finiteNumber(rawPlinth, 600));
+
+  const rawSlab = levels.slabThicknessMm ?? 125;
+  if (!Number.isFinite(rawSlab) || rawSlab <= 0) {
+    validationErrors.push('Roof slab thickness must be greater than 0 mm.');
+  } else if (rawSlab < 100) {
+    validationWarnings.push('Roof slab thickness below 100 mm is thinner than typical RCC slabs.');
+  }
+  const slabT = Number.isFinite(rawSlab) && rawSlab > 0 ? rawSlab : 125;
+
+  const rawParapet = levels.parapetHeightMm ?? 900;
+  if (!Number.isFinite(rawParapet) || rawParapet < 0) {
+    validationErrors.push('Parapet height cannot be negative.');
+  }
+  const parapet = Math.max(0, finiteNumber(rawParapet, 900));
+
   const totalHeightAboveGlMm = plinth + numFloors * (floorH + slabT) + parapet;
 
   // Column full vertical length: 1500mm foundation pedestal + plinth + floor clear height + slab per floor
   const columnHeightM = (1500 + plinth + numFloors * (floorH + slabT)) / 1000;
 
   const site = project.sitePlot;
-  const pW = Math.max(0, site.plotWidthMm || 0);
-  const pD = Math.max(0, site.plotDepthMm || 0);
+  const rawPlotW = site.plotWidthMm ?? 0;
+  const rawPlotD = site.plotDepthMm ?? 0;
+  if (!Number.isFinite(rawPlotW) || rawPlotW <= 0) {
+    validationErrors.push('Plot width must be greater than 0 mm.');
+  }
+  if (!Number.isFinite(rawPlotD) || rawPlotD <= 0) {
+    validationErrors.push('Plot depth must be greater than 0 mm.');
+  }
+  const pW = Math.max(0, finiteNumber(rawPlotW, 0));
+  const pD = Math.max(0, finiteNumber(rawPlotD, 0));
   const plotAreaSqM = (pW * pD) / 1000000;
 
-  const buildableWidthMm = Math.max(0, pW - (site.setbackLeftMm || 0) - (site.setbackRightMm || 0));
-  const buildableDepthMm = Math.max(0, pD - (site.setbackFrontMm || 0) - (site.setbackRearMm || 0));
+  const rawSetbackF = site.setbackFrontMm ?? 0;
+  const rawSetbackR = site.setbackRearMm ?? 0;
+  const rawSetbackL = site.setbackLeftMm ?? 0;
+  const rawSetbackRi = site.setbackRightMm ?? 0;
+  if (
+    !Number.isFinite(rawSetbackF) ||
+    rawSetbackF < 0 ||
+    !Number.isFinite(rawSetbackR) ||
+    rawSetbackR < 0 ||
+    !Number.isFinite(rawSetbackL) ||
+    rawSetbackL < 0 ||
+    !Number.isFinite(rawSetbackRi) ||
+    rawSetbackRi < 0
+  ) {
+    validationErrors.push('Plot setbacks cannot be negative.');
+  }
+  const sFront = Math.max(0, finiteNumber(rawSetbackF, 0));
+  const sRear = Math.max(0, finiteNumber(rawSetbackR, 0));
+  const sLeft = Math.max(0, finiteNumber(rawSetbackL, 0));
+  const sRight = Math.max(0, finiteNumber(rawSetbackRi, 0));
+
+  const buildableWidthMm = Math.max(0, pW - sLeft - sRight);
+  const buildableDepthMm = Math.max(0, pD - sFront - sRear);
   const buildableFootprintSqM = (buildableWidthMm * buildableDepthMm) / 1000000;
 
-  const proposedFloors = Math.max(1, Math.round(site.proposedFloors || numFloors));
+  const rawProposedFloors = site.proposedFloors ?? numFloors;
+  if (!Number.isFinite(rawProposedFloors) || rawProposedFloors < 1) {
+    validationErrors.push('Proposed storeys must be at least 1.');
+  }
+  const proposedFloors = Math.max(1, Math.round(finiteNumber(rawProposedFloors, numFloors)));
+
+  const rawMaxFar = site.maxPermissibleFar ?? 2.0;
+  if (!Number.isFinite(rawMaxFar) || rawMaxFar <= 0) {
+    validationErrors.push('Max permissible FAR must be greater than 0.');
+  }
+  const maxPermissibleFar = Number.isFinite(rawMaxFar) && rawMaxFar > 0 ? rawMaxFar : 0;
+
+  const rawMaxCov = site.maxGroundCoveragePct ?? 60;
+  if (!Number.isFinite(rawMaxCov) || rawMaxCov <= 0 || rawMaxCov > 100) {
+    validationErrors.push('Max ground coverage (%) must be greater than 0 and at most 100%.');
+  }
+  const maxGroundCoveragePct =
+    Number.isFinite(rawMaxCov) && rawMaxCov > 0 && rawMaxCov <= 100 ? rawMaxCov : 0;
+
   const allowableGroundCoveragePct =
     plotAreaSqM > 0 ? (buildableFootprintSqM / plotAreaSqM) * 100 : 0;
   const totalAllowableBuiltUpSqM = buildableFootprintSqM * proposedFloors;
@@ -111,15 +197,27 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
   const actualPlanFar = achievedFar;
 
   const hasZeroBuildableArea = buildableWidthMm <= 0 || buildableDepthMm <= 0;
+  if (pW > 0 && pD > 0 && hasZeroBuildableArea) {
+    validationErrors.push('Combined setbacks leave zero buildable plot envelope.');
+  }
   const footprintFitsSetbackEnvelope =
     !hasZeroBuildableArea &&
     drawnSpanW <= buildableWidthMm + 1e-6 &&
     drawnSpanD <= buildableDepthMm + 1e-6;
+  if (!hasZeroBuildableArea && !footprintFitsSetbackEnvelope) {
+    validationWarnings.push('Drawn building footprint exceeds buildable setback envelope.');
+  }
 
   const farCompliant =
-    !hasZeroBuildableArea && achievedFar <= (site.maxPermissibleFar || 2.0) + 1e-6;
+    !hasZeroBuildableArea &&
+    maxPermissibleFar > 0 &&
+    plotAreaSqM > 0 &&
+    achievedFar <= maxPermissibleFar + 1e-6;
   const coverageCompliant =
-    !hasZeroBuildableArea && groundCoveragePct <= (site.maxGroundCoveragePct || 60) + 1e-6;
+    !hasZeroBuildableArea &&
+    maxGroundCoveragePct > 0 &&
+    plotAreaSqM > 0 &&
+    groundCoveragePct <= maxGroundCoveragePct + 1e-6;
 
   return {
     numFloors,
@@ -161,5 +259,7 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
     farCompliant,
     coverageCompliant,
     hasZeroBuildableArea,
+    validationErrors,
+    validationWarnings,
   };
 }

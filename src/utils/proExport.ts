@@ -41,11 +41,18 @@ export interface BoqTakeoffSummary {
  * exact door/window opening deductions, column/footing concrete, and staircase waist slab).
  */
 export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
-  const numFloors = Math.max(1, project.buildingLevels.numFloors || 1);
-  const wallHeightMm = Math.max(2100, project.buildingLevels.floorHeightMm || 3000);
+  const rawFloors = project.buildingLevels.numFloors ?? 1;
+  const numFloors = Math.max(1, Number.isFinite(rawFloors) ? rawFloors : 1);
+  const rawFloorH = project.buildingLevels.floorHeightMm ?? 3000;
+  const wallHeightMm = Math.max(2100, Number.isFinite(rawFloorH) ? rawFloorH : 3000);
   const wallHeightM = wallHeightMm / 1000;
-  const slabThickM = Math.max(0.1, (project.buildingLevels.slabThicknessMm || 125) / 1000);
-  const plinthHeightM = Math.max(0.3, (project.buildingLevels.plinthHeightMm || 600) / 1000);
+  const rawSlab = project.buildingLevels.slabThicknessMm ?? 125;
+  const slabThickM = Math.max(
+    0.05,
+    (Number.isFinite(rawSlab) && rawSlab > 0 ? rawSlab : 125) / 1000
+  );
+  const rawPlinth = project.buildingLevels.plinthHeightMm ?? 600;
+  const plinthHeightM = Math.max(0, (Number.isFinite(rawPlinth) ? rawPlinth : 600) / 1000);
   const settings = project.boqSettings;
 
   const geom = buildFloorPlanGeometry(project.rooms, wallHeightMm);
@@ -65,8 +72,8 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
     colVol += (col.widthMm / 1000) * (col.depthMm / 1000) * totalColHeightM;
     footingVol += (col.footingWidthMm / 1000) * (col.footingLengthMm / 1000) * 0.45;
   }
-  const stairW = (project.staircase.flightWidthMm || 1200) / 1000;
-  const stairWaist = (project.staircase.waistSlabMm || 150) / 1000;
+  const stairW = (project.staircase.flightWidthMm ?? 1200) / 1000;
+  const stairWaist = (project.staircase.waistSlabMm ?? 150) / 1000;
   const stairVol = numFloors > 0 ? stairW * 4.2 * (stairWaist + 0.08) * numFloors : 0;
 
   const totalConcreteCuM = slabVol + colVol + footingVol + stairVol;
@@ -81,7 +88,7 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
   const plasterAreaSqM = netWallAreaSqM * 2.0 + totalCarpetAreaSqM;
 
   // 4. Flooring Tiles: Clear carpet floor area (+10% cutting wastage per IS 1200)
-  const tileSideM = (settings.tileSizeMm || 600) / 1000;
+  const tileSideM = (settings.tileSizeMm ?? 600) / 1000;
   const singleTileArea = Math.max(0.01, tileSideM * tileSideM);
   const tileCount = Math.ceil((totalCarpetAreaSqM * 1.1) / singleTileArea);
 
@@ -260,10 +267,7 @@ export function buildProProjectDxf(project: ProProjectState): string {
     addLine(layer, x, y + h, x, y);
   };
 
-  const geom = buildFloorPlanGeometry(
-    project.rooms,
-    project.buildingLevels.floorHeightMm || 3000
-  );
+  const geom = buildFloorPlanGeometry(project.rooms, project.buildingLevels.floorHeightMm || 3000);
 
   // 1a. Export Deduplicated Walls (A-WALL) broken cleanly around door & window openings
   for (const wall of geom.walls) {
@@ -364,10 +368,7 @@ export function exportProjectAsDxf(project: ProProjectState): void {
  * (used when exporting from ProDashboard or a non-SVG 3D/table tab).
  */
 function buildFallbackPlanInnerSvg(project: ProProjectState): { viewBox: string; body: string } {
-  const geom = buildFloorPlanGeometry(
-    project.rooms,
-    project.buildingLevels.floorHeightMm || 3000
-  );
+  const geom = buildFloorPlanGeometry(project.rooms, project.buildingLevels.floorHeightMm || 3000);
   const { minX, minY, maxX, maxY } = geom;
 
   const pad = 900;
@@ -425,7 +426,9 @@ function buildFallbackPlanInnerSvg(project: ProProjectState): { viewBox: string;
       const rm = geom.roomMetricsById.get(r.id);
       const cx = rm ? rm.centroid.x : r.x + r.width / 2;
       const cy = rm ? rm.centroid.y : r.y + r.depth / 2;
-      const carpetTxt = rm ? `${rm.carpetAreaSqM.toFixed(2)} m²` : `${(r.width / 1000).toFixed(2)}m × ${(r.depth / 1000).toFixed(2)}m`;
+      const carpetTxt = rm
+        ? `${rm.carpetAreaSqM.toFixed(2)} m²`
+        : `${(r.width / 1000).toFixed(2)}m × ${(r.depth / 1000).toFixed(2)}m`;
       return `
         <text x="${cx}" y="${cy - 40}" text-anchor="middle" font-size="210" font-weight="700" fill="#0f172a">${escapeXml(r.name)}</text>
         <text x="${cx}" y="${cy + 200}" text-anchor="middle" font-size="160" fill="#475569">${carpetTxt}</text>
@@ -627,7 +630,7 @@ export function buildBoqCsv(
   lines.push(formatCsvRow(['VECTORDESK PROFESSIONAL BILL OF QUANTITIES (BOQ)']));
   lines.push(formatCsvRow(['Project:', project.gfcMeta.projectTitle]));
   lines.push(formatCsvRow(['Client:', project.gfcMeta.clientName]));
-  lines.push(formatCsvRow(['Floors:', String(project.buildingLevels.numFloors || 1)]));
+  lines.push(formatCsvRow(['Floors:', String(project.buildingLevels.numFloors ?? 1)]));
   lines.push(formatCsvRow(['Date:', dateLabel ?? new Date().toLocaleDateString('en-GB')]));
   lines.push(
     formatCsvRow([
@@ -663,10 +666,7 @@ export function buildBoqCsv(
     ])
   );
 
-  const geom = buildFloorPlanGeometry(
-    project.rooms,
-    project.buildingLevels.floorHeightMm || 3000
-  );
+  const geom = buildFloorPlanGeometry(project.rooms, project.buildingLevels.floorHeightMm || 3000);
   const joinery = buildJoinerySchedule(geom);
 
   for (const item of joinery) {

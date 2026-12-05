@@ -37,13 +37,23 @@ export const ElevationSectionStudio: React.FC<ElevationSectionStudioProps> = ({
     onUpdateProject({ ...project, buildingLevels: updated });
   };
 
+  const parseFiniteInput = (raw: string, fallback: number): number => {
+    if (raw.trim() === '') return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  };
+
   const spanMm = viewMode === 'side' ? totalDepthMm : totalWidthMm;
-  const plinth = levels.plinthHeightMm;
-  const floorH = levels.floorHeightMm;
-  const slabT = levels.slabThicknessMm;
-  const parapet = levels.parapetHeightMm;
-  const numFloors = Math.max(1, levels.numFloors || 1);
-  const totalHeightAboveGl = plinth + numFloors * (floorH + slabT) + parapet;
+  const rawPlinth = levels.plinthHeightMm ?? 600;
+  const plinth = Math.max(0, Number.isFinite(rawPlinth) ? rawPlinth : 600);
+  const rawFloorH = levels.floorHeightMm ?? 3000;
+  const floorH = Math.max(2000, Number.isFinite(rawFloorH) ? rawFloorH : 3000);
+  const rawSlab = levels.slabThicknessMm ?? 125;
+  const slabT = Number.isFinite(rawSlab) && rawSlab > 0 ? rawSlab : 125;
+  const rawParapet = levels.parapetHeightMm ?? 900;
+  const parapet = Math.max(0, Number.isFinite(rawParapet) ? rawParapet : 900);
+  const numFloors = metrics.numFloors;
+  const totalHeightAboveGl = metrics.totalHeightAboveGlMm;
 
   // Enlarged horizontal/vertical padding so left RL markers and top dimension never clip
   const baseVbX = -4600;
@@ -766,12 +776,13 @@ export const ElevationSectionStudio: React.FC<ElevationSectionStudioProps> = ({
             <input
               id={`${fid}-plinth`}
               type="number"
+              min={0}
               step="50"
               value={levels.plinthHeightMm}
               onChange={(e) =>
                 handleUpdateLevels({
                   ...levels,
-                  plinthHeightMm: Math.max(300, Number(e.target.value) || 450),
+                  plinthHeightMm: parseFiniteInput(e.target.value, levels.plinthHeightMm),
                 })
               }
               className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -785,12 +796,13 @@ export const ElevationSectionStudio: React.FC<ElevationSectionStudioProps> = ({
             <input
               id={`${fid}-floor`}
               type="number"
+              min={2000}
               step="100"
               value={levels.floorHeightMm}
               onChange={(e) =>
                 handleUpdateLevels({
                   ...levels,
-                  floorHeightMm: Math.max(2400, Number(e.target.value) || 3000),
+                  floorHeightMm: parseFiniteInput(e.target.value, levels.floorHeightMm),
                 })
               }
               className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -805,12 +817,13 @@ export const ElevationSectionStudio: React.FC<ElevationSectionStudioProps> = ({
               <input
                 id={`${fid}-sill`}
                 type="number"
+                min={0}
                 step="50"
                 value={levels.sillLevelMm}
                 onChange={(e) =>
                   handleUpdateLevels({
                     ...levels,
-                    sillLevelMm: Math.max(600, Number(e.target.value) || 900),
+                    sillLevelMm: parseFiniteInput(e.target.value, levels.sillLevelMm),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -823,12 +836,13 @@ export const ElevationSectionStudio: React.FC<ElevationSectionStudioProps> = ({
               <input
                 id={`${fid}-lintel`}
                 type="number"
+                min={1200}
                 step="50"
                 value={levels.lintelLevelMm}
                 onChange={(e) =>
                   handleUpdateLevels({
                     ...levels,
-                    lintelLevelMm: Math.max(1800, Number(e.target.value) || 2100),
+                    lintelLevelMm: parseFiniteInput(e.target.value, levels.lintelLevelMm),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -844,12 +858,13 @@ export const ElevationSectionStudio: React.FC<ElevationSectionStudioProps> = ({
               <input
                 id={`${fid}-slab`}
                 type="number"
+                min={1}
                 step="25"
                 value={levels.slabThicknessMm}
                 onChange={(e) =>
                   handleUpdateLevels({
                     ...levels,
-                    slabThicknessMm: Math.max(100, Number(e.target.value) || 125),
+                    slabThicknessMm: parseFiniteInput(e.target.value, levels.slabThicknessMm),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -862,18 +877,37 @@ export const ElevationSectionStudio: React.FC<ElevationSectionStudioProps> = ({
               <input
                 id={`${fid}-para`}
                 type="number"
+                min={0}
                 step="50"
                 value={levels.parapetHeightMm}
                 onChange={(e) =>
                   handleUpdateLevels({
                     ...levels,
-                    parapetHeightMm: Math.max(600, Number(e.target.value) || 900),
+                    parapetHeightMm: parseFiniteInput(e.target.value, levels.parapetHeightMm),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
               />
             </div>
           </div>
+
+          {(metrics.validationErrors.length > 0 || metrics.validationWarnings.length > 0) && (
+            <div
+              role="status"
+              className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
+                metrics.validationErrors.length > 0
+                  ? 'bg-rose-500/10 border-rose-500/35 text-rose-500 dark:text-rose-300'
+                  : 'bg-amber-500/10 border-amber-500/35 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              {metrics.validationErrors.map((msg) => (
+                <div key={msg}>✕ {msg}</div>
+              ))}
+              {metrics.validationWarnings.map((msg) => (
+                <div key={msg}>⚠ {msg}</div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Total Height Breakdown Summary Card */}

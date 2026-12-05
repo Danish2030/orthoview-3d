@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildColumnGridFromRooms, DEFAULT_PRO_PROJECT, sanitizeProProject } from '../types/pro';
 import { computeBuildingMetrics } from '../utils/proMetrics';
+import { computeBoqTakeoff } from '../utils/proExport';
 import { applyStarterPreset, PRO_STARTER_PRESETS } from '../utils/proPresets';
 import {
   formatArea,
@@ -209,5 +210,87 @@ describe('proMetrics & pro.ts sanitization', () => {
       const rebuilt = buildColumnGridFromRooms(next.rooms, next.columnGrid);
       expect(rebuilt.columns.length).toBeGreaterThan(0);
     }
+  });
+
+  it('preserves explicit zero values for plinth, parapet, and setbacks across sanitize, metrics, and BOQ', () => {
+    const zeroProject = sanitizeProProject({
+      ...DEFAULT_PRO_PROJECT,
+      buildingLevels: {
+        ...DEFAULT_PRO_PROJECT.buildingLevels,
+        plinthHeightMm: 0,
+        parapetHeightMm: 0,
+      },
+      sitePlot: {
+        ...DEFAULT_PRO_PROJECT.sitePlot,
+        setbackFrontMm: 0,
+        setbackRearMm: 0,
+        setbackLeftMm: 0,
+        setbackRightMm: 0,
+      },
+    });
+
+    expect(zeroProject.buildingLevels.plinthHeightMm).toBe(0);
+    expect(zeroProject.buildingLevels.parapetHeightMm).toBe(0);
+    expect(zeroProject.sitePlot.setbackFrontMm).toBe(0);
+    expect(zeroProject.sitePlot.setbackRearMm).toBe(0);
+    expect(zeroProject.sitePlot.setbackLeftMm).toBe(0);
+    expect(zeroProject.sitePlot.setbackRightMm).toBe(0);
+
+    const metrics = computeBuildingMetrics(zeroProject);
+    // 1F * (3000 + 125) + 0 plinth + 0 parapet = 3125 mm
+    expect(metrics.totalHeightAboveGlMm).toBe(3125);
+    expect(metrics.columnHeightM).toBeCloseTo(4.625, 4);
+    expect(metrics.allowableGroundCoveragePct).toBeCloseTo(100, 4);
+    expect(metrics.validationErrors).toEqual([]);
+
+    const defaultBoq = computeBoqTakeoff(DEFAULT_PRO_PROJECT);
+    const zeroPlinthBoq = computeBoqTakeoff(zeroProject);
+    // Zero plinth lowers column concrete volume below default 600mm plinth project
+    expect(zeroPlinthBoq.totalConcreteCuM).toBeLessThan(defaultBoq.totalConcreteCuM);
+  });
+
+  it('reports explicit validation errors and warnings for physically invalid inputs', () => {
+    const invalidMetrics = computeBuildingMetrics({
+      ...DEFAULT_PRO_PROJECT,
+      buildingLevels: {
+        ...DEFAULT_PRO_PROJECT.buildingLevels,
+        plinthHeightMm: -100,
+        parapetHeightMm: -50,
+        slabThicknessMm: 0,
+        floorHeightMm: 1900,
+        numFloors: 0,
+      },
+      sitePlot: {
+        ...DEFAULT_PRO_PROJECT.sitePlot,
+        plotWidthMm: 0,
+        plotDepthMm: -500,
+        setbackFrontMm: -200,
+        proposedFloors: 0,
+        maxPermissibleFar: 0,
+        maxGroundCoveragePct: 120,
+      },
+    });
+
+    expect(invalidMetrics.validationErrors).toContain('Plinth height cannot be negative.');
+    expect(invalidMetrics.validationErrors).toContain('Parapet height cannot be negative.');
+    expect(invalidMetrics.validationErrors).toContain(
+      'Roof slab thickness must be greater than 0 mm.'
+    );
+    expect(invalidMetrics.validationErrors).toContain('Number of floors must be at least 1.');
+    expect(invalidMetrics.validationErrors).toContain('Plot width must be greater than 0 mm.');
+    expect(invalidMetrics.validationErrors).toContain('Plot depth must be greater than 0 mm.');
+    expect(invalidMetrics.validationErrors).toContain('Plot setbacks cannot be negative.');
+    expect(invalidMetrics.validationErrors).toContain('Proposed storeys must be at least 1.');
+    expect(invalidMetrics.validationErrors).toContain(
+      'Max permissible FAR must be greater than 0.'
+    );
+    expect(invalidMetrics.validationErrors).toContain(
+      'Max ground coverage (%) must be greater than 0 and at most 100%.'
+    );
+    expect(invalidMetrics.validationWarnings).toContain(
+      'Floor-to-ceiling clear height below 2100 mm may violate habitable headroom rules.'
+    );
+    expect(invalidMetrics.farCompliant).toBe(false);
+    expect(invalidMetrics.coverageCompliant).toBe(false);
   });
 });

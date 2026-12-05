@@ -40,6 +40,12 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
     onUpdateProject({ ...project, sitePlot: updated });
   };
 
+  const parseFiniteInput = (raw: string, fallback: number): number => {
+    if (raw.trim() === '') return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  };
+
   // Single source of truth for site plot, bylaws & floor plan actuals
   const metrics = useMemo(() => computeBuildingMetrics(project), [project]);
   const calc = useMemo(
@@ -570,12 +576,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               <input
                 id={`${fid}-pw`}
                 type="number"
+                min={1}
                 step="500"
                 value={site.plotWidthMm}
                 onChange={(e) =>
                   handleUpdate({
                     ...site,
-                    plotWidthMm: Math.max(5000, Number(e.target.value) || 5000),
+                    plotWidthMm: parseFiniteInput(e.target.value, site.plotWidthMm),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -591,12 +598,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               <input
                 id={`${fid}-pd`}
                 type="number"
+                min={1}
                 step="500"
                 value={site.plotDepthMm}
                 onChange={(e) =>
                   handleUpdate({
                     ...site,
-                    plotDepthMm: Math.max(5000, Number(e.target.value) || 5000),
+                    plotDepthMm: parseFiniteInput(e.target.value, site.plotDepthMm),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -615,12 +623,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               <input
                 id={`${fid}-rw`}
                 type="number"
+                min={0}
                 step="500"
                 value={site.roadWidthMm}
                 onChange={(e) =>
                   handleUpdate({
                     ...site,
-                    roadWidthMm: Math.max(3000, Number(e.target.value) || 3000),
+                    roadWidthMm: Math.max(0, parseFiniteInput(e.target.value, site.roadWidthMm)),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -634,13 +643,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 id={`${fid}-fl`}
                 type="number"
                 min={1}
-                max={6}
+                max={20}
                 step={1}
                 value={site.proposedFloors}
                 onChange={(e) =>
                   handleUpdate({
                     ...site,
-                    proposedFloors: Math.max(1, Math.min(6, Number(e.target.value) || 1)),
+                    proposedFloors: parseFiniteInput(e.target.value, site.proposedFloors),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -661,12 +670,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-sf`}
                   type="number"
+                  min={0}
                   step="250"
                   value={site.setbackFrontMm}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      setbackFrontMm: Math.max(1000, Number(e.target.value) || 1000),
+                      setbackFrontMm: parseFiniteInput(e.target.value, site.setbackFrontMm),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -679,12 +689,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-sr`}
                   type="number"
+                  min={0}
                   step="250"
                   value={site.setbackRearMm}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      setbackRearMm: Math.max(1000, Number(e.target.value) || 1000),
+                      setbackRearMm: parseFiniteInput(e.target.value, site.setbackRearMm),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -700,12 +711,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-sl`}
                   type="number"
+                  min={0}
                   step="250"
                   value={site.setbackLeftMm}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      setbackLeftMm: Math.max(1000, Number(e.target.value) || 1000),
+                      setbackLeftMm: parseFiniteInput(e.target.value, site.setbackLeftMm),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -718,12 +730,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-sri`}
                   type="number"
+                  min={0}
                   step="250"
                   value={site.setbackRightMm}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      setbackRightMm: Math.max(1000, Number(e.target.value) || 1000),
+                      setbackRightMm: parseFiniteInput(e.target.value, site.setbackRightMm),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -745,12 +758,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-far`}
                   type="number"
+                  min={0.1}
                   step="0.1"
                   value={site.maxPermissibleFar}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      maxPermissibleFar: Math.max(0.5, Number(e.target.value) || 1.5),
+                      maxPermissibleFar: parseFiniteInput(e.target.value, site.maxPermissibleFar),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -763,14 +777,16 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-cov`}
                   type="number"
+                  min={1}
+                  max={100}
                   step="5"
                   value={site.maxGroundCoveragePct}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      maxGroundCoveragePct: Math.max(
-                        10,
-                        Math.min(100, Number(e.target.value) || 60)
+                      maxGroundCoveragePct: parseFiniteInput(
+                        e.target.value,
+                        site.maxGroundCoveragePct
                       ),
                     })
                   }
@@ -779,6 +795,24 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               </div>
             </div>
           </div>
+
+          {(metrics.validationErrors.length > 0 || metrics.validationWarnings.length > 0) && (
+            <div
+              role="status"
+              className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
+                metrics.validationErrors.length > 0
+                  ? 'bg-rose-500/10 border-rose-500/35 text-rose-500 dark:text-rose-300'
+                  : 'bg-amber-500/10 border-amber-500/35 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              {metrics.validationErrors.map((msg) => (
+                <div key={msg}>✕ {msg}</div>
+              ))}
+              {metrics.validationWarnings.map((msg) => (
+                <div key={msg}>⚠ {msg}</div>
+              ))}
+            </div>
+          )}
 
           {/* Compliance Report Card */}
           <div className="pt-3 border-t border-current/10 space-y-2.5">
