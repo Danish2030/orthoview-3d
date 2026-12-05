@@ -74,7 +74,10 @@ export function getAccentConfig(id: AccentId): AccentConfig {
   return ACCENT_THEMES.find((a) => a.id === id) || ACCENT_THEMES[0];
 }
 
-export function getResolvedAccent(id: AccentId, isDark: boolean): {
+export function getResolvedAccent(
+  id: AccentId,
+  isDark: boolean
+): {
   hex: string;
   glow: string;
   soft: string;

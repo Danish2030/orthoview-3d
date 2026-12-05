@@ -131,7 +131,10 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
           </div>
 
           {/* Ask / Paste Planometric Question Box */}
-          <form onSubmit={handleSolvePlanometricQuestion} className="p-3.5 rounded-2xl glass-card space-y-2.5">
+          <form
+            onSubmit={handleSolvePlanometricQuestion}
+            className="p-3.5 rounded-2xl glass-card space-y-2.5"
+          >
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold flex items-center gap-1.5">
                 <Wand2 className="w-3.5 h-3.5 opacity-80" />
@@ -210,7 +213,9 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
           {/* Blocks List */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold">X / Y / Z Blocks ({params.blocks.length})</span>
+              <span className="text-xs font-semibold">
+                X / Y / Z Blocks ({params.blocks.length})
+              </span>
               <button
                 onClick={addBlock}
                 className="px-2.5 py-1 rounded-full glass-pill text-[11px] font-medium flex items-center gap-1 cursor-pointer"
@@ -393,9 +398,33 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
                   {/* Hidden back vertical/base edges */}
                   {showHidden && (
                     <>
-                      <line x1={p110.sx} y1={p110.sy} x2={p111.sx} y2={p111.sy} stroke={strokeMuted} strokeWidth="0.9" strokeDasharray="3 3" />
-                      <line x1={p100.sx} y1={p100.sy} x2={p110.sx} y2={p110.sy} stroke={strokeMuted} strokeWidth="0.9" strokeDasharray="3 3" />
-                      <line x1={p010.sx} y1={p010.sy} x2={p110.sx} y2={p110.sy} stroke={strokeMuted} strokeWidth="0.9" strokeDasharray="3 3" />
+                      <line
+                        x1={p110.sx}
+                        y1={p110.sy}
+                        x2={p111.sx}
+                        y2={p111.sy}
+                        stroke={strokeMuted}
+                        strokeWidth="0.9"
+                        strokeDasharray="3 3"
+                      />
+                      <line
+                        x1={p100.sx}
+                        y1={p100.sy}
+                        x2={p110.sx}
+                        y2={p110.sy}
+                        stroke={strokeMuted}
+                        strokeWidth="0.9"
+                        strokeDasharray="3 3"
+                      />
+                      <line
+                        x1={p010.sx}
+                        y1={p010.sy}
+                        x2={p110.sx}
+                        y2={p110.sy}
+                        stroke={strokeMuted}
+                        strokeWidth="0.9"
+                        strokeDasharray="3 3"
+                      />
                     </>
                   )}
                   {/* Front-Left Face (y=0 side -> actually x=b.x face) */}

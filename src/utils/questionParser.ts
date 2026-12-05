@@ -47,13 +47,28 @@ const SOLID_KEYWORDS: { type: SolidType; keywords: string[] }[] = [
   { type: 'square-prism', keywords: ['square prism', 'rectangular prism', 'cube'] },
   { type: 'cone-frustum', keywords: ['frustum', 'truncated cone'] },
   { type: 'cone', keywords: ['cone', 'generator'] },
-  { type: 'machined-bracket', keywords: ['machined bracket', 'bracket', 'right side view', 'rhsv'] },
+  {
+    type: 'machined-bracket',
+    keywords: ['machined bracket', 'bracket', 'right side view', 'rhsv'],
+  },
   { type: 'ribbed-block', keywords: ['ribbed block', 'tapered block', 'tapered'] },
-  { type: 'counterbore', keywords: ['counterbore', 'stepped cylinder', 'stepped bushing', 'dual step'] },
-  { type: 'cylinder-hole', keywords: ['hollow cylinder', 'cylinder', 'bushing', 'pipe', 'tube', 'bore'] },
+  {
+    type: 'counterbore',
+    keywords: ['counterbore', 'stepped cylinder', 'stepped bushing', 'dual step'],
+  },
+  {
+    type: 'cylinder-hole',
+    keywords: ['hollow cylinder', 'cylinder', 'bushing', 'pipe', 'tube', 'bore'],
+  },
   { type: 'v-block', keywords: ['v-block', 'v block', 'vee block', 'v-groove', 'v groove'] },
-  { type: 'tri-prism', keywords: ['triangular prism', 'triangle prism', 'tri prism', 'triangular'] },
-  { type: 'u-block', keywords: ['u-block', 'u block', 'u-channel', 'u channel', 'slotted', 'slot', 'channel'] },
+  {
+    type: 'tri-prism',
+    keywords: ['triangular prism', 'triangle prism', 'tri prism', 'triangular'],
+  },
+  {
+    type: 'u-block',
+    keywords: ['u-block', 'u block', 'u-channel', 'u channel', 'slotted', 'slot', 'channel'],
+  },
   { type: 'l-block', keywords: ['l-block', 'l block', 'stepped block', 'l-bracket', 'stepped'] },
 ];
 
@@ -100,7 +115,11 @@ export function parseLineQuestion(rawQuestion: string): ParsedLineQuestion {
     distVP = parseFloat(respDist[2]);
     matches += 2;
   } else {
-    if (/(?:end|point|a|p)?\s*(?:is\s*)?(?:in|on|lies\s*in|lies\s*on|resting\s*on)\s*(?:the\s*)?(?:hp|h\.p\.)/.test(text)) {
+    if (
+      /(?:end|point|a|p)?\s*(?:is\s*)?(?:in|on|lies\s*in|lies\s*on|resting\s*on)\s*(?:the\s*)?(?:hp|h\.p\.)/.test(
+        text
+      )
+    ) {
       distHP = 0;
       matches++;
     } else {
@@ -111,7 +130,11 @@ export function parseLineQuestion(rawQuestion: string): ParsedLineQuestion {
       if (distHP !== null) matches++;
     }
 
-    if (/(?:end|point|a|p)?\s*(?:is\s*)?(?:in|on|lies\s*in|lies\s*on)\s*(?:the\s*)?(?:vp|v\.p\.)/.test(text)) {
+    if (
+      /(?:end|point|a|p)?\s*(?:is\s*)?(?:in|on|lies\s*in|lies\s*on)\s*(?:the\s*)?(?:vp|v\.p\.)/.test(
+        text
+      )
+    ) {
       distVP = 0;
       matches++;
     } else {
@@ -229,7 +252,10 @@ export function parsePlanometricQuestion(rawQuestion: string): ParsedPlanometric
   if (rawBlocks.length === 0) {
     const cubeMatch = text.match(/cube\s*(?:of\s*(?:side|edge)?\s*)?(\d+(?:\.\d+)?)\s*mm/);
     if (cubeMatch) {
-      const s = Math.max(10, Math.min(Math.min(baseX, baseY), Math.round(parseFloat(cubeMatch[1]))));
+      const s = Math.max(
+        10,
+        Math.min(Math.min(baseX, baseY), Math.round(parseFloat(cubeMatch[1])))
+      );
       rawBlocks.push({ dx: s, dy: s, dz: s, anchor: 'center' });
     }
   }
@@ -316,7 +342,9 @@ export function parsePlanometricQuestion(rawQuestion: string): ParsedPlanometric
     });
   });
 
-  notes.push(`Parsed ${blocks.length} block${blocks.length > 1 ? 's' : ''} with accurate 45°/45° Z-extrusion`);
+  notes.push(
+    `Parsed ${blocks.length} block${blocks.length > 1 ? 's' : ''} with accurate 45°/45° Z-extrusion`
+  );
 
   return {
     params: { baseX, baseY, blocks },

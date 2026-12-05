@@ -50,7 +50,9 @@ export const TitleBlock: React.FC<TitleBlockProps> = ({
       >
         {/* Row 1: NAME | TITLE */}
         <div className={`grid grid-cols-12 border-b ${cellBorder}`}>
-          <div className={`col-span-5 px-2 py-1.5 border-r ${cellBorder} flex items-center gap-1 min-w-0`}>
+          <div
+            className={`col-span-5 px-2 py-1.5 border-r ${cellBorder} flex items-center gap-1 min-w-0`}
+          >
             <span className={labelCls}>NAME:</span>
             {editing ? (
               <input

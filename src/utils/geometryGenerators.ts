@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { Brush, Evaluator, ADDITION, SUBTRACTION } from 'three-bvh-csg';
-import {
-  DEFAULT_SLOTTED_CYLINDER_SPEC,
-  SOLID_PRESETS,
-} from '../data/solidPresets';
-import type { CompositePartSpec, SolidDimensions, SolidType, UniversalPartBlueprint } from '../types';
+import { DEFAULT_SLOTTED_CYLINDER_SPEC, SOLID_PRESETS } from '../data/solidPresets';
+import type {
+  CompositePartSpec,
+  SolidDimensions,
+  SolidType,
+  UniversalPartBlueprint,
+} from '../types';
 
 export { DEFAULT_SLOTTED_CYLINDER_SPEC, SOLID_PRESETS };
 
@@ -359,7 +361,7 @@ export function createSolidGeometry(
       // Top half has larger counterbore diameter, bottom half has through-hole
       const rOut = L / 2;
       const rCounter = L * 0.38; // Counterbore diameter
-      const rBore = L * 0.22;    // Through hole diameter
+      const rBore = L * 0.22; // Through hole diameter
 
       // Generate using lathe profile for exact mechanical counterbore
       const points: THREE.Vector2[] = [];
@@ -367,13 +369,13 @@ export function createSolidGeometry(
       const cbDepth = H * 0.45; // Counterbore depth
 
       // Outer cylinder profile (from bottom to top)
-      points.push(new THREE.Vector2(rBore, -halfH));         // bottom inner hole
-      points.push(new THREE.Vector2(rOut, -halfH));          // bottom outer edge
-      points.push(new THREE.Vector2(rOut, halfH));           // top outer edge
-      points.push(new THREE.Vector2(rCounter, halfH));       // top counterbore lip
+      points.push(new THREE.Vector2(rBore, -halfH)); // bottom inner hole
+      points.push(new THREE.Vector2(rOut, -halfH)); // bottom outer edge
+      points.push(new THREE.Vector2(rOut, halfH)); // top outer edge
+      points.push(new THREE.Vector2(rCounter, halfH)); // top counterbore lip
       points.push(new THREE.Vector2(rCounter, halfH - cbDepth)); // counterbore seat corner
-      points.push(new THREE.Vector2(rBore, halfH - cbDepth));    // counterbore step
-      points.push(new THREE.Vector2(rBore, -halfH));         // inner bore floor
+      points.push(new THREE.Vector2(rBore, halfH - cbDepth)); // counterbore step
+      points.push(new THREE.Vector2(rBore, -halfH)); // inner bore floor
 
       const geom = new THREE.LatheGeometry(points, 48);
       const scaleZ = W / L;

@@ -20,19 +20,19 @@ export type SolidType =
   | 'custom-composite';
 
 export interface CompositePartSpec {
-  baseLength: number;     // X (e.g. 140)
-  baseWidth: number;      // Z (e.g. 50)
-  baseThickness: number;  // Y (e.g. 10)
+  baseLength: number; // X (e.g. 140)
+  baseWidth: number; // Z (e.g. 50)
+  baseThickness: number; // Y (e.g. 10)
   hasEndSlots: boolean;
-  slotDepth: number;      // along X from each end (e.g. 30)
-  slotWidth: number;      // along Z (e.g. 20)
+  slotDepth: number; // along X from each end (e.g. 30)
+  slotWidth: number; // along Z (e.g. 20)
   bossShape: 'cylinder' | 'box' | 'none';
-  bossDiameter: number;   // outer diameter or X width (e.g. 64)
-  bossDepth: number;      // Z width for box boss
-  totalHeight: number;    // total Y height from bottom of base (e.g. 50)
+  bossDiameter: number; // outer diameter or X width (e.g. 64)
+  bossDepth: number; // Z width for box boss
+  totalHeight: number; // total Y height from bottom of base (e.g. 50)
   hasHole: boolean;
-  holeDiameter: number;   // inner hole diameter (e.g. 40)
-  holeDepth: number;      // blind depth from top, or >= totalHeight for through hole (e.g. 24)
+  holeDiameter: number; // inner hole diameter (e.g. 40)
+  holeDepth: number; // blind depth from top, or >= totalHeight for through hole (e.g. 24)
 }
 
 export interface CadPrimitiveOp {
@@ -86,13 +86,13 @@ export interface TitleBlockFieldsConfig {
 export type QuadrantDividerStyle = 'dotted' | 'solid' | 'none';
 
 export interface LineColorPalette {
-  visible: string;     // Solid object outlines (default '#000000')
-  hidden: string;      // Dashed hidden lines (default '#000000')
-  centerline: string;  // Dash-dot symmetry axes (default '#000000')
-  dimensions: string;  // Dimension lines, arrows & text (default '#000000')
-  isometric: string;   // Quadrant 4 isometric outlines (default '#000000')
-  border: string;      // Outer border & Title Block lines (default '#000000')
-  dividers: string;    // Quadrant divider lines (default '#333333')
+  visible: string; // Solid object outlines (default '#000000')
+  hidden: string; // Dashed hidden lines (default '#000000')
+  centerline: string; // Dash-dot symmetry axes (default '#000000')
+  dimensions: string; // Dimension lines, arrows & text (default '#000000')
+  isometric: string; // Quadrant 4 isometric outlines (default '#000000')
+  border: string; // Outer border & Title Block lines (default '#000000')
+  dividers: string; // Quadrant divider lines (default '#333333')
 }
 
 export const DEFAULT_LINE_COLORS: LineColorPalette = {
@@ -182,7 +182,7 @@ export const DEFAULT_TITLE_BLOCK_OPTIONS: TitleBlockOptions = {
 
 export interface SolidDimensions {
   length: number; // L in mm (along X)
-  width: number;  // W in mm (along Z)
+  width: number; // W in mm (along Z)
   height: number; // H in mm (along Y)
 }
 
