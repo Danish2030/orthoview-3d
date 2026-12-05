@@ -104,4 +104,26 @@ describe('ErrorBoundary & global error reporting', () => {
       uninstall();
     }
   });
+
+  it('clears the Copy Diagnostics reset timer cleanly on unmount', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+
+    const { unmount } = render(
+      <ErrorBoundary moduleName="Timer Test">
+        <Boom shouldThrow={true} />
+      </ErrorBoundary>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Copy Diagnostics/i }));
+    await Promise.resolve();
+    unmount();
+
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+    clearTimeoutSpy.mockRestore();
+  });
 });

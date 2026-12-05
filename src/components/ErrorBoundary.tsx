@@ -20,6 +20,9 @@ interface ErrorBoundaryState {
 }
 
 export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  private copyResetTimer: ReturnType<typeof setTimeout> | null = null;
+  private isMountedFlag = false;
+
   constructor(props: ErrorBoundaryProps) {
     super(props);
     this.state = {
@@ -28,6 +31,18 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       copiedDiagnostics: false,
       confirmFullReset: false,
     };
+  }
+
+  componentDidMount(): void {
+    this.isMountedFlag = true;
+  }
+
+  componentWillUnmount(): void {
+    this.isMountedFlag = false;
+    if (this.copyResetTimer !== null) {
+      clearTimeout(this.copyResetTimer);
+      this.copyResetTimer = null;
+    }
   }
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
@@ -79,8 +94,16 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(report);
+        if (!this.isMountedFlag || typeof window === 'undefined') return;
         this.setState({ copiedDiagnostics: true });
-        setTimeout(() => this.setState({ copiedDiagnostics: false }), 2200);
+        if (this.copyResetTimer !== null) {
+          clearTimeout(this.copyResetTimer);
+        }
+        this.copyResetTimer = setTimeout(() => {
+          this.copyResetTimer = null;
+          if (!this.isMountedFlag || typeof window === 'undefined') return;
+          this.setState({ copiedDiagnostics: false });
+        }, 2200);
         return;
       }
     } catch {
