@@ -21,7 +21,7 @@
 
 **VectorDesk** unites two traditionally disconnected CAD workflows inside one fast, browser-native React + Three.js (WebGL) application:
 
-1. **Academic Stream (B.Tech Engineering Graphics):** Interactive 3D solid modeling, live X/Y/Z section cutting, and synchronized ISO 128 / BIS SP:46 First-Angle & Third-Angle Orthographic drawing generation.
+1. **Academic Stream (B.Tech Engineering Graphics):** Interactive 3D solid modeling, live X/Y/Z section cutting, and First-Angle & Third-Angle multi-view Orthographic drawing generation (aligned with classroom B.Tech Engineering Graphics conventions; full ISO 128 / BIS SP:46 drawing-standard validation is not claimed — see Honest Roadmap).
 2. **Professional Stream (Builders, Civil & Architectural CAD):** Seven integrated construction planning, structural framing, staircase, elevation/section, MEP overlay, site FAR compliance, and BOQ estimation modules with Metric/Imperial switching and production CAD/print exports.
 
 ---
@@ -105,7 +105,7 @@ flowchart LR
 
 - **Frontend:** React `18`, TypeScript (`strict: true`), Vite (`5.x`), Tailwind CSS (`darkMode: 'class'`)
 - **3D Engine:** Three.js `0.160.0` + `three-bvh-csg`
-- **Drafting & Exports:** Custom precision SVG CAD engine, AutoCAD R12 layered `.DXF`, ISO 5457 GFC `.SVG`/`.PDF`, `.STL`, `.CSV`
+- **Drafting & Exports:** Custom precision SVG CAD engine, AutoCAD R12 (`AC1009`) layered `.DXF`, A1/A2/A3 GFC `.SVG`/`.PDF`, `.STL`, `.CSV`
 - **Browser Support:** Modern evergreen browsers with WebGL and ES2020 support — Chrome/Edge `110+`, Firefox `115+`, Safari `16+` on Desktop (`1024px+`) and Mobile (`390px+`).
 
 ---

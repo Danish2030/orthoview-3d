@@ -747,7 +747,7 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
             <span className="font-semibold text-sm">Column Settings</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] opacity-60 font-cad-mono">IS 456:2000</span>
+            <span className="text-[10px] opacity-60 font-cad-mono">Concept Layout</span>
             <button
               type="button"
               onClick={() => setIsInspectorOpen(false)}
@@ -838,7 +838,7 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
             <div className="pt-2 border-t border-current/10 space-y-2">
               <span className="font-semibold text-xs flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-rose-500" />
-                Foundation Pad (IS 456)
+                Foundation Pad
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">

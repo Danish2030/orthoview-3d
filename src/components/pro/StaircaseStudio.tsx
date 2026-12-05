@@ -1054,7 +1054,7 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
             <span className="font-semibold text-sm">Staircase Geometry</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] opacity-60 font-cad-mono">IS 456 / NBC</span>
+            <span className="text-[10px] opacity-60 font-cad-mono">2R+T Comfort Check</span>
             <button
               type="button"
               onClick={() => setIsInspectorOpen(false)}

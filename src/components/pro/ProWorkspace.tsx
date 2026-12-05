@@ -328,7 +328,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               >
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-current/10">
                   <span className="text-xs font-semibold">AutoCAD Layers</span>
-                  <span className="text-[10px] font-cad-mono opacity-50">AIA / BIS</span>
+                  <span className="text-[10px] font-cad-mono opacity-50">DXF Layers</span>
                 </div>
                 <div className="space-y-1">
                   {DEFAULT_CAD_LAYERS.map((layer) => {

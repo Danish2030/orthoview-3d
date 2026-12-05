@@ -377,7 +377,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
     {
       id: 'column-grid',
       title: 'Column Grid & RCC Detailing',
-      badge: 'IS 456 Structural',
+      badge: 'RCC Layout',
       description:
         'Center-line grid bubbles, bay spacing, plinth beams, rebar schedules & automated RCC cross-section detailing.',
       icon: Grid,
@@ -658,7 +658,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono text-rose-600 dark:text-rose-400">
                 {kpis.latestRev.rev} ({kpis.latestRev.status})
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5">IS / AIA GFC Compliant</span>
+              <span className="block text-[10px] opacity-55 mt-0.5">GFC Release Workflow</span>
             </div>
           </div>
         </section>

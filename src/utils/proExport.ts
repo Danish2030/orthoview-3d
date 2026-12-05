@@ -629,7 +629,7 @@ export function buildGfcSheetSvg(
 
   <!-- Sheet Zone Reference Header -->
   <g class="cad-txt-label" opacity="0.7">
-    <text x="${width / 2}" y="8.5" text-anchor="middle">VECTORDESK PRO • ISO 5457 ${safeSheetSize} ARCHITECTURAL SHEET</text>
+    <text x="${width / 2}" y="8.5" text-anchor="middle">VECTORDESK PRO • ${safeSheetSize} ARCHITECTURAL SHEET</text>
   </g>
 
   <!-- Auto-Fitted Main Drawing Window -->
