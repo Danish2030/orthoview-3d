@@ -43,13 +43,13 @@ export function formatElevation(mmAboveDatum: number, unit: UnitSystem): string 
 }
 
 /**
- * Format floor or wall surface area in m² or sq.ft
+ * Format floor or wall surface area in m² or sq.ft (always rounded to 2 decimal places for display/export)
  */
 export function formatArea(sqM: number, unit: UnitSystem): string {
   const safeSqM = Number.isFinite(sqM) ? Math.max(0, sqM) : 0;
   if (unit === 'imperial') {
     const sqFt = safeSqM * 10.7639104;
-    return `${sqFt.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} sq.ft`;
+    return `${sqFt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} sq.ft`;
   }
   return `${safeSqM.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`;
 }
@@ -68,8 +68,12 @@ export function formatVolume(cuM: number, unit: UnitSystem): string {
 
 /**
  * Format site/plot area into standard civil units including traditional Cents (1 cent = 40.468564 m²).
+ * All formatted areas use 2 decimal places while preserving full internal floating-point precision.
  */
-export function formatPlotArea(sqM: number, unit: UnitSystem): {
+export function formatPlotArea(
+  sqM: number,
+  unit: UnitSystem
+): {
   primary: string;
   secondary: string;
   cents: string;
@@ -78,19 +82,21 @@ export function formatPlotArea(sqM: number, unit: UnitSystem): {
   const sqFt = safeSqM * 10.7639104;
   const centsVal = safeSqM / 40.468564;
 
+  const metricText = `${safeSqM.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`;
+  const imperialText = `${sqFt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} sq.ft`;
   const cents = `${centsVal.toFixed(2)} Cents`;
 
   if (unit === 'imperial') {
     return {
-      primary: `${sqFt.toLocaleString('en-US', { maximumFractionDigits: 0 })} sq.ft`,
-      secondary: `${safeSqM.toFixed(1)} m²`,
+      primary: imperialText,
+      secondary: metricText,
       cents,
     };
   }
 
   return {
-    primary: `${safeSqM.toLocaleString('en-US', { maximumFractionDigits: 1 })} m²`,
-    secondary: `${sqFt.toLocaleString('en-US', { maximumFractionDigits: 0 })} sq.ft`,
+    primary: metricText,
+    secondary: imperialText,
     cents,
   };
 }

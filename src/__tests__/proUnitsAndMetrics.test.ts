@@ -36,16 +36,27 @@ describe('proUnits', () => {
 
   it('formats areas, volumes, plot Cents, numeric conversions and labels', () => {
     expect(formatArea(68.22, 'metric')).toBe('68.22 m²');
+    expect(formatArea(68.226, 'metric')).toBe('68.23 m²');
     expect(formatArea(-5, 'metric')).toBe('0.00 m²');
-    expect(formatArea(10, 'imperial')).toContain('sq.ft');
+    expect(formatArea(10, 'imperial')).toBe('107.64 sq.ft');
 
     expect(formatVolume(24.1, 'metric')).toBe('24.1 m³');
     expect(formatVolume(10, 'imperial')).toContain('cu.ft');
 
-    const plotMetric = formatPlotArea(404.68564, 'metric');
-    expect(plotMetric.cents).toBe('10.00 Cents');
-    expect(plotMetric.primary).toContain('m²');
-    expect(formatPlotArea(404.68564, 'imperial').primary).toContain('sq.ft');
+    const plotMetric = formatPlotArea(300, 'metric');
+    expect(plotMetric.primary).toBe('300.00 m²');
+    expect(plotMetric.secondary).toBe('3,229.17 sq.ft');
+    expect(plotMetric.cents).toBe('7.41 Cents');
+
+    const plotImperial = formatPlotArea(300, 'imperial');
+    expect(plotImperial.primary).toBe('3,229.17 sq.ft');
+    expect(plotImperial.secondary).toBe('300.00 m²');
+    expect(plotImperial.cents).toBe('7.41 Cents');
+
+    // Internal calculation precision stays full IEEE-754 float64 (>2 decimal places)
+    const defaultMetrics = computeBuildingMetrics(DEFAULT_PRO_PROJECT);
+    expect(Math.abs(defaultMetrics.totalNetClearFloorAreaSqM - 56.8687)).toBeLessThan(0.001);
+    expect(defaultMetrics.totalNetClearFloorAreaSqM).not.toBe(56.87);
 
     expect(toNumericUnit(1000, 'metric')).toBe(1);
     expect(toNumericUnit(304.8, 'imperial')).toBeCloseTo(1, 5);

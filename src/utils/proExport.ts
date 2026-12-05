@@ -10,6 +10,7 @@ import {
   JoineryScheduleItem,
 } from './floorPlanGeometry';
 import { resolveProjectFloors } from './proMetrics';
+import { formatArea } from './proUnits';
 
 export interface BoqRow {
   itemNo: string;
@@ -525,7 +526,7 @@ function buildFallbackPlanInnerSvg(project: ProProjectState): { viewBox: string;
       const cx = rm ? rm.centroid.x : r.x + r.width / 2;
       const cy = rm ? rm.centroid.y : r.y + r.depth / 2;
       const carpetTxt = rm
-        ? `${rm.carpetAreaSqM.toFixed(2)} m²`
+        ? formatArea(rm.carpetAreaSqM, project.unitSystem)
         : `${(r.width / 1000).toFixed(2)}m × ${(r.depth / 1000).toFixed(2)}m`;
       return `
         <text x="${cx}" y="${cy - 40}" text-anchor="middle" font-size="210" font-weight="700" fill="#0f172a">${escapeXml(r.name)}</text>

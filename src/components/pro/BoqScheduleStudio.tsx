@@ -54,8 +54,8 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
         return { ...row, unit: 'cu.ft', qty, rate };
       }
       if (row.unit === 'm²') {
-        const qty = row.qty * 10.7639;
-        const rate = Math.round(row.rate / 10.7639);
+        const qty = row.qty * 10.7639104;
+        const rate = Math.round(row.rate / 10.7639104);
         return { ...row, unit: 'sq.ft', qty, rate };
       }
       if (row.unit === 'Kg') {
@@ -79,6 +79,11 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
     }));
   }, [project]);
 
+  const formatRowQty = (qty: number, unit: string) =>
+    unit === 'm²' || unit === 'sq.ft'
+      ? qty.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : qty.toLocaleString('en-IN', { maximumFractionDigits: 1 });
+
   const handlePrintSheet = () => {
     const rowH = 9;
     const boqSvgRows = displayRows
@@ -90,7 +95,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
           <text x="10" y="${y + 5.8}" font-size="3" font-weight="700" fill="#334155">${escapeXml(row.itemNo)}</text>
           <text x="24" y="${y + 5.8}" font-size="2.9" fill="#0f172a">${escapeXml(row.desc.slice(0, 48))}</text>
           <text x="132" y="${y + 5.8}" font-size="2.9" text-anchor="middle" fill="#475569">${escapeXml(row.unit)}</text>
-          <text x="158" y="${y + 5.8}" font-size="3" font-weight="600" text-anchor="end" fill="#0f172a">${row.qty.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</text>
+          <text x="158" y="${y + 5.8}" font-size="3" font-weight="600" text-anchor="end" fill="#0f172a">${formatRowQty(row.qty, row.unit)}</text>
           <text x="184" y="${y + 5.8}" font-size="2.9" text-anchor="end" fill="#475569">${row.rate}</text>
           <text x="220" y="${y + 5.8}" font-size="3" font-weight="700" text-anchor="end" fill="#0f172a">${row.amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</text>
         `;
@@ -370,7 +375,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                         <td className="p-3 font-medium leading-relaxed">{row.desc}</td>
                         <td className="p-3 text-center opacity-75">{row.unit}</td>
                         <td className="p-3 text-right font-cad-mono font-bold tabular-nums">
-                          {row.qty.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+                          {formatRowQty(row.qty, row.unit)}
                         </td>
                         <td className="p-3 text-right font-cad-mono opacity-80 tabular-nums">
                           ₹{row.rate}
