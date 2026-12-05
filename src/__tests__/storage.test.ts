@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   collectStorageBackup,
+  CURRENT_STORAGE_SCHEMA_VERSION,
+  inspectStorageSchema,
   readStorageJson,
   removeStorageKey,
   STORAGE_KEYS,
@@ -72,5 +74,38 @@ describe('storage helper', () => {
 
     removeStorageKey(STORAGE_KEYS.USER);
     expect(localStorage.getItem(STORAGE_KEYS.USER)).toBeNull();
+  });
+
+  it('detects legacy, current, corrupt, missing, and future schema versions without crashing', () => {
+    expect(inspectStorageSchema('missing-key')).toEqual({ status: 'missing', schemaVersion: null });
+
+    localStorage.setItem('bad-key', '{corrupt');
+    expect(inspectStorageSchema('bad-key')).toEqual({ status: 'corrupt', schemaVersion: null });
+
+    localStorage.setItem('legacy-key', JSON.stringify({ legacy: true }));
+    expect(inspectStorageSchema('legacy-key')).toEqual({ status: 'legacy', schemaVersion: 0 });
+
+    writeStorageJson('current-key', { ok: true }, { wrapSchemaVersion: true });
+    expect(inspectStorageSchema('current-key')).toEqual({
+      status: 'current',
+      schemaVersion: CURRENT_STORAGE_SCHEMA_VERSION,
+    });
+
+    const onFutureSchema = vi.fn();
+    localStorage.setItem(
+      STORAGE_KEYS.PRO_PROJECT,
+      JSON.stringify({ __vdSchema: CURRENT_STORAGE_SCHEMA_VERSION + 5, data: { name: 'Future' } })
+    );
+    expect(inspectStorageSchema(STORAGE_KEYS.PRO_PROJECT)).toEqual({
+      status: 'future',
+      schemaVersion: CURRENT_STORAGE_SCHEMA_VERSION + 5,
+    });
+    const result = readStorageJson(
+      STORAGE_KEYS.PRO_PROJECT,
+      { name: 'Fallback' },
+      { onFutureSchema }
+    );
+    expect(result).toEqual({ name: 'Fallback' });
+    expect(onFutureSchema).toHaveBeenCalledWith(CURRENT_STORAGE_SCHEMA_VERSION + 5);
   });
 });

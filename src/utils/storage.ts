@@ -11,6 +11,11 @@ export const STORAGE_KEYS = {
 
 export const CURRENT_STORAGE_SCHEMA_VERSION = 1;
 
+export interface StorageSchemaStatus {
+  status: 'missing' | 'corrupt' | 'legacy' | 'current' | 'future';
+  schemaVersion: number | null;
+}
+
 interface VersionedEnvelope {
   __vdSchema: number;
   data: unknown;
@@ -26,6 +31,29 @@ function isVersionedEnvelope(val: unknown): val is VersionedEnvelope {
   );
 }
 
+/**
+ * Inspects a localStorage key's JSON envelope without throwing or mutating storage.
+ */
+export function inspectStorageSchema(key: string): StorageSchemaStatus {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return { status: 'missing', schemaVersion: null };
+    const parsed: unknown = JSON.parse(raw);
+    if (isVersionedEnvelope(parsed)) {
+      if (parsed.__vdSchema > CURRENT_STORAGE_SCHEMA_VERSION) {
+        return { status: 'future', schemaVersion: parsed.__vdSchema };
+      }
+      if (parsed.__vdSchema < CURRENT_STORAGE_SCHEMA_VERSION) {
+        return { status: 'legacy', schemaVersion: parsed.__vdSchema };
+      }
+      return { status: 'current', schemaVersion: parsed.__vdSchema };
+    }
+    return { status: 'legacy', schemaVersion: 0 };
+  } catch {
+    return { status: 'corrupt', schemaVersion: null };
+  }
+}
+
 export function isQuotaExceededError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const e = err as { name?: string; code?: number };
@@ -39,6 +67,7 @@ export function isQuotaExceededError(err: unknown): boolean {
 
 export interface ReadStorageOptions<T> {
   validate?: (raw: unknown) => T;
+  onFutureSchema?: (schemaVersion: number) => void;
 }
 
 /**
@@ -50,6 +79,10 @@ export function readStorageJson<T>(key: string, fallback: T, options?: ReadStora
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
     const parsed: unknown = JSON.parse(raw);
+    if (isVersionedEnvelope(parsed) && parsed.__vdSchema > CURRENT_STORAGE_SCHEMA_VERSION) {
+      options?.onFutureSchema?.(parsed.__vdSchema);
+      return fallback;
+    }
     const payload = isVersionedEnvelope(parsed) ? parsed.data : parsed;
     if (options?.validate) {
       return options.validate(payload);

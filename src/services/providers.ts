@@ -1,9 +1,11 @@
 import { SavedQuestionRecord, UserProfile } from '../types';
 import { DEFAULT_PRO_PROJECT, ProProjectState, sanitizeProProject } from '../types/pro';
 import {
+  inspectStorageSchema,
   readStorageJson,
   removeStorageKey,
   STORAGE_KEYS,
+  StorageSchemaStatus,
   writeStorageJson,
 } from '../utils/storage';
 
@@ -74,6 +76,7 @@ export interface ProjectStore {
 
 export interface LocalProviderOptions {
   onQuotaExceeded?: (key: string) => void;
+  onFutureSchema?: (key: string, schemaVersion: number) => void;
 }
 
 export class LocalStorageAuthProvider implements AuthProvider {
@@ -128,19 +131,36 @@ export class LocalStorageAuthProvider implements AuthProvider {
 export class LocalStorageProjectStore implements ProjectStore {
   readonly kind = 'localStorage';
   private readonly onQuotaExceeded?: (key: string) => void;
+  private readonly onFutureSchema?: (key: string, schemaVersion: number) => void;
 
   constructor(options?: LocalProviderOptions) {
     this.onQuotaExceeded = options?.onQuotaExceeded;
+    this.onFutureSchema = options?.onFutureSchema;
+  }
+
+  inspectProProjectSchema(): StorageSchemaStatus {
+    return inspectStorageSchema(STORAGE_KEYS.PRO_PROJECT);
   }
 
   loadProProject(fallback: ProProjectState = DEFAULT_PRO_PROJECT): ProProjectState {
-    return readStorageJson<ProProjectState>(STORAGE_KEYS.PRO_PROJECT, fallback, {
+    const schemaStatus = this.inspectProProjectSchema();
+    if (schemaStatus.status === 'future' && schemaStatus.schemaVersion !== null) {
+      this.onFutureSchema?.(STORAGE_KEYS.PRO_PROJECT, schemaStatus.schemaVersion);
+      return fallback;
+    }
+    const loaded = readStorageJson<ProProjectState>(STORAGE_KEYS.PRO_PROJECT, fallback, {
       validate: sanitizeProProject,
+      onFutureSchema: (version) => this.onFutureSchema?.(STORAGE_KEYS.PRO_PROJECT, version),
     });
+    if (schemaStatus.status === 'legacy') {
+      this.saveProProject(loaded);
+    }
+    return loaded;
   }
 
   saveProProject(project: ProProjectState): boolean {
     return writeStorageJson(STORAGE_KEYS.PRO_PROJECT, project, {
+      wrapSchemaVersion: true,
       onQuotaExceeded: this.onQuotaExceeded,
     });
   }

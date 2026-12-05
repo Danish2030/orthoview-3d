@@ -8,6 +8,8 @@ import { useThemeAccent } from './hooks/useThemeAccent';
 import { useProProjectState } from './hooks/useProProjectState';
 import { useAcademicState } from './hooks/useAcademicState';
 import { subscribeErrorReports } from './utils/errorReporter';
+import { collectStorageBackup, CURRENT_STORAGE_SCHEMA_VERSION } from './utils/storage';
+import { triggerTextDownload } from './core/download';
 import { localAuthProvider, LocalStorageAuthProvider } from './services/providers';
 import { LandingPage } from './components/LandingPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -198,6 +200,7 @@ export function App() {
 
   const {
     proProject,
+    futureSchemaVersion,
     canUndo: canUndoPro,
     canRedo: canRedoPro,
     updateProProject: handleUpdateProProject,
@@ -205,6 +208,24 @@ export function App() {
     redoPro: handleRedoPro,
     resetProProject: handleResetProProject,
   } = useProProjectState(handleStorageQuotaExceeded);
+
+  const handleDownloadFutureBackup = useCallback(() => {
+    const json = JSON.stringify(
+      {
+        exportedAt: new Date().toISOString(),
+        reason: `future-schema-v${futureSchemaVersion ?? 'unknown'}`,
+        storage: collectStorageBackup(),
+      },
+      null,
+      2
+    );
+    triggerTextDownload(json, 'vectordesk_storage_backup.json', 'application/json;charset=utf-8');
+    pushToast({
+      title: 'Backup downloaded',
+      detail: 'Exported localStorage backup before schema reset.',
+      tone: 'success',
+    });
+  }, [futureSchemaVersion, pushToast]);
 
   // Surface unexpected background errors / unhandled rejections as non-blocking toast warnings
   useEffect(() => {
@@ -631,6 +652,37 @@ export function App() {
       }
       className="min-h-screen w-full relative"
     >
+      {futureSchemaVersion !== null && (
+        <div
+          role="alert"
+          className="fixed bottom-4 left-4 right-4 sm:right-auto sm:max-w-lg z-50 rounded-2xl border border-amber-500/40 bg-amber-50 dark:bg-zinc-900 text-amber-950 dark:text-amber-100 p-4 shadow-2xl flex flex-col gap-2.5"
+        >
+          <div className="text-xs font-bold">
+            Newer Saved Data Detected (Schema v{futureSchemaVersion})
+          </div>
+          <p className="text-[11px] opacity-85 leading-relaxed">
+            Your browser storage contains project data from schema v{futureSchemaVersion}, while
+            this build supports v{CURRENT_STORAGE_SCHEMA_VERSION}. Preserving stored data in default
+            view — download a backup before resetting.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadFutureBackup}
+              className="px-3 py-1.5 rounded-full bg-amber-600 text-white text-[11px] font-semibold cursor-pointer hover:bg-amber-700"
+            >
+              Download Backup JSON
+            </button>
+            <button
+              type="button"
+              onClick={handleResetProProject}
+              className="px-3 py-1.5 rounded-full border border-current/25 text-[11px] font-semibold cursor-pointer hover:bg-current/10"
+            >
+              Reset Stored Project
+            </button>
+          </div>
+        </div>
+      )}
       {view === 'landing' && (
         <div className="animate-view-enter">
           <LandingPage
