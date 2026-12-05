@@ -73,6 +73,11 @@ export interface ProRoomWindow {
   tag: string; // e.g. 'W1', 'W2', 'V1'
 }
 
+export interface Point2D {
+  x: number; // mm
+  y: number; // mm
+}
+
 export interface ProRoom {
   id: string;
   name: string;
@@ -80,6 +85,8 @@ export interface ProRoom {
   y: number; // mm
   width: number; // mm (X span)
   depth: number; // mm (Y span)
+  /** Optional explicit closed polygon vertices (mm) for non-rectangular rooms (e.g., L-shaped). */
+  polygon?: Point2D[];
   wallExtMm: number; // e.g. 230
   wallIntMm: number; // e.g. 115
   doors: ProRoomDoor[];
@@ -492,7 +499,22 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
       ? obj.rooms.map((r, idx) => {
           const width = finiteNum(r?.width, 3600, 900, 30000);
           const depth = finiteNum(r?.depth, 3000, 900, 30000);
-          return {
+          const sanitizedPolygon: Point2D[] | undefined =
+            Array.isArray(r?.polygon) && r.polygon.length >= 3
+              ? r.polygon
+                  .filter(
+                    (pt): pt is Point2D =>
+                      Boolean(pt) &&
+                      typeof pt === 'object' &&
+                      Number.isFinite(pt.x) &&
+                      Number.isFinite(pt.y)
+                  )
+                  .map((pt) => ({
+                    x: finiteNum(pt.x, 0, -50000, 50000),
+                    y: finiteNum(pt.y, 0, -50000, 50000),
+                  }))
+              : undefined;
+          const baseRoom: ProRoom = {
             ...DEFAULT_PRO_PROJECT.rooms[0],
             ...r,
             id: typeof r?.id === 'string' && r.id ? r.id : `room-recovered-${idx + 1}`,
@@ -531,6 +553,12 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
                 }))
               : [],
           };
+          if (sanitizedPolygon && sanitizedPolygon.length >= 3) {
+            baseRoom.polygon = sanitizedPolygon;
+          } else {
+            delete baseRoom.polygon;
+          }
+          return baseRoom;
         })
       : DEFAULT_PRO_PROJECT.rooms;
 

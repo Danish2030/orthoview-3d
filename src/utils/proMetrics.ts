@@ -1,13 +1,23 @@
 import { ProProjectState } from '../types/pro';
+import { buildFloorPlanGeometry } from './floorPlanGeometry';
 
 export interface UnifiedBuildingMetrics {
   numFloors: number;
   roomCount: number;
   carpetAreaPerFloorSqM: number;
   builtUpPerFloorSqM: number;
+  wallFootprintPerFloorSqM: number;
   plinthEnvelopeSqM: number;
   totalCarpetAreaSqM: number;
   totalBuiltUpAreaSqM: number;
+  overlappingAreaRemovedSqM: number;
+  totalWallLengthPerFloorM: number;
+  exteriorWallLengthPerFloorM: number;
+  interiorWallLengthPerFloorM: number;
+  grossWallAreaPerFloorSqM: number;
+  openingAreaPerFloorSqM: number;
+  netWallAreaPerFloorSqM: number;
+  netWallVolumePerFloorCuM: number;
   minX: number;
   minY: number;
   maxX: number;
@@ -32,50 +42,38 @@ export interface UnifiedBuildingMetrics {
 /**
  * Single source of truth for architectural, elevation, site, and KPI metrics across
  * ProDashboard, FloorPlanStudio, ElevationSectionStudio, SitePlanFarStudio, and BoqScheduleStudio.
+ *
+ * Area Formulas (documented in `docs/geometry-formulas.md`):
+ * - Built-Up Area (per floor) = Shoelace area of exact rectilinear polygon union of all rooms
+ *   (overlapping regions counted once; L-shaped/non-rectangular polygons handled accurately).
+ * - Wall Footprint Area (per floor) = Sum of pairwise-disjoint canonical exterior & shared interior wall footprints.
+ * - Carpet Area (per floor) = Built-Up Area - Wall Footprint Area (sum of clear interior room areas).
+ * - Actual Plan FAR = (Built-Up Area per floor * proposedFloors) / Plot Area.
  */
 export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildingMetrics {
   const numFloors = Math.max(1, Math.round(project.buildingLevels.numFloors || 1));
   const rooms = project.rooms || [];
+  const floorH = Math.max(2000, project.buildingLevels.floorHeightMm || 3000);
 
-  let carpetAreaPerFloorSqM = 0;
-  let builtUpPerFloorSqM = 0;
-  let minx = Infinity;
-  let miny = Infinity;
-  let maxx = -Infinity;
-  let maxy = -Infinity;
+  const geom = buildFloorPlanGeometry(rooms, floorH);
 
-  for (const r of rooms) {
-    const w = Math.max(0, Number.isFinite(r.width) ? r.width : 0);
-    const d = Math.max(0, Number.isFinite(r.depth) ? r.depth : 0);
-    const wall = Math.max(0, Number.isFinite(r.wallExtMm) ? r.wallExtMm : 230);
-    const intW = Math.max(0, w - 2 * wall);
-    const intD = Math.max(0, d - 2 * wall);
+  const carpetAreaPerFloorSqM = geom.carpetAreaSqM;
+  const builtUpPerFloorSqM = geom.builtUpAreaSqM;
+  const wallFootprintPerFloorSqM = geom.wallFootprintAreaSqM;
+  const plinthEnvelopeSqM = builtUpPerFloorSqM;
 
-    carpetAreaPerFloorSqM += (intW * intD) / 1000000;
-    builtUpPerFloorSqM += (w * d) / 1000000;
-
-    minx = Math.min(minx, r.x);
-    miny = Math.min(miny, r.y);
-    maxx = Math.max(maxx, r.x + w);
-    maxy = Math.max(maxy, r.y + d);
-  }
-
-  if (!Number.isFinite(minx) || rooms.length === 0) {
-    minx = 0;
-    miny = 0;
-    maxx = 8000;
-    maxy = 8000;
-  }
+  const minx = geom.minX;
+  const miny = geom.minY;
+  const maxx = geom.maxX;
+  const maxy = geom.maxY;
 
   const totalWidthMm = Math.max(1000, maxx - minx);
   const totalDepthMm = Math.max(1000, maxy - miny);
-  const plinthEnvelopeSqM = (totalWidthMm * totalDepthMm) / 1000000;
 
   const totalCarpetAreaSqM = carpetAreaPerFloorSqM * numFloors;
   const totalBuiltUpAreaSqM = builtUpPerFloorSqM * numFloors;
 
   const plinth = Math.max(0, project.buildingLevels.plinthHeightMm || 600);
-  const floorH = Math.max(2000, project.buildingLevels.floorHeightMm || 3000);
   const slabT = Math.max(100, project.buildingLevels.slabThicknessMm || 125);
   const parapet = Math.max(0, project.buildingLevels.parapetHeightMm || 900);
   const totalHeightAboveGlMm = plinth + numFloors * (floorH + slabT) + parapet;
@@ -106,9 +104,18 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
     roomCount: rooms.length,
     carpetAreaPerFloorSqM,
     builtUpPerFloorSqM,
+    wallFootprintPerFloorSqM,
     plinthEnvelopeSqM,
     totalCarpetAreaSqM,
     totalBuiltUpAreaSqM,
+    overlappingAreaRemovedSqM: geom.overlappingAreaRemovedSqM,
+    totalWallLengthPerFloorM: geom.totalWallLengthM,
+    exteriorWallLengthPerFloorM: geom.exteriorWallLengthM,
+    interiorWallLengthPerFloorM: geom.interiorWallLengthM,
+    grossWallAreaPerFloorSqM: geom.grossWallAreaSqM,
+    openingAreaPerFloorSqM: geom.openingAreaSqM,
+    netWallAreaPerFloorSqM: geom.netWallAreaSqM,
+    netWallVolumePerFloorCuM: geom.netWallVolumeCuM,
     minX: minx,
     minY: miny,
     maxX: maxx,

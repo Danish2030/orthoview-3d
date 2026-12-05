@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box } from 'lucide-react';
 import { ProRoom } from '../../types/pro';
+import { buildFloorPlanGeometry, buildWall3DSegments } from '../../utils/floorPlanGeometry';
 import { createOnDemandLoop, disposeObject3D } from '../../utils/threeLifecycle';
 
 export interface FloorPlan3DCanvasProps {
@@ -14,6 +15,7 @@ export interface FloorPlan3DCanvasProps {
   minY: number;
   maxY: number;
   showWalls: boolean;
+  showDoors?: boolean;
   isSplit: boolean;
 }
 
@@ -26,6 +28,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   minY,
   maxY,
   showWalls,
+  showDoors = true,
   isSplit,
 }) => {
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
@@ -82,10 +85,28 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     groundGrid.position.set(centerX, -10, centerY);
     scene.add(groundGrid);
 
-    const wallMaterial = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x27272a : 0xf1f5f9,
-      roughness: 0.35,
-      metalness: 0.1,
+    const wallExtMaterial = new THREE.MeshStandardMaterial({
+      color: isDark ? 0x334155 : 0xf1f5f9,
+      roughness: 0.4,
+      metalness: 0.08,
+    });
+    const wallIntMaterial = new THREE.MeshStandardMaterial({
+      color: isDark ? 0x27272a : 0xe2e8f0,
+      roughness: 0.45,
+      metalness: 0.06,
+    });
+    const frameMaterial = new THREE.MeshStandardMaterial({
+      color: isDark ? 0xb45309 : 0x78350f,
+      roughness: 0.5,
+      metalness: 0.12,
+    });
+    const glassMaterial = new THREE.MeshStandardMaterial({
+      color: isDark ? 0x38bdf8 : 0x0ea5e9,
+      roughness: 0.1,
+      metalness: 0.2,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
     });
     const floorMaterial = new THREE.MeshStandardMaterial({
       color: isDark ? 0x1e293b : 0xe2e8f0,
@@ -97,45 +118,41 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     });
 
     const wallHeight = floorHeightMm || 3000;
+    const geometryModel = buildFloorPlanGeometry(rooms, wallHeight);
 
-    rooms.forEach((r) => {
-      const floorGeom = new THREE.BoxGeometry(r.width, 100, r.depth);
+    for (const slab of geometryModel.floorSlabs) {
+      const sw = slab.x1 - slab.x0;
+      const sd = slab.y1 - slab.y0;
+      if (sw < 1 || sd < 1) continue;
+      const floorGeom = new THREE.BoxGeometry(sw, 100, sd);
       const floorMesh = new THREE.Mesh(floorGeom, floorMaterial);
-      floorMesh.position.set(r.x + r.width / 2, 50, r.y + r.depth / 2);
+      floorMesh.position.set((slab.x0 + slab.x1) / 2, 50, (slab.y0 + slab.y1) / 2);
       floorMesh.receiveShadow = true;
       scene.add(floorMesh);
+    }
 
-      if (!showWalls) return;
-      const t = r.wallExtMm;
-
-      const nGeom = new THREE.BoxGeometry(r.width, wallHeight, t);
-      const nMesh = new THREE.Mesh(nGeom, wallMaterial);
-      nMesh.position.set(r.x + r.width / 2, 100 + wallHeight / 2, r.y + r.depth - t / 2);
-      nMesh.castShadow = true;
-      nMesh.receiveShadow = true;
-      scene.add(nMesh);
-
-      const sGeom = new THREE.BoxGeometry(r.width, wallHeight, t);
-      const sMesh = new THREE.Mesh(sGeom, wallMaterial);
-      sMesh.position.set(r.x + r.width / 2, 100 + wallHeight / 2, r.y + t / 2);
-      sMesh.castShadow = true;
-      sMesh.receiveShadow = true;
-      scene.add(sMesh);
-
-      const wGeom = new THREE.BoxGeometry(t, wallHeight, Math.max(0, r.depth - 2 * t));
-      const wMesh = new THREE.Mesh(wGeom, wallMaterial);
-      wMesh.position.set(r.x + t / 2, 100 + wallHeight / 2, r.y + r.depth / 2);
-      wMesh.castShadow = true;
-      wMesh.receiveShadow = true;
-      scene.add(wMesh);
-
-      const eGeom = new THREE.BoxGeometry(t, wallHeight, Math.max(0, r.depth - 2 * t));
-      const eMesh = new THREE.Mesh(eGeom, wallMaterial);
-      eMesh.position.set(r.x + r.width - t / 2, 100 + wallHeight / 2, r.y + r.depth / 2);
-      eMesh.castShadow = true;
-      eMesh.receiveShadow = true;
-      scene.add(eMesh);
-    });
+    if (showWalls) {
+      for (const wall of geometryModel.walls) {
+        const wallMat = wall.kind === 'exterior' ? wallExtMaterial : wallIntMaterial;
+        const segments = buildWall3DSegments(wall, wallHeight, 100, showDoors);
+        for (const seg of segments) {
+          const boxGeom = new THREE.BoxGeometry(seg.sx, seg.sy, seg.sz);
+          const mat =
+            seg.kind === 'frame'
+              ? frameMaterial
+              : seg.kind === 'glass'
+                ? glassMaterial
+                : wallMat;
+          const mesh = new THREE.Mesh(boxGeom, mat);
+          mesh.position.set(seg.cx, seg.cy, seg.cz);
+          if (seg.kind !== 'glass') {
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+          }
+          scene.add(mesh);
+        }
+      }
+    }
 
     const loop = createOnDemandLoop({
       container,
@@ -167,7 +184,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       disposeObject3D(scene);
       renderer.dispose();
     };
-  }, [rooms, floorHeightMm, isDark, minX, maxX, minY, maxY, showWalls]);
+  }, [rooms, floorHeightMm, isDark, minX, maxX, minY, maxY, showWalls, showDoors]);
 
   return (
     <div

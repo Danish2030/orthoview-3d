@@ -7,6 +7,7 @@ import { BoqSettings, CadLayerId, ProProjectState } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId } from '../../utils/accentTheme';
 import { formatArea, formatLength, formatVolume } from '../../utils/proUnits';
+import { buildFloorPlanGeometry, buildJoinerySchedule } from '../../utils/floorPlanGeometry';
 
 interface BoqScheduleStudioProps {
   project: ProProjectState;
@@ -59,43 +60,21 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
     });
   }, [takeoff.rows, project.unitSystem]);
 
-  // Joinery list
+  // Joinery list derived from canonical deduplicated floor-plan geometry (matches 3D, DXF & CSV)
   const joineryList = useMemo(() => {
-    const map = new Map<
-      string,
-      { width: number; height: number; sill: number; count: number; desc: string }
-    >();
-
-    for (const r of project.rooms) {
-      for (const d of r.doors) {
-        const prev = map.get(d.tag) || {
-          width: d.widthMm,
-          height: 2100,
-          sill: 0,
-          count: 0,
-          desc: 'First quality Teak wood frame with 35mm factory flush shutter & brass hardware',
-        };
-        prev.count++;
-        map.set(d.tag, prev);
-      }
-      for (const w of r.windows) {
-        const isVent = w.tag.startsWith('V');
-        const prev = map.get(w.tag) || {
-          width: w.widthMm,
-          height: w.heightMm,
-          sill: w.sillMm,
-          count: 0,
-          desc: isVent
-            ? 'Aluminum anodized frame with frosted glass louvers & 150mm exhaust opening'
-            : 'UPVC 2.5-track sliding window with stainless steel mosquito mesh & 5mm toughened float glass',
-        };
-        prev.count++;
-        map.set(w.tag, prev);
-      }
-    }
-
-    return Array.from(map.entries()).map(([tag, data]) => ({ tag, ...data }));
-  }, [project.rooms]);
+    const geom = buildFloorPlanGeometry(
+      project.rooms,
+      project.buildingLevels.floorHeightMm || 3000
+    );
+    return buildJoinerySchedule(geom).map((item) => ({
+      tag: item.tag,
+      width: item.widthMm,
+      height: item.heightMm,
+      sill: item.sillMm,
+      count: item.count,
+      desc: item.desc,
+    }));
+  }, [project.rooms, project.buildingLevels.floorHeightMm]);
 
   const handlePrintSheet = () => {
     const rowH = 9;
