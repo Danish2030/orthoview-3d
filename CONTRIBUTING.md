@@ -7,6 +7,7 @@ Thank you for helping improve **VectorDesk** (`Danish2030/orthoview-3d`) — the
 ## Development Setup
 
 ### Prerequisites
+
 - **Node.js `>= 20`** (recommended `22` — see `.nvmrc`)
 - **npm `>= 10`**
 
@@ -54,3 +55,24 @@ npm run format      # Check/apply Prettier formatting
 2. Make focused changes with tests covering new geometry, math helpers, or parsers.
 3. Verify `npm run build` (and `npm run lint` / tests) pass with zero errors.
 4. Open a PR using the repository PR template and attach before/after screenshots for UI or CAD drawing changes.
+
+---
+
+## Maintainer GitHub Chores & Scoped Token Usage
+
+`scripts/maintainer/github-chores.mjs` automates opening stacked PRs (`create-pr`) and syncing the repository "About" description (`set-description`). Always verify changes locally with `--dry-run` first:
+
+```bash
+node scripts/maintainer/github-chores.mjs create-pr --dry-run
+node scripts/maintainer/github-chores.mjs set-description --dry-run
+```
+
+If executing live updates outside dry-run mode:
+
+1. Create a short-lived **fine-grained personal access token** scoped **only** to `Danish2030/orthoview-3d` (under GitHub **Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens**) with minimum permissions:
+   - **Pull requests:** Read and write (for `create-pr`)
+   - **Administration:** Read and write (only if running `set-description`)
+2. Export it ephemerally in your current shell session **without committing or writing it to disk**:
+   - PowerShell: `$env:GITHUB_TOKEN = "github_pat_..."`
+   - Bash/zsh: `export GITHUB_TOKEN="github_pat_..."`
+3. Run the subcommand without `--dry-run`, clear the shell variable (`Remove-Item Env:GITHUB_TOKEN` / `unset GITHUB_TOKEN`), and **revoke the fine-grained PAT immediately** in GitHub Settings after use.
