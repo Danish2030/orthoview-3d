@@ -1,5 +1,5 @@
 import { describe, expect, it, afterEach, vi } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { DEFAULT_PRO_PROJECT } from '../types/pro';
 import { ProDashboard } from '../components/pro/ProDashboard';
 import { FloorPlanStudio } from '../components/pro/FloorPlanStudio';
@@ -99,5 +99,28 @@ describe('Phase B.2 Commit 5: Net clear floor area, RERA-style carpet estimate, 
       screen.getByText(/RERA-style carpet area \(clear area \+ internal partition footprint\):/i)
     ).toBeTruthy();
     expect(screen.getByText(/Estimate for non-apartment buildings/i)).toBeTruthy();
+
+    for (const metricName of [
+      'Footings concrete',
+      'Columns (w/ pedestal) concrete',
+      'Plinth Beams concrete',
+      'Floor/Roof Beams concrete',
+      'Slabs concrete',
+      'Staircase concrete',
+    ]) {
+      const btn = screen.getByRole('button', {
+        name: new RegExp(`Formula for ${metricName.replace(/[()]/g, '\\$&')}:`, 'i'),
+      });
+      fireEvent.focus(btn);
+      const tooltip = screen.getByRole('tooltip');
+      expect(tooltip.textContent).toContain(metricName);
+      fireEvent.blur(btn);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+
+      fireEvent.mouseEnter(btn);
+      expect(screen.getByRole('tooltip').textContent).toContain(metricName);
+      fireEvent.mouseLeave(btn);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    }
   });
 });

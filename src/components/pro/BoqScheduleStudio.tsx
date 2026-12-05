@@ -412,18 +412,51 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
                   {[
-                    { label: 'Footings', val: takeoff.concreteBreakdown.footingsCuM },
-                    { label: 'Columns (w/ pedestal)', val: takeoff.concreteBreakdown.columnsCuM },
-                    { label: 'Plinth Beams', val: takeoff.concreteBreakdown.plinthBeamsCuM },
-                    { label: 'Floor/Roof Beams', val: takeoff.concreteBreakdown.floorBeamsCuM },
-                    { label: 'Slabs', val: takeoff.concreteBreakdown.slabsCuM },
-                    { label: 'Staircase', val: takeoff.concreteBreakdown.stairsCuM },
+                    {
+                      label: 'Footings',
+                      val: takeoff.concreteBreakdown.footingsCuM,
+                      formula:
+                        'Sum across columns of (footingWidth × footingLength × uniform pad depth: 350 mm 1F or 450 mm >= 2F).',
+                    },
+                    {
+                      label: 'Columns (w/ pedestal)',
+                      val: takeoff.concreteBreakdown.columnsCuM,
+                      formula:
+                        'Sum across columns of (width × depth × columnHeight), where columnHeight = 1.50 m pedestal + plinth + numFloors × (clearHeight + slabThickness).',
+                    },
+                    {
+                      label: 'Plinth Beams',
+                      val: takeoff.concreteBreakdown.plinthBeamsCuM,
+                      formula:
+                        'If plinth beam enabled: grid beam run length × beamWidth × beamDepth (0 when disabled).',
+                    },
+                    {
+                      label: 'Floor/Roof Beams',
+                      val: takeoff.concreteBreakdown.floorBeamsCuM,
+                      formula:
+                        'Grid beam run length × beamWidth × max(0, beamDepth - slabThickness) × numFloors.',
+                    },
+                    {
+                      label: 'Slabs',
+                      val: takeoff.concreteBreakdown.slabsCuM,
+                      formula:
+                        'Sum of resolved per-floor union built-up areas (minus upper stair/lift voids) × slabThickness.',
+                    },
+                    {
+                      label: 'Staircase',
+                      val: takeoff.concreteBreakdown.stairsCuM,
+                      formula:
+                        'flightWidth × 4.20 m fixed run × (waistSlab + 0.08 m step allowance) × max(0, numFloors - 1).',
+                    },
                   ].map((part) => (
                     <div
                       key={part.label}
                       className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-current/[0.03] border border-current/10"
                     >
-                      <span className="opacity-75 truncate">{part.label}</span>
+                      <span className="opacity-75 inline-flex items-center gap-1 min-w-0">
+                        <span className="truncate">{part.label}</span>
+                        <FormulaTooltip metric={`${part.label} concrete`} formula={part.formula} />
+                      </span>
                       <span className="font-cad-mono font-bold tabular-nums shrink-0">
                         {formatVolume(part.val, project.unitSystem)}
                       </span>
