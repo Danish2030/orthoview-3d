@@ -6,6 +6,7 @@ export interface UnifiedBuildingMetrics {
   roomCount: number;
   carpetAreaPerFloorSqM: number;
   builtUpPerFloorSqM: number;
+  groundFloorBuiltUpSqM: number;
   wallFootprintPerFloorSqM: number;
   plinthEnvelopeSqM: number;
   totalCarpetAreaSqM: number;
@@ -31,9 +32,12 @@ export interface UnifiedBuildingMetrics {
   buildableDepthMm: number;
   buildableFootprintSqM: number;
   groundCoveragePct: number;
+  allowableGroundCoveragePct: number;
   totalAllowableBuiltUpSqM: number;
+  allowableEnvelopeFar: number;
   achievedFar: number;
   actualPlanFar: number;
+  footprintFitsSetbackEnvelope: boolean;
   farCompliant: boolean;
   coverageCompliant: boolean;
   hasZeroBuildableArea: boolean;
@@ -48,7 +52,9 @@ export interface UnifiedBuildingMetrics {
  *   (overlapping regions counted once; L-shaped/non-rectangular polygons handled accurately).
  * - Wall Footprint Area (per floor) = Sum of pairwise-disjoint canonical exterior & shared interior wall footprints.
  * - Carpet Area (per floor) = Built-Up Area - Wall Footprint Area (sum of clear interior room areas).
- * - Actual Plan FAR = (Built-Up Area per floor * proposedFloors) / Plot Area.
+ * - Drawn Ground Coverage % = (Ground-Floor Built-Up Footprint / Plot Area) * 100.
+ * - Drawn FAR = actualPlanFar = Total Drawn Built-Up Area (all floors) / Plot Area.
+ * - Allowable Envelope FAR = (Buildable Setback Envelope Area * proposedFloors) / Plot Area.
  */
 export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildingMetrics {
   const numFloors = Math.max(1, Math.round(project.buildingLevels.numFloors || 1));
@@ -59,6 +65,7 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
 
   const carpetAreaPerFloorSqM = geom.carpetAreaSqM;
   const builtUpPerFloorSqM = geom.builtUpAreaSqM;
+  const groundFloorBuiltUpSqM = builtUpPerFloorSqM;
   const wallFootprintPerFloorSqM = geom.wallFootprintAreaSqM;
   const plinthEnvelopeSqM = builtUpPerFloorSqM;
 
@@ -67,6 +74,8 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
   const maxx = geom.maxX;
   const maxy = geom.maxY;
 
+  const drawnSpanW = rooms.length > 0 ? Math.max(0, maxx - minx) : 0;
+  const drawnSpanD = rooms.length > 0 ? Math.max(0, maxy - miny) : 0;
   const totalWidthMm = Math.max(1000, maxx - minx);
   const totalDepthMm = Math.max(1000, maxy - miny);
 
@@ -91,19 +100,33 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
   const buildableFootprintSqM = (buildableWidthMm * buildableDepthMm) / 1000000;
 
   const proposedFloors = Math.max(1, Math.round(site.proposedFloors || numFloors));
-  const groundCoveragePct = plotAreaSqM > 0 ? (buildableFootprintSqM / plotAreaSqM) * 100 : 0;
+  const allowableGroundCoveragePct =
+    plotAreaSqM > 0 ? (buildableFootprintSqM / plotAreaSqM) * 100 : 0;
   const totalAllowableBuiltUpSqM = buildableFootprintSqM * proposedFloors;
-  const achievedFar = plotAreaSqM > 0 ? totalAllowableBuiltUpSqM / plotAreaSqM : 0;
-  const actualPlanFar = plotAreaSqM > 0 ? (builtUpPerFloorSqM * proposedFloors) / plotAreaSqM : 0;
+  const allowableEnvelopeFar = plotAreaSqM > 0 ? totalAllowableBuiltUpSqM / plotAreaSqM : 0;
 
-  const farCompliant = achievedFar <= (site.maxPermissibleFar || 2.0) + 1e-6;
-  const coverageCompliant = groundCoveragePct <= (site.maxGroundCoveragePct || 60) + 1e-6;
+  // Drawn building compliance uses actual floor-plan polygon metrics, never the setback box
+  const groundCoveragePct = plotAreaSqM > 0 ? (groundFloorBuiltUpSqM / plotAreaSqM) * 100 : 0;
+  const achievedFar = plotAreaSqM > 0 ? totalBuiltUpAreaSqM / plotAreaSqM : 0;
+  const actualPlanFar = achievedFar;
+
+  const hasZeroBuildableArea = buildableWidthMm <= 0 || buildableDepthMm <= 0;
+  const footprintFitsSetbackEnvelope =
+    !hasZeroBuildableArea &&
+    drawnSpanW <= buildableWidthMm + 1e-6 &&
+    drawnSpanD <= buildableDepthMm + 1e-6;
+
+  const farCompliant =
+    !hasZeroBuildableArea && achievedFar <= (site.maxPermissibleFar || 2.0) + 1e-6;
+  const coverageCompliant =
+    !hasZeroBuildableArea && groundCoveragePct <= (site.maxGroundCoveragePct || 60) + 1e-6;
 
   return {
     numFloors,
     roomCount: rooms.length,
     carpetAreaPerFloorSqM,
     builtUpPerFloorSqM,
+    groundFloorBuiltUpSqM,
     wallFootprintPerFloorSqM,
     plinthEnvelopeSqM,
     totalCarpetAreaSqM,
@@ -129,11 +152,14 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
     buildableDepthMm,
     buildableFootprintSqM,
     groundCoveragePct,
+    allowableGroundCoveragePct,
     totalAllowableBuiltUpSqM,
+    allowableEnvelopeFar,
     achievedFar,
     actualPlanFar,
+    footprintFitsSetbackEnvelope,
     farCompliant,
     coverageCompliant,
-    hasZeroBuildableArea: buildableWidthMm <= 0 || buildableDepthMm <= 0,
+    hasZeroBuildableArea,
   };
 }

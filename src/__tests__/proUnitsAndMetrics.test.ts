@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildColumnGridFromRooms,
-  DEFAULT_PRO_PROJECT,
-  sanitizeProProject,
-} from '../types/pro';
+import { buildColumnGridFromRooms, DEFAULT_PRO_PROJECT, sanitizeProProject } from '../types/pro';
 import { computeBuildingMetrics } from '../utils/proMetrics';
 import { applyStarterPreset, PRO_STARTER_PRESETS } from '../utils/proPresets';
 import {
@@ -89,6 +85,75 @@ describe('proMetrics & pro.ts sanitization', () => {
     const metrics = computeBuildingMetrics(tightPlot);
     expect(metrics.hasZeroBuildableArea).toBe(true);
     expect(metrics.buildableFootprintSqM).toBe(0);
+    expect(metrics.footprintFitsSetbackEnvelope).toBe(false);
+    expect(metrics.farCompliant).toBe(false);
+    expect(metrics.coverageCompliant).toBe(false);
+  });
+
+  it('computes drawn ground coverage, drawn FAR, and allowable envelope metrics for 3BHK Duplex on 300 m² plot', () => {
+    /**
+     * Hand calculation for 3BHK Duplex preset on default 15 m × 20 m (300 m²) plot:
+     *   - Ground floor drawn built-up footprint: 106.30 m² (2 floors => 212.60 m² total drawn built-up)
+     *   - Drawn ground coverage = 106.30 / 300 * 100 = 35.4333...%
+     *   - Drawn FAR (achievedFar = actualPlanFar) = 212.60 / 300 = 0.708666...
+     *   - Buildable setback envelope = (15 - 1.5 - 1.5) × (20 - 3 - 2) = 12 m × 15 m = 180.00 m²
+     *   - Allowable envelope coverage = 180 / 300 * 100 = 60.00%
+     *   - Allowable envelope FAR (2 proposed floors) = (180 * 2) / 300 = 1.20
+     */
+    const duplex = applyStarterPreset(DEFAULT_PRO_PROJECT, '3bhk-duplex');
+    const metrics = computeBuildingMetrics(duplex);
+
+    expect(metrics.groundFloorBuiltUpSqM).toBeCloseTo(106.3, 4);
+    expect(metrics.totalBuiltUpAreaSqM).toBeCloseTo(212.6, 4);
+    expect(metrics.plotAreaSqM).toBeCloseTo(300, 4);
+    expect(metrics.groundCoveragePct).toBeCloseTo(35.4333, 3);
+    expect(metrics.achievedFar).toBeCloseTo(0.7087, 3);
+    expect(metrics.actualPlanFar).toBeCloseTo(metrics.achievedFar, 6);
+    expect(metrics.allowableGroundCoveragePct).toBeCloseTo(60.0, 4);
+    expect(metrics.allowableEnvelopeFar).toBeCloseTo(1.2, 4);
+    expect(metrics.footprintFitsSetbackEnvelope).toBe(true);
+    expect(metrics.coverageCompliant).toBe(true);
+    expect(metrics.farCompliant).toBe(true);
+  });
+
+  it('decouples drawn compliance from allowable envelope limits in both directions', () => {
+    const duplex = applyStarterPreset(DEFAULT_PRO_PROJECT, '3bhk-duplex');
+
+    // Case A: Allowable envelope (60% coverage, 1.20 FAR) exceeds bylaw caps (40% / 0.75),
+    // while drawn 3BHK building (35.43% coverage, 0.7087 FAR) still passes.
+    const drawnPassesEnvelopeFails = computeBuildingMetrics({
+      ...duplex,
+      sitePlot: {
+        ...duplex.sitePlot,
+        maxGroundCoveragePct: 40,
+        maxPermissibleFar: 0.75,
+      },
+    });
+    expect(drawnPassesEnvelopeFails.allowableGroundCoveragePct).toBeCloseTo(60, 4);
+    expect(drawnPassesEnvelopeFails.allowableEnvelopeFar).toBeCloseTo(1.2, 4);
+    expect(drawnPassesEnvelopeFails.coverageCompliant).toBe(true);
+    expect(drawnPassesEnvelopeFails.farCompliant).toBe(true);
+
+    // Case B: Tight setback envelope (9 m × 10 m = 90 m² => 30% coverage, 1F => 0.30 FAR) fits
+    // within bylaw limits (35% / 0.50), while drawn 3BHK (35.43% coverage, 0.7087 FAR) fails both.
+    const drawnFailsEnvelopePasses = computeBuildingMetrics({
+      ...duplex,
+      sitePlot: {
+        ...duplex.sitePlot,
+        setbackLeftMm: 3000,
+        setbackRightMm: 3000,
+        setbackFrontMm: 5000,
+        setbackRearMm: 5000,
+        proposedFloors: 1,
+        maxGroundCoveragePct: 35,
+        maxPermissibleFar: 0.5,
+      },
+    });
+    expect(drawnFailsEnvelopePasses.allowableGroundCoveragePct).toBeCloseTo(30, 4);
+    expect(drawnFailsEnvelopePasses.allowableEnvelopeFar).toBeCloseTo(0.3, 4);
+    expect(drawnFailsEnvelopePasses.footprintFitsSetbackEnvelope).toBe(false);
+    expect(drawnFailsEnvelopePasses.coverageCompliant).toBe(false);
+    expect(drawnFailsEnvelopePasses.farCompliant).toBe(false);
   });
 
   it('sanitizes malformed, partial, or out-of-range localStorage payloads safely', () => {

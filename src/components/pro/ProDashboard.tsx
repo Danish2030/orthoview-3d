@@ -339,7 +339,9 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       builtUpPerFloorSqM: metrics.builtUpPerFloorSqM,
       plotAreaSqM: metrics.plotAreaSqM,
       coveragePct: metrics.groundCoveragePct,
-      achievedFar: metrics.actualPlanFar,
+      achievedFar: metrics.achievedFar,
+      farCompliant: metrics.farCompliant,
+      coverageCompliant: metrics.coverageCompliant,
       totalConcreteCuM: takeoff.totalConcreteCuM,
       latestRev,
     };
@@ -580,14 +582,20 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
             <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
-              Site FAR Index
+              Drawn FAR Index
             </span>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span
+                className={`text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums ${
+                  kpis.farCompliant && kpis.coverageCompliant
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
                 {kpis.achievedFar.toFixed(2)}
               </span>
               <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums">
-                Coverage: {kpis.coveragePct.toFixed(1)}% (Max{' '}
+                Drawn Coverage: {kpis.coveragePct.toFixed(1)}% (Max{' '}
                 {project.sitePlot.maxGroundCoveragePct}%)
               </span>
             </div>
