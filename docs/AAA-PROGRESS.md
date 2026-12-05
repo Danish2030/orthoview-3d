@@ -1,8 +1,8 @@
 # VectorDesk 5.0 — Live Progress Log
 
 **Last Updated:** 2026-12-05  
-**Active Milestone:** Phase B Complete — Geometry Correctness (PR open from `phase-b-geometry` into `main`)  
-**Remote Sync Status:** `main` synced at `03aa5a2` (Phase A live on GitHub Pages & Vercel); Phase B delivered on branch `phase-b-geometry` pending review/merge.
+**Active Milestone:** Phase B.2 Complete — Metrics Accuracy, Per-Floor Plans, Disclaimers & TD-02/TD-08 Fixes  
+**Remote Sync Status:** `main` synced at `03aa5a2`; PR #10 open (`phase-b-geometry` @ `cb280ae` -> `main`); stacked PR `phase-b2-metrics-fixes` -> `phase-b-geometry`.
 
 ---
 
@@ -18,7 +18,14 @@
   - Authored architecture plan (`docs/phase-b-plan.md`), mathematical formula spec (`docs/geometry-formulas.md`), and preset impact report (`docs/phase-b-impact.md`).
   - Built pure geometry kernel `src/utils/floorPlanGeometry.ts` (Shoelace polygon union areas, overlap deduplication, optional `ProRoom.polygon` for L-shaped/irregular rooms, canonical deduplicated exterior/interior walls with 4-tier corner trimming, opening clamping/deduplication, `buildWallSolidSpans`, `buildWall3DSegments`, and `buildJoinerySchedule`).
   - Wired `proMetrics.ts`, `proExport.ts` (BOQ, Joinery CSV, DXF, Fallback GFC SVG), `FloorPlan3DCanvas.tsx` (disjoint floor slabs + real 3D door/window cutouts + recessed frames/glass, zero z-fighting), `FloorPlanStudio.tsx`, and `BoqScheduleStudio.tsx` to the single canonical geometry source.
-  - Added 7 hand-calculated regression & legacy-migration tests in `src/__tests__/floorPlanGeometry.test.ts` (`69/69` tests passing, `83.91%` Stmts/Lines, `78.72%` Branches, `88.23%` Funcs) and updated Pro golden snapshots with full rationale.
+- **Phase B.2 — Metrics, Per-Floor Plans, Disclaimers & Security/DXF Fixes (`phase-b2-metrics-fixes` stacked on `phase-b-geometry`):**
+  - Fixed `groundCoveragePct`, `achievedFar` (`actualPlanFar`), and `footprintFitsSetbackEnvelope` in `proMetrics.ts` to evaluate drawn building polygons and dimensions instead of setback envelope maximums, separating **Drawn Building Compliance** vs. **Allowable Envelope** in `SitePlanFarStudio.tsx`.
+  - Replaced `||` truthiness fallbacks with nullish coalescing (`??`) across `proMetrics.ts`, `pro.ts`, `proExport.ts`, `ElevationSectionStudio.tsx`, and `SitePlanFarStudio.tsx` so explicit `0` plinth/parapet/setback values are preserved, with explicit validation banners.
+  - Added per-floor `floorPlans?: FloorPlanLevel[]` support with upper-floor `stairVoidSqM` / `liftVoidSqM` slab void deductions (`floorIndex >= 1`), legacy v4.1 backward compatibility, and UI floor selector + void controls in `FloorPlanStudio.tsx`; removed redundant `plinthEnvelopeSqM`.
+  - Decomposed wall footprints into `exteriorWallFootprintSqM` vs. `interiorWallFootprintSqM`, exposing **Net clear floor area** alongside **RERA-style carpet area (clear area + internal partition footprint)** (labelled **Estimate for non-apartment buildings**) and accessible `<FormulaTooltip />` help icons across `ProDashboard`, `FloorPlanStudio`, `SitePlanFarStudio`, `BoqScheduleStudio`, and `docs/geometry-formulas.md`.
+  - Added in-app notice `"Estimate only. Verify against local rules and a qualified professional."` in `SitePlanFarStudio.tsx` and `BoqScheduleStudio.tsx`.
+  - Resolved **TD-02** (replaced `ExportModal.tsx` `dangerouslySetInnerHTML` preview with `URL.createObjectURL(Blob)` `<img>` + enforced CSP E2E check) and **TD-08** (omitted R2000 `$INSUNITS` from strict `AC1009` R12 headers while keeping `$MEASUREMENT` and `$LUNITS`).
+  - Verified **`20` test files / `80` tests passing** (`85.31%` Stmts/Lines, `79.15%` Branches, `87.80%` Funcs), `3/3` Playwright E2E tests passing (`blob:` preview + CSP), and `42` built files (`1,482.29 kB`).
 
 ---
 
