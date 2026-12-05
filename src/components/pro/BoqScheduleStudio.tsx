@@ -215,6 +215,13 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
         </div>
 
         {/* Content Table Container */}
+        <div
+          role="note"
+          className="px-3 sm:px-4 py-1.5 border-b border-amber-500/20 bg-amber-500/[0.06] text-[11px] font-medium text-amber-800 dark:text-amber-300 shrink-0"
+        >
+          Estimate only. Verify against local rules and a qualified professional.
+        </div>
+
         <div className="flex-1 min-h-0 overflow-auto p-4 sm:p-6 custom-scrollbar">
           {/* TAB 1: BOQ TABLE */}
           {activeTab === 'boq' && (
