@@ -1,0 +1,107 @@
+{
+  "notes": "Known pre-existing serious/critical Axe violations discovered on Phase B.2 baseline across 88 view states (390px/1280px x blueprint/paper x mono/cyan). Zero new violations are permitted.",
+  "allowed": [
+    {
+      "surface": "landing",
+      "id": "label",
+      "impact": "critical",
+      "reason": "Pre-existing interactive showcase range slider input renders without an associated <label> element (03aa5a2)."
+    },
+    {
+      "surface": "academic-studio",
+      "id": "label",
+      "impact": "critical",
+      "reason": "Pre-existing Sidebar dimension/rotation <input> elements use adjacent label spans without htmlFor association."
+    },
+    {
+      "surface": "academic-studio",
+      "id": "button-name",
+      "impact": "critical",
+      "reason": "Pre-existing mobile header/sub-bar buttons hide their text spans with hidden sm:inline at 390px without aria-label."
+    },
+    {
+      "surface": "academic-studio",
+      "id": "color-contrast",
+      "impact": "serious",
+      "reason": "Pre-existing Viewport3D overlay toolbar buttons apply opacity-70 yielding slightly <4.5:1 contrast."
+    },
+    {
+      "surface": "academic-studio",
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "reason": "Pre-existing ViewCube buttons display FV/TV/LSV abbreviations while aria-label uses full plane names."
+    },
+    {
+      "surface": "academic-dashboard",
+      "id": "color-contrast",
+      "impact": "serious",
+      "reason": "Pre-existing Pro launch badge (.bg-sky-600 > span) contrast in light paper theme."
+    },
+    {
+      "surface": "pro-dashboard",
+      "id": "button-name",
+      "impact": "critical",
+      "reason": "Pre-existing ProDashboard top navigation back button collapses text with hidden sm:inline at 390px without aria-label."
+    },
+    {
+      "surface": "pro-dashboard",
+      "id": "color-contrast",
+      "impact": "serious",
+      "reason": "Pre-existing muted opacity-55 subtitles and .text-[9px] pill badges in ProDashboard under paper theme."
+    },
+    {
+      "surface": "pro-floor-plan",
+      "id": "button-name",
+      "impact": "critical",
+      "reason": "Pre-existing ProWorkspace top bar icon/export buttons hide labels at 390px without aria-label."
+    },
+    {
+      "surface": "pro-floor-plan",
+      "id": "select-name",
+      "impact": "critical",
+      "reason": "Pre-existing compact floor-level/layer <select class='px-1.5'> lacks an accessible label or aria-label."
+    },
+    {
+      "surface": "pro-column-grid",
+      "id": "button-name",
+      "impact": "critical",
+      "reason": "Pre-existing shared ProWorkspace top bar icon buttons collapse labels at 390px without aria-label."
+    },
+    {
+      "surface": "pro-staircase",
+      "id": "button-name",
+      "impact": "critical",
+      "reason": "Pre-existing shared ProWorkspace top bar icon buttons collapse labels at 390px without aria-label."
+    },
+    {
+      "surface": "pro-elevation-section",
+      "id": "button-name",
+      "impact": "critical",
+      "reason": "Pre-existing shared ProWorkspace top bar icon buttons collapse labels at 390px without aria-label."
+    },
+    {
+      "surface": "pro-mep-overlay",
+      "id": "button-name",
+      "impact": "critical",
+      "reason": "Pre-existing shared ProWorkspace/MepOverlay buttons hide text at 390px without aria-label."
+    },
+    {
+      "surface": "pro-site-far",
+      "id": "button-name",
+      "impact": "critical",
+      "reason": "Pre-existing shared ProWorkspace/SitePlanFar buttons hide text at 390px without aria-label."
+    },
+    {
+      "surface": "pro-boq-schedule",
+      "id": "button-name",
+      "impact": "critical",
+      "reason": "Pre-existing BoqScheduleStudio/ProWorkspace tab and icon buttons hide text at 390px without aria-label."
+    },
+    {
+      "surface": "pro-boq-schedule",
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "reason": "Pre-existing horizontal table container (.overflow-x-auto) at 390px lacks tabIndex={0}."
+    }
+  ]
+}
