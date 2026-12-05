@@ -1,8 +1,8 @@
 # VectorDesk 5.0 — Live Progress Log
 
-**Last Updated:** 2026-12-05  
-**Active Milestone:** Phase B.2 Complete — Metrics Accuracy, Per-Floor Plans, Disclaimers & TD-02/TD-08 Fixes  
-**Remote Sync Status:** `main` synced at `03aa5a2`; PR #10 open (`phase-b-geometry` @ `cb280ae` -> `main`); stacked PR `phase-b2-metrics-fixes` -> `phase-b-geometry`.
+**Last Updated:** 2026-12-06  
+**Active Milestone:** Phase B.2 Complete + Full Close-Out Automation Suite (`Tasks A–H`)  
+**Remote Sync Status:** `main` synced at `03aa5a2`; PR #10 open (`phase-b-geometry` @ `cb280ae` -> `main`); stacked branch `phase-b2-metrics-fixes` verified locally with Tasks A–H (ready for review/push on approval).
 
 ---
 
@@ -25,7 +25,8 @@
   - Decomposed wall footprints into `exteriorWallFootprintSqM` vs. `interiorWallFootprintSqM`, exposing **Net clear floor area** alongside **RERA-style carpet area (clear area + internal partition footprint)** (labelled **Estimate for non-apartment buildings**) and accessible `<FormulaTooltip />` help icons across `ProDashboard`, `FloorPlanStudio`, `SitePlanFarStudio`, `BoqScheduleStudio`, and `docs/geometry-formulas.md`.
   - Added in-app notice `"Estimate only. Verify against local rules and a qualified professional."` in `SitePlanFarStudio.tsx` and `BoqScheduleStudio.tsx`.
   - Resolved **TD-02** (replaced `ExportModal.tsx` `dangerouslySetInnerHTML` preview with `URL.createObjectURL(Blob)` `<img>` + enforced CSP E2E check) and **TD-08** (omitted R2000 `$INSUNITS` from strict `AC1009` R12 headers while keeping `$MEASUREMENT` and `$LUNITS`).
-  - Verified **`20` test files / `80` tests passing** (`85.31%` Stmts/Lines, `79.15%` Branches, `87.80%` Funcs), `3/3` Playwright E2E tests passing (`blob:` preview + CSP), and `42` built files (`1,482.29 kB`).
+  - Added automated Phase B.2 close-out QA suite (Tasks A–H): real legacy `v4.1.4` / `v4.1.5` / `03aa5a2` storage capture & migration suites (`scripts/legacy/capture-legacy-storage.mjs`, `tests/fixtures/legacy/*.json`), `__vdSchema` upgrade & future-schema recovery fixes, interactive `<FormulaTooltip />` hover/focus popovers & BOQ breakdown tooltips, multi-floor/checklist & 88-state `@axe-core/playwright` scan (`0` new serious/critical violations), `dxf-parser` + `csv-parse` + XML `DOMParser` + Print popup E2E validation, concrete preset invariants + dense-column advisories (`docs/concrete-benchmarks.md`), unified `npm run verify:all` (`scripts/verify-all.mjs`) + PR CI verification job, `44`-shot visual contact sheet (`scripts/screenshot-pack.mjs`), dry-run GitHub chores helper (`scripts/maintainer/github-chores.mjs`), and `docs/AUTOMATED-CHECKS.md`.
+  - Verified **`24` test files / `99` tests passing** (`85.76%` Stmts/Lines, `79.86%` Branches, `88.00%` Funcs), **`14` Playwright E2E tests passing across `5` spec files** (`88` Axe states, `0` new violations; optional Python `ezdxf` audit reported `SKIPPED` when absent), and **`41` built dist files (`1,496.75 kB`)**.
 
 ---
 
