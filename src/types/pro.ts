@@ -210,13 +210,28 @@ export interface BoqSettings {
   cementBagRate: number;
 }
 
+export interface FloorPlanLevel {
+  id: string;
+  /** 0-based floor index: 0 = Ground Floor (Floor 1), 1 = First Floor (Floor 2), etc. */
+  floorIndex: number;
+  label: string;
+  rooms: ProRoom[];
+  /** Stairwell cutout area (m²) deducted on upper floors (floorIndex >= 1). */
+  stairVoidSqM?: number;
+  /** Lift shaft cutout area (m²) deducted on upper floors (floorIndex >= 1). */
+  liftVoidSqM?: number;
+}
+
 export interface ProProjectState {
   id: string;
   name: string;
   unitSystem: UnitSystem;
   activeLayerIds: CadLayerId[];
   layers: CadLayerConfig[];
+  /** Ground floor rooms (Floor 1); remains canonical for single-plan and legacy v4.1 projects. */
   rooms: ProRoom[];
+  /** Optional per-floor plans & upper-floor stair/lift cutout voids (when customized). */
+  floorPlans?: FloorPlanLevel[];
   buildingLevels: BuildingLevels;
   columnGrid: ColumnGridConfig;
   staircase: StaircaseConfig;
@@ -816,6 +831,82 @@ export function buildColumnGridFromRooms(
   };
 }
 
+function sanitizeRoomsList(rawRooms: unknown, fallbackRooms: ProRoom[]): ProRoom[] {
+  if (!Array.isArray(rawRooms) || rawRooms.length === 0) {
+    return fallbackRooms;
+  }
+  return rawRooms.map((r, idx) => {
+    const width = finiteNum(r?.width, 3600, 900, 30000);
+    const depth = finiteNum(r?.depth, 3000, 900, 30000);
+    const sanitizedPolygon: Point2D[] | undefined =
+      Array.isArray(r?.polygon) && r.polygon.length >= 3
+        ? r.polygon
+            .filter(
+              (pt: unknown): pt is Point2D =>
+                Boolean(pt) &&
+                typeof pt === 'object' &&
+                Number.isFinite((pt as Point2D).x) &&
+                Number.isFinite((pt as Point2D).y)
+            )
+            .map((pt: Point2D) => ({
+              x: finiteNum(pt.x, 0, -50000, 50000),
+              y: finiteNum(pt.y, 0, -50000, 50000),
+            }))
+        : undefined;
+    const baseRoom: ProRoom = {
+      ...DEFAULT_PRO_PROJECT.rooms[0],
+      ...r,
+      id: typeof r?.id === 'string' && r.id ? r.id : `room-recovered-${idx + 1}`,
+      name: typeof r?.name === 'string' && r.name ? r.name : `Room ${idx + 1}`,
+      x: finiteNum(r?.x, 0, -50000, 50000),
+      y: finiteNum(r?.y, 0, -50000, 50000),
+      width,
+      depth,
+      wallExtMm: finiteNum(r?.wallExtMm, 230, 75, 600),
+      wallIntMm: finiteNum(r?.wallIntMm, 115, 75, 450),
+      floorType:
+        r?.floorType === 'vitrified' ||
+        r?.floorType === 'granite' ||
+        r?.floorType === 'anti-skid' ||
+        r?.floorType === 'hardwood'
+          ? r.floorType
+          : 'vitrified',
+      doors: Array.isArray(r?.doors)
+        ? r.doors.map((d: ProRoomDoor, di: number) => ({
+            id: d?.id || `d-rec-${idx}-${di}`,
+            wall:
+              d?.wall === 'N' || d?.wall === 'S' || d?.wall === 'E' || d?.wall === 'W'
+                ? d.wall
+                : 'S',
+            offset: finiteNum(d?.offset, 600, 0, 25000),
+            widthMm: finiteNum(d?.widthMm, 900, 600, 3000),
+            tag: typeof d?.tag === 'string' && d.tag ? d.tag : `D${di + 1}`,
+          }))
+        : [],
+      windows: Array.isArray(r?.windows)
+        ? r.windows.map((w: ProRoomWindow, wi: number) => ({
+            id: w?.id || `w-rec-${idx}-${wi}`,
+            wall:
+              w?.wall === 'N' || w?.wall === 'S' || w?.wall === 'E' || w?.wall === 'W'
+                ? w.wall
+                : 'N',
+            offset: finiteNum(w?.offset, 600, 0, 25000),
+            widthMm: finiteNum(w?.widthMm, 1200, 400, 4000),
+            sillMm: finiteNum(w?.sillMm, 900, 0, 2100),
+            heightMm: finiteNum(w?.heightMm, 1200, 400, 2400),
+            tag: typeof w?.tag === 'string' && w.tag ? w.tag : `W${wi + 1}`,
+          }))
+        : [],
+    };
+    if (sanitizedPolygon && sanitizedPolygon.length >= 3) {
+      baseRoom.polygon = sanitizedPolygon;
+    } else {
+      delete baseRoom.polygon;
+    }
+    return baseRoom;
+  });
+}
+
 export function sanitizeProProject(raw: unknown): ProProjectState {
   if (!raw || typeof raw !== 'object') {
     return DEFAULT_PRO_PROJECT;
@@ -836,79 +927,32 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
     ? obj.activeLayerIds.filter((id): id is CadLayerId => validLayerIds.has(id))
     : DEFAULT_PRO_PROJECT.activeLayerIds;
 
-  const rooms: ProRoom[] =
-    Array.isArray(obj.rooms) && obj.rooms.length > 0
-      ? obj.rooms.map((r, idx) => {
-          const width = finiteNum(r?.width, 3600, 900, 30000);
-          const depth = finiteNum(r?.depth, 3000, 900, 30000);
-          const sanitizedPolygon: Point2D[] | undefined =
-            Array.isArray(r?.polygon) && r.polygon.length >= 3
-              ? r.polygon
-                  .filter(
-                    (pt): pt is Point2D =>
-                      Boolean(pt) &&
-                      typeof pt === 'object' &&
-                      Number.isFinite(pt.x) &&
-                      Number.isFinite(pt.y)
-                  )
-                  .map((pt) => ({
-                    x: finiteNum(pt.x, 0, -50000, 50000),
-                    y: finiteNum(pt.y, 0, -50000, 50000),
-                  }))
-              : undefined;
-          const baseRoom: ProRoom = {
-            ...DEFAULT_PRO_PROJECT.rooms[0],
-            ...r,
-            id: typeof r?.id === 'string' && r.id ? r.id : `room-recovered-${idx + 1}`,
-            name: typeof r?.name === 'string' && r.name ? r.name : `Room ${idx + 1}`,
-            x: finiteNum(r?.x, 0, -50000, 50000),
-            y: finiteNum(r?.y, 0, -50000, 50000),
-            width,
-            depth,
-            wallExtMm: finiteNum(r?.wallExtMm, 230, 75, 600),
-            wallIntMm: finiteNum(r?.wallIntMm, 115, 75, 450),
-            floorType:
-              r?.floorType === 'vitrified' ||
-              r?.floorType === 'granite' ||
-              r?.floorType === 'anti-skid' ||
-              r?.floorType === 'hardwood'
-                ? r.floorType
-                : 'vitrified',
-            doors: Array.isArray(r?.doors)
-              ? r.doors.map((d, di) => ({
-                  id: d?.id || `d-rec-${idx}-${di}`,
-                  wall:
-                    d?.wall === 'N' || d?.wall === 'S' || d?.wall === 'E' || d?.wall === 'W'
-                      ? d.wall
-                      : 'S',
-                  offset: finiteNum(d?.offset, 600, 0, 25000),
-                  widthMm: finiteNum(d?.widthMm, 900, 600, 3000),
-                  tag: typeof d?.tag === 'string' && d.tag ? d.tag : `D${di + 1}`,
-                }))
-              : [],
-            windows: Array.isArray(r?.windows)
-              ? r.windows.map((w, wi) => ({
-                  id: w?.id || `w-rec-${idx}-${wi}`,
-                  wall:
-                    w?.wall === 'N' || w?.wall === 'S' || w?.wall === 'E' || w?.wall === 'W'
-                      ? w.wall
-                      : 'N',
-                  offset: finiteNum(w?.offset, 600, 0, 25000),
-                  widthMm: finiteNum(w?.widthMm, 1200, 400, 4000),
-                  sillMm: finiteNum(w?.sillMm, 900, 0, 2100),
-                  heightMm: finiteNum(w?.heightMm, 1200, 400, 2400),
-                  tag: typeof w?.tag === 'string' && w.tag ? w.tag : `W${wi + 1}`,
-                }))
-              : [],
+  const rooms = sanitizeRoomsList(obj.rooms, DEFAULT_PRO_PROJECT.rooms);
+
+  const floorPlans: FloorPlanLevel[] | undefined =
+    Array.isArray(obj.floorPlans) && obj.floorPlans.length > 0
+      ? obj.floorPlans.map((lvl, idx) => {
+          const floorIndex = Math.round(finiteNum(lvl?.floorIndex ?? idx, idx, 0, 19));
+          const levelRooms = sanitizeRoomsList(lvl?.rooms, rooms);
+          const stairVoidSqM =
+            lvl?.stairVoidSqM !== undefined ? finiteNum(lvl.stairVoidSqM, 0, 0, 500) : undefined;
+          const liftVoidSqM =
+            lvl?.liftVoidSqM !== undefined ? finiteNum(lvl.liftVoidSqM, 0, 0, 500) : undefined;
+          return {
+            id: typeof lvl?.id === 'string' && lvl.id ? lvl.id : `floor-${floorIndex}`,
+            floorIndex,
+            label:
+              typeof lvl?.label === 'string' && lvl.label
+                ? lvl.label
+                : floorIndex === 0
+                  ? 'Ground Floor'
+                  : `Floor ${floorIndex + 1}`,
+            rooms: levelRooms,
+            ...(stairVoidSqM !== undefined ? { stairVoidSqM } : {}),
+            ...(liftVoidSqM !== undefined ? { liftVoidSqM } : {}),
           };
-          if (sanitizedPolygon && sanitizedPolygon.length >= 3) {
-            baseRoom.polygon = sanitizedPolygon;
-          } else {
-            delete baseRoom.polygon;
-          }
-          return baseRoom;
         })
-      : DEFAULT_PRO_PROJECT.rooms;
+      : undefined;
 
   const mepNodes: MepNode[] = Array.isArray(obj.mepNodes)
     ? obj.mepNodes.map((n, ni) => ({
@@ -1167,6 +1211,7 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
     activeLayerIds,
     layers,
     rooms,
+    ...(floorPlans ? { floorPlans } : {}),
     buildingLevels,
     columnGrid,
     staircase,

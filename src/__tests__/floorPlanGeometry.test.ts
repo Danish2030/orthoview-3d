@@ -9,7 +9,12 @@ import {
   polygonSignedAreaMm2,
 } from '../utils/floorPlanGeometry';
 import { computeBuildingMetrics } from '../utils/proMetrics';
-import { buildBoqCsv, buildProProjectDxf, computeBoqTakeoff } from '../utils/proExport';
+import {
+  buildBoqCsv,
+  buildProProjectDxf,
+  computeBoqTakeoff,
+  computeProjectJoinerySchedule,
+} from '../utils/proExport';
 import { applyStarterPreset, PRO_STARTER_PRESETS } from '../utils/proPresets';
 
 function makeProjectWithRooms(rooms: ProRoom[], floorHeightMm = 3000): ProProjectState {
@@ -227,7 +232,15 @@ describe('Phase B: floorPlanGeometry — polygon areas, shared walls, openings &
       wallIntMm: 115,
       doors: [{ id: 'd1', wall: 'S', offset: 1000, widthMm: 1000, tag: 'D1' }],
       windows: [
-        { id: 'w1', wall: 'N', offset: 1500, widthMm: 1500, sillMm: 900, heightMm: 1200, tag: 'W1' },
+        {
+          id: 'w1',
+          wall: 'N',
+          offset: 1500,
+          widthMm: 1500,
+          sillMm: 900,
+          heightMm: 1200,
+          tag: 'W1',
+        },
       ],
     };
 
@@ -271,9 +284,12 @@ describe('Phase B: floorPlanGeometry — polygon areas, shared walls, openings &
       for (let j = i + 1; j < allMasonryBoxes.length; j++) {
         const a = allMasonryBoxes[i];
         const b = allMasonryBoxes[j];
-        const ox = Math.min(a.cx + a.sx / 2, b.cx + b.sx / 2) - Math.max(a.cx - a.sx / 2, b.cx - b.sx / 2);
-        const oy = Math.min(a.cy + a.sy / 2, b.cy + b.sy / 2) - Math.max(a.cy - a.sy / 2, b.cy - b.sy / 2);
-        const oz = Math.min(a.cz + a.sz / 2, b.cz + b.sz / 2) - Math.max(a.cz - a.sz / 2, b.cz - b.sz / 2);
+        const ox =
+          Math.min(a.cx + a.sx / 2, b.cx + b.sx / 2) - Math.max(a.cx - a.sx / 2, b.cx - b.sx / 2);
+        const oy =
+          Math.min(a.cy + a.sy / 2, b.cy + b.sy / 2) - Math.max(a.cy - a.sy / 2, b.cy - b.sy / 2);
+        const oz =
+          Math.min(a.cz + a.sz / 2, b.cz + b.sz / 2) - Math.max(a.cz - a.sz / 2, b.cz - b.sz / 2);
         expect(ox > 0.5 && oy > 0.5 && oz > 0.5).toBe(false);
       }
     }
@@ -281,8 +297,21 @@ describe('Phase B: floorPlanGeometry — polygon areas, shared walls, openings &
     const joinery = buildJoinerySchedule(geom);
     expect(joinery.reduce((s, item) => s + item.count, 0)).toBe(geom.openings.length);
     expect(joinery).toHaveLength(2);
-    expect(joinery[0]).toMatchObject({ tag: 'D1', kind: 'door', count: 1, widthMm: 1000, heightMm: 2100 });
-    expect(joinery[1]).toMatchObject({ tag: 'W1', kind: 'window', count: 1, widthMm: 1500, heightMm: 1200, sillMm: 900 });
+    expect(joinery[0]).toMatchObject({
+      tag: 'D1',
+      kind: 'door',
+      count: 1,
+      widthMm: 1000,
+      heightMm: 2100,
+    });
+    expect(joinery[1]).toMatchObject({
+      tag: 'W1',
+      kind: 'window',
+      count: 1,
+      widthMm: 1500,
+      heightMm: 1200,
+      sillMm: 900,
+    });
 
     const csv = buildBoqCsv(makeProjectWithRooms([room], 3000), undefined, '04/12/2026');
     expect(csv).toContain('"D1","Flush Door / Hardwood",1000,2100,0,1');
@@ -362,9 +391,12 @@ describe('Phase B: floorPlanGeometry — polygon areas, shared walls, openings &
         for (let j = i + 1; j < boxes.length; j++) {
           const a = boxes[i];
           const b = boxes[j];
-          const ox = Math.min(a.cx + a.sx / 2, b.cx + b.sx / 2) - Math.max(a.cx - a.sx / 2, b.cx - b.sx / 2);
-          const oy = Math.min(a.cy + a.sy / 2, b.cy + b.sy / 2) - Math.max(a.cy - a.sy / 2, b.cy - b.sy / 2);
-          const oz = Math.min(a.cz + a.sz / 2, b.cz + b.sz / 2) - Math.max(a.cz - a.sz / 2, b.cz - b.sz / 2);
+          const ox =
+            Math.min(a.cx + a.sx / 2, b.cx + b.sx / 2) - Math.max(a.cx - a.sx / 2, b.cx - b.sx / 2);
+          const oy =
+            Math.min(a.cy + a.sy / 2, b.cy + b.sy / 2) - Math.max(a.cy - a.sy / 2, b.cy - b.sy / 2);
+          const oz =
+            Math.min(a.cz + a.sz / 2, b.cz + b.sz / 2) - Math.max(a.cz - a.sz / 2, b.cz - b.sz / 2);
           expect(ox > 0.5 && oy > 0.5 && oz > 0.5).toBe(false);
         }
       }
@@ -396,7 +428,10 @@ describe('Phase B: floorPlanGeometry — polygon areas, shared walls, openings &
           y: 0,
           width: 3000,
           depth: 3000,
-          polygon: [{ x: 0, y: 0 }, { x: Number.NaN, y: 100 }],
+          polygon: [
+            { x: 0, y: 0 },
+            { x: Number.NaN, y: 100 },
+          ],
           wallExtMm: 230,
           wallIntMm: 115,
           doors: [],
@@ -436,5 +471,208 @@ describe('Phase B: floorPlanGeometry — polygon areas, shared walls, openings &
     expect(metrics.builtUpPerFloorSqM).toBeCloseTo(31.0, 5);
     expect(metrics.carpetAreaPerFloorSqM).toBeGreaterThan(0);
     expect(metrics.carpetAreaPerFloorSqM).toBeLessThan(metrics.builtUpPerFloorSqM);
+  });
+
+  it('migrates realistic v4.1 single-plan JSON without floorPlans or polygon fields unchanged', () => {
+    const v41Payload = {
+      id: 'proj-v41-saved',
+      name: 'Customer Saved 2-Storey Residence',
+      unitSystem: 'metric',
+      rooms: [
+        {
+          id: 'v41-r1',
+          name: 'Hall',
+          x: 0,
+          y: 0,
+          width: 6000,
+          depth: 4000,
+          wallExtMm: 230,
+          wallIntMm: 115,
+          doors: [{ id: 'd-1', wall: 'S', offset: 1200, widthMm: 1000, tag: 'D1' }],
+          windows: [
+            {
+              id: 'w-1',
+              wall: 'N',
+              offset: 1500,
+              widthMm: 1500,
+              sillMm: 900,
+              heightMm: 1200,
+              tag: 'W1',
+            },
+          ],
+        },
+        {
+          id: 'v41-r2',
+          name: 'Bedroom',
+          x: 6000,
+          y: 0,
+          width: 4000,
+          depth: 4000,
+          wallExtMm: 230,
+          wallIntMm: 115,
+          doors: [{ id: 'd-2', wall: 'W', offset: 800, widthMm: 900, tag: 'D2' }],
+          windows: [
+            {
+              id: 'w-2',
+              wall: 'E',
+              offset: 1000,
+              widthMm: 1200,
+              sillMm: 900,
+              heightMm: 1200,
+              tag: 'W2',
+            },
+          ],
+        },
+      ],
+      buildingLevels: {
+        plinthHeightMm: 600,
+        floorHeightMm: 3000,
+        sillLevelMm: 900,
+        lintelLevelMm: 2100,
+        slabThicknessMm: 125,
+        parapetHeightMm: 900,
+        numFloors: 2,
+      },
+    };
+
+    const migrated = sanitizeProProject(v41Payload);
+    expect(migrated.floorPlans).toBeUndefined();
+
+    // Exact union: 10 m * 4 m = 40.00 m²/flr across 2 identical floors = 80.00 m²
+    const metrics = computeBuildingMetrics(migrated);
+    expect(metrics.hasCustomFloorPlans).toBe(false);
+    expect(metrics.groundFloorBuiltUpSqM).toBeCloseTo(40.0, 5);
+    expect(metrics.totalBuiltUpAreaSqM).toBeCloseTo(80.0, 5);
+    expect(metrics.totalVoidDeductionSqM).toBe(0);
+    expect(metrics.totalCarpetAreaSqM).toBeCloseTo(metrics.carpetAreaPerFloorSqM * 2, 5);
+    expect(computeProjectJoinerySchedule(migrated).reduce((s, j) => s + j.count, 0)).toBe(4);
+  });
+
+  it('computes distinct per-floor plans with upper-floor stair and lift void deductions cleanly', () => {
+    /**
+     * Hand calculation for 2-storey house on default 15 m × 20 m (300 m²) plot:
+     *   - Ground Floor (floorIndex 0): single 10000 × 10000 room, 230 mm walls:
+     *       Gross = Net Built-Up = 100.00 m² (Ground Coverage ignores any void input on floor 0)
+     *       Wall Footprint = 100.00 - 9.54*9.54 = 100 - 91.0116 = 8.9884 m²
+     *       Carpet = 91.0116 m², Joinery = 1 D1 door + 1 W1 window
+     *
+     *   - First Floor (floorIndex 1): smaller 8000 × 10000 room, 230 mm walls:
+     *       Gross Built-Up = 80.00 m², Wall Footprint = 80.00 - 7.54*9.54 = 8.0684 m²
+     *       Gross Carpet = 71.9316 m², Joinery = 1 D1 door + 1 W1 window
+     *       Configured voids: stairVoidSqM = 6.0 m², liftVoidSqM = 3.0 m² => 9.0 m² total deduction
+     *       Net Built-Up = 80.00 - 9.00 = 71.00 m²
+     *       Net Carpet = 71.9316 - 9.00 = 62.9316 m²
+     *
+     *   - Totals on 300 m² plot:
+     *       Ground Floor Footprint = 100.00 m² => Ground Coverage = 100 / 300 * 100 = 33.3333%
+     *       Total Built-Up = 100.00 + 71.00 = 171.00 m² => Drawn FAR = 171 / 300 = 0.5700
+     *       Total Carpet = 91.0116 + 62.9316 = 153.9432 m²
+     */
+    const groundRoom: ProRoom = {
+      id: 'gf-hall',
+      name: 'Ground Hall',
+      x: 0,
+      y: 0,
+      width: 10000,
+      depth: 10000,
+      wallExtMm: 230,
+      wallIntMm: 115,
+      doors: [{ id: 'gf-d1', wall: 'S', offset: 2000, widthMm: 1000, tag: 'D1' }],
+      windows: [
+        {
+          id: 'gf-w1',
+          wall: 'N',
+          offset: 2000,
+          widthMm: 1500,
+          sillMm: 900,
+          heightMm: 1200,
+          tag: 'W1',
+        },
+      ],
+    };
+    const firstRoom: ProRoom = {
+      id: 'ff-hall',
+      name: 'First Hall',
+      x: 0,
+      y: 0,
+      width: 8000,
+      depth: 10000,
+      wallExtMm: 230,
+      wallIntMm: 115,
+      doors: [{ id: 'ff-d1', wall: 'S', offset: 2000, widthMm: 1000, tag: 'D1' }],
+      windows: [
+        {
+          id: 'ff-w1',
+          wall: 'N',
+          offset: 2000,
+          widthMm: 1500,
+          sillMm: 900,
+          heightMm: 1200,
+          tag: 'W1',
+        },
+      ],
+    };
+
+    const project = sanitizeProProject({
+      ...DEFAULT_PRO_PROJECT,
+      rooms: [groundRoom],
+      buildingLevels: {
+        ...DEFAULT_PRO_PROJECT.buildingLevels,
+        numFloors: 2,
+      },
+      sitePlot: {
+        ...DEFAULT_PRO_PROJECT.sitePlot,
+        proposedFloors: 2,
+      },
+      floorPlans: [
+        {
+          id: 'flr-0',
+          floorIndex: 0,
+          label: 'Ground Floor',
+          rooms: [groundRoom],
+          stairVoidSqM: 5, // Must NOT be deducted on Ground Floor (floorIndex 0)
+        },
+        {
+          id: 'flr-1',
+          floorIndex: 1,
+          label: 'First Floor',
+          rooms: [firstRoom],
+          stairVoidSqM: 6,
+          liftVoidSqM: 3,
+        },
+      ],
+    });
+
+    const metrics = computeBuildingMetrics(project);
+    expect(metrics.hasCustomFloorPlans).toBe(true);
+    expect(metrics.groundFloorBuiltUpSqM).toBeCloseTo(100.0, 5);
+    expect(metrics.floorMetrics[0].voidDeductionSqM).toBe(0);
+    expect(metrics.floorMetrics[1].grossBuiltUpSqM).toBeCloseTo(80.0, 5);
+    expect(metrics.floorMetrics[1].builtUpSqM).toBeCloseTo(71.0, 5);
+    expect(metrics.floorMetrics[1].carpetAreaSqM).toBeCloseTo(62.9316, 4);
+    expect(metrics.totalVoidDeductionSqM).toBeCloseTo(9.0, 5);
+    expect(metrics.totalBuiltUpAreaSqM).toBeCloseTo(171.0, 5);
+    expect(metrics.totalCarpetAreaSqM).toBeCloseTo(153.9432, 4);
+    expect(metrics.groundCoveragePct).toBeCloseTo(33.3333, 3);
+    expect(metrics.achievedFar).toBeCloseTo(0.57, 4);
+
+    // BOQ deducts upper-floor voids from slab concrete, plaster ceiling, and floor tiles
+    const takeoff = computeBoqTakeoff(project);
+    expect(takeoff.totalFloorAreaSqM).toBeCloseTo(171.0, 5);
+    expect(takeoff.totalCarpetAreaSqM).toBeCloseTo(153.9432, 4);
+
+    const noVoidProject: ProProjectState = {
+      ...project,
+      floorPlans: project.floorPlans?.map((f) => ({ ...f, stairVoidSqM: 0, liftVoidSqM: 0 })),
+    };
+    const noVoidBoq = computeBoqTakeoff(noVoidProject);
+    expect(noVoidBoq.totalConcreteCuM - takeoff.totalConcreteCuM).toBeCloseTo(9.0 * 0.125, 4);
+    expect(noVoidBoq.plasterAreaSqM - takeoff.plasterAreaSqM).toBeCloseTo(9.0, 4);
+    expect(takeoff.tileCount).toBeLessThan(noVoidBoq.tileCount);
+
+    // Joinery sums openings across both customized floors
+    const joinery = computeProjectJoinerySchedule(project);
+    expect(joinery.find((j) => j.tag === 'D1')?.count).toBe(2);
+    expect(joinery.find((j) => j.tag === 'W1')?.count).toBe(2);
   });
 });

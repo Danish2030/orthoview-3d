@@ -7,7 +7,9 @@ import {
   buildFloorPlanGeometry,
   buildJoinerySchedule,
   buildWallSolidSpans,
+  JoineryScheduleItem,
 } from './floorPlanGeometry';
+import { resolveProjectFloors } from './proMetrics';
 
 export interface BoqRow {
   itemNo: string;
@@ -55,15 +57,15 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
   const plinthHeightM = Math.max(0, (Number.isFinite(rawPlinth) ? rawPlinth : 600) / 1000);
   const settings = project.boqSettings;
 
-  const geom = buildFloorPlanGeometry(project.rooms, wallHeightMm);
+  const resolvedFloors = resolveProjectFloors(project, wallHeightMm);
 
-  const totalFloorAreaSqM = geom.builtUpAreaSqM * numFloors;
-  const totalCarpetAreaSqM = geom.carpetAreaSqM * numFloors;
-  const wallLengthPerFloorM = geom.totalWallLengthM;
-  const openingAreaSqM = geom.openingAreaSqM * numFloors;
-  const netWallAreaSqM = geom.netWallAreaSqM * numFloors;
+  const totalFloorAreaSqM = resolvedFloors.reduce((sum, f) => sum + f.builtUpSqM, 0);
+  const totalCarpetAreaSqM = resolvedFloors.reduce((sum, f) => sum + f.carpetAreaSqM, 0);
+  const wallLengthPerFloorM = resolvedFloors[0]?.wallLengthM ?? 0;
+  const openingAreaSqM = resolvedFloors.reduce((sum, f) => sum + f.openingAreaSqM, 0);
+  const netWallAreaSqM = resolvedFloors.reduce((sum, f) => sum + f.netWallAreaSqM, 0);
 
-  // 1. Concrete (m³): Floor Slabs (exact union built-up) + Columns (all floors + plinth) + Isolated Footings + Staircase Waist Slab
+  // 1. Concrete (m³): Floor Slabs (exact union built-up minus upper-floor stair/lift voids) + Columns (all floors + plinth) + Isolated Footings + Staircase Waist Slab
   const slabVol = totalFloorAreaSqM * slabThickM;
   let colVol = 0;
   let footingVol = 0;
@@ -78,9 +80,9 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
 
   const totalConcreteCuM = slabVol + colVol + footingVol + stairVol;
 
-  // 2. Masonry: Exact per-wall net volume sum (exterior wallExtMm + shared interior wallIntMm);
+  // 2. Masonry: Exact per-wall net volume sum across all floors (exterior wallExtMm + shared interior wallIntMm);
   //    500 clay bricks/m³ or 42 AAC blocks/m³
-  const wallVolumeCuM = geom.netWallVolumeCuM * numFloors;
+  const wallVolumeCuM = resolvedFloors.reduce((sum, f) => sum + f.netWallVolumeCuM, 0);
   const isAac = settings.brickType === 'aac-block';
   const brickCount = Math.round(isAac ? wallVolumeCuM * 42 : wallVolumeCuM * 500);
 
@@ -164,6 +166,31 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
     grandTotal,
     rows,
   };
+}
+
+/**
+ * Aggregates joinery schedule across all floor plans when per-floor plans are
+ * defined, or reads the single canonical floor plan for legacy projects.
+ */
+export function computeProjectJoinerySchedule(project: ProProjectState): JoineryScheduleItem[] {
+  const floorH = project.buildingLevels.floorHeightMm ?? 3000;
+  if (!project.floorPlans || project.floorPlans.length === 0) {
+    return buildJoinerySchedule(buildFloorPlanGeometry(project.rooms ?? [], floorH));
+  }
+
+  const resolvedFloors = resolveProjectFloors(project, floorH);
+  const map = new Map<string, JoineryScheduleItem>();
+  for (const floor of resolvedFloors) {
+    for (const item of buildJoinerySchedule(floor.geom)) {
+      const existing = map.get(item.tag);
+      if (existing) {
+        existing.count += item.count;
+      } else {
+        map.set(item.tag, { ...item });
+      }
+    }
+  }
+  return Array.from(map.values());
 }
 
 /**
@@ -666,8 +693,7 @@ export function buildBoqCsv(
     ])
   );
 
-  const geom = buildFloorPlanGeometry(project.rooms, project.buildingLevels.floorHeightMm || 3000);
-  const joinery = buildJoinerySchedule(geom);
+  const joinery = computeProjectJoinerySchedule(project);
 
   for (const item of joinery) {
     if (item.kind === 'door') {

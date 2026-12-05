@@ -1,4 +1,9 @@
-import { computeBoqTakeoff, printGfcSheet, buildGfcSheetSvg } from '../../utils/proExport';
+import {
+  computeBoqTakeoff,
+  computeProjectJoinerySchedule,
+  printGfcSheet,
+  buildGfcSheetSvg,
+} from '../../utils/proExport';
 import { exportBoqAsCsvAsync } from '../../utils/exportWorkerClient';
 import { escapeXml } from '../../core/svgPrimitives';
 import React, { useId, useState, useMemo } from 'react';
@@ -7,7 +12,6 @@ import { BoqSettings, CadLayerId, ProProjectState } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId } from '../../utils/accentTheme';
 import { formatArea, formatLength, formatVolume } from '../../utils/proUnits';
-import { buildFloorPlanGeometry, buildJoinerySchedule } from '../../utils/floorPlanGeometry';
 
 interface BoqScheduleStudioProps {
   project: ProProjectState;
@@ -60,13 +64,9 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
     });
   }, [takeoff.rows, project.unitSystem]);
 
-  // Joinery list derived from canonical deduplicated floor-plan geometry (matches 3D, DXF & CSV)
+  // Joinery list derived from canonical deduplicated floor-plan geometry across active floors
   const joineryList = useMemo(() => {
-    const geom = buildFloorPlanGeometry(
-      project.rooms,
-      project.buildingLevels.floorHeightMm || 3000
-    );
-    return buildJoinerySchedule(geom).map((item) => ({
+    return computeProjectJoinerySchedule(project).map((item) => ({
       tag: item.tag,
       width: item.widthMm,
       height: item.heightMm,
@@ -74,7 +74,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
       count: item.count,
       desc: item.desc,
     }));
-  }, [project.rooms, project.buildingLevels.floorHeightMm]);
+  }, [project]);
 
   const handlePrintSheet = () => {
     const rowH = 9;

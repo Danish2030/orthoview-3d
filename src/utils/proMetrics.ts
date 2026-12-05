@@ -1,5 +1,25 @@
-import { ProProjectState } from '../types/pro';
-import { buildFloorPlanGeometry } from './floorPlanGeometry';
+import { ProProjectState, ProRoom } from '../types/pro';
+import { buildFloorPlanGeometry, FloorPlanGeometry } from './floorPlanGeometry';
+
+export interface FloorLevelMetrics {
+  id: string;
+  floorIndex: number;
+  label: string;
+  roomCount: number;
+  grossBuiltUpSqM: number;
+  grossCarpetSqM: number;
+  wallFootprintSqM: number;
+  stairVoidSqM: number;
+  liftVoidSqM: number;
+  voidDeductionSqM: number;
+  builtUpSqM: number;
+  carpetAreaSqM: number;
+  wallLengthM: number;
+  netWallAreaSqM: number;
+  netWallVolumeCuM: number;
+  openingAreaSqM: number;
+  geom: FloorPlanGeometry;
+}
 
 export interface UnifiedBuildingMetrics {
   numFloors: number;
@@ -11,6 +31,9 @@ export interface UnifiedBuildingMetrics {
   plinthEnvelopeSqM: number;
   totalCarpetAreaSqM: number;
   totalBuiltUpAreaSqM: number;
+  totalVoidDeductionSqM: number;
+  hasCustomFloorPlans: boolean;
+  floorMetrics: FloorLevelMetrics[];
   overlappingAreaRemovedSqM: number;
   totalWallLengthPerFloorM: number;
   exteriorWallLengthPerFloorM: number;
@@ -49,6 +72,99 @@ const finiteNumber = (val: number | null | undefined, fallback: number): number 
   typeof val === 'number' && Number.isFinite(val) ? val : fallback;
 
 /**
+ * Resolves per-floor geometry and upper-floor stair/lift void deductions.
+ * Single-plan projects without `floorPlans` compute ground geometry once across
+ * all storeys with zero void deductions, preserving legacy v4.1 behavior identically.
+ */
+export function resolveProjectFloors(
+  project: ProProjectState,
+  overrideWallHeightMm?: number
+): FloorLevelMetrics[] {
+  const levels = project.buildingLevels;
+  const rawNumFloors = levels.numFloors ?? 1;
+  const numFloors = Math.max(1, Math.round(finiteNumber(rawNumFloors, 1)));
+  const rawFloorH = overrideWallHeightMm ?? levels.floorHeightMm ?? 3000;
+  const floorH = Math.max(2000, finiteNumber(rawFloorH, 3000));
+
+  const fallbackRooms: ProRoom[] = project.rooms ?? [];
+  const customLevels = project.floorPlans;
+
+  if (!customLevels || customLevels.length === 0) {
+    const geom = buildFloorPlanGeometry(fallbackRooms, floorH);
+    return Array.from({ length: numFloors }, (_, floorIndex) => ({
+      id: `floor-${floorIndex}`,
+      floorIndex,
+      label: floorIndex === 0 ? 'Ground Floor' : `Floor ${floorIndex + 1}`,
+      roomCount: fallbackRooms.length,
+      grossBuiltUpSqM: geom.builtUpAreaSqM,
+      grossCarpetSqM: geom.carpetAreaSqM,
+      wallFootprintSqM: geom.wallFootprintAreaSqM,
+      stairVoidSqM: 0,
+      liftVoidSqM: 0,
+      voidDeductionSqM: 0,
+      builtUpSqM: geom.builtUpAreaSqM,
+      carpetAreaSqM: geom.carpetAreaSqM,
+      wallLengthM: geom.totalWallLengthM,
+      netWallAreaSqM: geom.netWallAreaSqM,
+      netWallVolumeCuM: geom.netWallVolumeCuM,
+      openingAreaSqM: geom.openingAreaSqM,
+      geom,
+    }));
+  }
+
+  let cachedFallbackGeom: FloorPlanGeometry | null = null;
+  const getFallbackGeom = () => {
+    if (!cachedFallbackGeom) {
+      cachedFallbackGeom = buildFloorPlanGeometry(fallbackRooms, floorH);
+    }
+    return cachedFallbackGeom;
+  };
+
+  const results: FloorLevelMetrics[] = [];
+  for (let floorIndex = 0; floorIndex < numFloors; floorIndex++) {
+    const explicit = customLevels.find((f) => f.floorIndex === floorIndex);
+    const floorRooms =
+      explicit?.rooms && explicit.rooms.length > 0 ? explicit.rooms : fallbackRooms;
+    const geom =
+      explicit?.rooms && explicit.rooms.length > 0
+        ? buildFloorPlanGeometry(floorRooms, floorH)
+        : getFallbackGeom();
+
+    // Stairwell & lift cutout deductions apply strictly to upper floors (floorIndex >= 1)
+    const stairVoidSqM =
+      floorIndex >= 1 ? Math.max(0, finiteNumber(explicit?.stairVoidSqM ?? 0, 0)) : 0;
+    const liftVoidSqM =
+      floorIndex >= 1 ? Math.max(0, finiteNumber(explicit?.liftVoidSqM ?? 0, 0)) : 0;
+    const rawVoidSqM = stairVoidSqM + liftVoidSqM;
+    const voidDeductionSqM = Math.min(geom.builtUpAreaSqM, rawVoidSqM);
+
+    const builtUpSqM = Math.max(0, geom.builtUpAreaSqM - voidDeductionSqM);
+    const carpetAreaSqM = Math.max(0, geom.carpetAreaSqM - voidDeductionSqM);
+
+    results.push({
+      id: explicit?.id || `floor-${floorIndex}`,
+      floorIndex,
+      label: explicit?.label || (floorIndex === 0 ? 'Ground Floor' : `Floor ${floorIndex + 1}`),
+      roomCount: floorRooms.length,
+      grossBuiltUpSqM: geom.builtUpAreaSqM,
+      grossCarpetSqM: geom.carpetAreaSqM,
+      wallFootprintSqM: geom.wallFootprintAreaSqM,
+      stairVoidSqM,
+      liftVoidSqM,
+      voidDeductionSqM,
+      builtUpSqM,
+      carpetAreaSqM,
+      wallLengthM: geom.totalWallLengthM,
+      netWallAreaSqM: geom.netWallAreaSqM,
+      netWallVolumeCuM: geom.netWallVolumeCuM,
+      openingAreaSqM: geom.openingAreaSqM,
+      geom,
+    });
+  }
+  return results;
+}
+
+/**
  * Single source of truth for architectural, elevation, site, and KPI metrics across
  * ProDashboard, FloorPlanStudio, ElevationSectionStudio, SitePlanFarStudio, and BoqScheduleStudio.
  *
@@ -82,27 +198,46 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
   }
   const floorH = Math.max(2000, finiteNumber(rawFloorH, 3000));
 
+  const floorMetrics = resolveProjectFloors(project, floorH);
+  const groundFloor = floorMetrics[0];
+  const geom = groundFloor.geom;
   const rooms = project.rooms ?? [];
-  const geom = buildFloorPlanGeometry(rooms, floorH);
 
-  const carpetAreaPerFloorSqM = geom.carpetAreaSqM;
-  const builtUpPerFloorSqM = geom.builtUpAreaSqM;
-  const groundFloorBuiltUpSqM = builtUpPerFloorSqM;
-  const wallFootprintPerFloorSqM = geom.wallFootprintAreaSqM;
+  const carpetAreaPerFloorSqM = groundFloor.carpetAreaSqM;
+  const builtUpPerFloorSqM = groundFloor.builtUpSqM;
+  const groundFloorBuiltUpSqM = groundFloor.builtUpSqM;
+  const wallFootprintPerFloorSqM = groundFloor.wallFootprintSqM;
   const plinthEnvelopeSqM = builtUpPerFloorSqM;
 
-  const minx = geom.minX;
-  const miny = geom.minY;
-  const maxx = geom.maxX;
-  const maxy = geom.maxY;
+  let minx = geom.minX;
+  let miny = geom.minY;
+  let maxx = geom.maxX;
+  let maxy = geom.maxY;
+  let anyFloorHasRooms = rooms.length > 0;
+  for (const fm of floorMetrics) {
+    if (fm.roomCount > 0) {
+      anyFloorHasRooms = true;
+      minx = Math.min(minx, fm.geom.minX);
+      miny = Math.min(miny, fm.geom.minY);
+      maxx = Math.max(maxx, fm.geom.maxX);
+      maxy = Math.max(maxy, fm.geom.maxY);
+    }
+    if (fm.floorIndex >= 1 && fm.stairVoidSqM + fm.liftVoidSqM > fm.grossCarpetSqM) {
+      validationWarnings.push(
+        `${fm.label} stair/lift void exceeds clear interior floor area; net floor area clamped to 0.`
+      );
+    }
+  }
 
-  const drawnSpanW = rooms.length > 0 ? Math.max(0, maxx - minx) : 0;
-  const drawnSpanD = rooms.length > 0 ? Math.max(0, maxy - miny) : 0;
+  const drawnSpanW = anyFloorHasRooms ? Math.max(0, maxx - minx) : 0;
+  const drawnSpanD = anyFloorHasRooms ? Math.max(0, maxy - miny) : 0;
   const totalWidthMm = Math.max(1000, maxx - minx);
   const totalDepthMm = Math.max(1000, maxy - miny);
 
-  const totalCarpetAreaSqM = carpetAreaPerFloorSqM * numFloors;
-  const totalBuiltUpAreaSqM = builtUpPerFloorSqM * numFloors;
+  const totalCarpetAreaSqM = floorMetrics.reduce((sum, f) => sum + f.carpetAreaSqM, 0);
+  const totalBuiltUpAreaSqM = floorMetrics.reduce((sum, f) => sum + f.builtUpSqM, 0);
+  const totalVoidDeductionSqM = floorMetrics.reduce((sum, f) => sum + f.voidDeductionSqM, 0);
+  const hasCustomFloorPlans = Boolean(project.floorPlans && project.floorPlans.length > 0);
 
   const rawPlinth = levels.plinthHeightMm ?? 600;
   if (!Number.isFinite(rawPlinth) || rawPlinth < 0) {
@@ -221,7 +356,7 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
 
   return {
     numFloors,
-    roomCount: rooms.length,
+    roomCount: groundFloor.roomCount,
     carpetAreaPerFloorSqM,
     builtUpPerFloorSqM,
     groundFloorBuiltUpSqM,
@@ -229,6 +364,9 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
     plinthEnvelopeSqM,
     totalCarpetAreaSqM,
     totalBuiltUpAreaSqM,
+    totalVoidDeductionSqM,
+    hasCustomFloorPlans,
+    floorMetrics,
     overlappingAreaRemovedSqM: geom.overlappingAreaRemovedSqM,
     totalWallLengthPerFloorM: geom.totalWallLengthM,
     exteriorWallLengthPerFloorM: geom.exteriorWallLengthM,
