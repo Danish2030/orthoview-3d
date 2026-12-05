@@ -28,7 +28,6 @@ export interface UnifiedBuildingMetrics {
   builtUpPerFloorSqM: number;
   groundFloorBuiltUpSqM: number;
   wallFootprintPerFloorSqM: number;
-  plinthEnvelopeSqM: number;
   totalCarpetAreaSqM: number;
   totalBuiltUpAreaSqM: number;
   totalVoidDeductionSqM: number;
@@ -207,7 +206,6 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
   const builtUpPerFloorSqM = groundFloor.builtUpSqM;
   const groundFloorBuiltUpSqM = groundFloor.builtUpSqM;
   const wallFootprintPerFloorSqM = groundFloor.wallFootprintSqM;
-  const plinthEnvelopeSqM = builtUpPerFloorSqM;
 
   let minx = geom.minX;
   let miny = geom.minY;
@@ -361,7 +359,6 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
     builtUpPerFloorSqM,
     groundFloorBuiltUpSqM,
     wallFootprintPerFloorSqM,
-    plinthEnvelopeSqM,
     totalCarpetAreaSqM,
     totalBuiltUpAreaSqM,
     totalVoidDeductionSqM,

@@ -92,7 +92,8 @@ describe('Phase B: floorPlanGeometry — polygon areas, shared walls, openings &
     const metrics = computeBuildingMetrics(makeProjectWithRooms([lRoom]));
     expect(metrics.builtUpPerFloorSqM).toBeCloseTo(24.0, 6);
     expect(metrics.carpetAreaPerFloorSqM).toBeCloseTo(19.1516, 6);
-    expect(metrics.plinthEnvelopeSqM).toBeCloseTo(24.0, 6);
+    expect(metrics.groundFloorBuiltUpSqM).toBeCloseTo(24.0, 6);
+    expect('plinthEnvelopeSqM' in metrics).toBe(false);
   });
 
   it('deduplicates a shared wall between two adjacent rooms with zero double-counting', () => {
