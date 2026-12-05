@@ -109,6 +109,10 @@ export interface FloorPlanGeometry {
   carpetAreaSqM: number;
   wallFootprintAreaMm2: number;
   wallFootprintAreaSqM: number;
+  exteriorWallFootprintAreaMm2: number;
+  exteriorWallFootprintAreaSqM: number;
+  interiorWallFootprintAreaMm2: number;
+  interiorWallFootprintAreaSqM: number;
   rawRoomAreaSumSqM: number;
   overlappingAreaRemovedSqM: number;
   walls: CanonicalWall[];
@@ -439,7 +443,14 @@ export function buildWall3DSegments(
       const jambW = Math.min(42, (op.end - op.start) * 0.12);
       const inset = 1;
 
-      pushBox('frame', op.start + inset, op.start + jambW, sillY + inset, headY - inset, frameDepth);
+      pushBox(
+        'frame',
+        op.start + inset,
+        op.start + jambW,
+        sillY + inset,
+        headY - inset,
+        frameDepth
+      );
       pushBox('frame', op.end - jambW, op.end - inset, sillY + inset, headY - inset, frameDepth);
       pushBox(
         'frame',
@@ -508,10 +519,7 @@ export function buildJoinerySchedule(geometry: FloorPlanGeometry): JoinerySchedu
   }
 
   const items = Array.from(map.values());
-  return [
-    ...items.filter((i) => i.kind === 'door'),
-    ...items.filter((i) => i.kind === 'window'),
-  ];
+  return [...items.filter((i) => i.kind === 'door'), ...items.filter((i) => i.kind === 'window')];
 }
 
 /**
@@ -534,6 +542,10 @@ export function buildFloorPlanGeometry(
       carpetAreaSqM: 0,
       wallFootprintAreaMm2: 0,
       wallFootprintAreaSqM: 0,
+      exteriorWallFootprintAreaMm2: 0,
+      exteriorWallFootprintAreaSqM: 0,
+      interiorWallFootprintAreaMm2: 0,
+      interiorWallFootprintAreaSqM: 0,
       rawRoomAreaSumSqM: 0,
       overlappingAreaRemovedSqM: 0,
       walls: [],
@@ -1073,6 +1085,8 @@ export function buildFloorPlanGeometry(
   const roomCentroidXSum = new Array<number>(rooms.length).fill(0);
   const roomCentroidYSum = new Array<number>(rooms.length).fill(0);
   let wallFootprintAreaMm2 = 0;
+  let exteriorWallFootprintAreaMm2 = 0;
+  let interiorWallFootprintAreaMm2 = 0;
 
   for (let iy = 0; iy < fineYs.length - 1; iy++) {
     const cy = (fineYs[iy] + fineYs[iy + 1]) * 0.5;
@@ -1091,11 +1105,23 @@ export function buildFloorPlanGeometry(
       }
       if (owner < 0) continue;
 
-      const coveredByWall = trimmedWalls.some(
-        (w) => cx >= w.x0 - EPS && cx <= w.x1 + EPS && cy >= w.y0 - EPS && cy <= w.y1 + EPS
-      );
-      if (coveredByWall) {
+      let hitExtWall = false;
+      let hitIntWall = false;
+      for (const w of trimmedWalls) {
+        if (cx >= w.x0 - EPS && cx <= w.x1 + EPS && cy >= w.y0 - EPS && cy <= w.y1 + EPS) {
+          if (w.kind === 'exterior') {
+            hitExtWall = true;
+            break;
+          }
+          hitIntWall = true;
+        }
+      }
+      if (hitExtWall) {
         wallFootprintAreaMm2 += cellArea;
+        exteriorWallFootprintAreaMm2 += cellArea;
+      } else if (hitIntWall) {
+        wallFootprintAreaMm2 += cellArea;
+        interiorWallFootprintAreaMm2 += cellArea;
       } else {
         roomCarpetMm2[owner] += cellArea;
         roomCentroidXSum[owner] += cx * cellArea;
@@ -1133,6 +1159,10 @@ export function buildFloorPlanGeometry(
     carpetAreaSqM: carpetAreaMm2 / 1_000_000,
     wallFootprintAreaMm2,
     wallFootprintAreaSqM: wallFootprintAreaMm2 / 1_000_000,
+    exteriorWallFootprintAreaMm2,
+    exteriorWallFootprintAreaSqM: exteriorWallFootprintAreaMm2 / 1_000_000,
+    interiorWallFootprintAreaMm2,
+    interiorWallFootprintAreaSqM: interiorWallFootprintAreaMm2 / 1_000_000,
     rawRoomAreaSumSqM,
     overlappingAreaRemovedSqM,
     walls: trimmedWalls,

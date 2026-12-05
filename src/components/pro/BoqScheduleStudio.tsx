@@ -12,6 +12,8 @@ import { BoqSettings, CadLayerId, ProProjectState } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId } from '../../utils/accentTheme';
 import { formatArea, formatLength, formatVolume } from '../../utils/proUnits';
+import { computeBuildingMetrics } from '../../utils/proMetrics';
+import { FormulaTooltip } from './FormulaTooltip';
 
 interface BoqScheduleStudioProps {
   project: ProProjectState;
@@ -38,6 +40,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
   };
 
   // Automated Construction Quantity Takeoff Calculations (Single source of truth)
+  const metrics = useMemo(() => computeBuildingMetrics(project), [project]);
   const takeoff = useMemo(() => computeBoqTakeoff(project), [project]);
 
   // Unit-converted BOQ display rows for seamless Metric / Imperial presentation
@@ -224,6 +227,39 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                   <p className="text-xs opacity-60">
                     Computed live from active architectural &amp; structural model
                   </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] opacity-80">
+                    <span className="inline-flex items-center gap-1">
+                      Net clear floor area:{' '}
+                      <strong className="font-cad-mono tabular-nums">
+                        {formatArea(metrics.totalNetClearFloorAreaSqM, project.unitSystem)}
+                      </strong>
+                      <FormulaTooltip
+                        metric="Net clear floor area"
+                        formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids (tiles and ceiling plaster basis)."
+                      />
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      RERA-style carpet area (clear area + internal partition footprint):{' '}
+                      <strong className="font-cad-mono tabular-nums">
+                        {formatArea(metrics.totalReraCarpetAreaSqM, project.unitSystem)}
+                      </strong>
+                      <FormulaTooltip
+                        metric="RERA-style carpet area"
+                        formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+                      />
+                      <span className="opacity-65">(Estimate for non-apartment buildings)</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      Built-up area:{' '}
+                      <strong className="font-cad-mono tabular-nums">
+                        {formatArea(metrics.totalBuiltUpAreaSqM, project.unitSystem)}
+                      </strong>
+                      <FormulaTooltip
+                        metric="Built-up area"
+                        formula="Sum across floors of rectilinear room-union Shoelace areas minus upper-floor stair/lift voids."
+                      />
+                    </span>
+                  </div>
                 </div>
                 <div className="text-right">
                   <span className="text-[11px] opacity-60 block">Estimated Budget</span>

@@ -14,6 +14,7 @@ import { ThemeMode } from '../../types';
 import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { formatArea, formatLength, formatPlotArea } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
+import { FormulaTooltip } from './FormulaTooltip';
 
 interface SitePlanFarStudioProps {
   project: ProProjectState;
@@ -827,7 +828,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="opacity-75">Drawn Ground Coverage:</span>
+                <span className="opacity-75 inline-flex items-center gap-1">
+                  Drawn Ground Coverage:
+                  <FormulaTooltip
+                    metric="Ground coverage"
+                    formula="(Ground-Floor Built-Up Footprint divided by Plot Area) times 100%."
+                  />
+                </span>
                 <span
                   className={`font-cad-mono font-bold tabular-nums ${calc.coverageCompliant ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
                 >
@@ -836,11 +843,44 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="opacity-75">Drawn Built-Up ({metrics.numFloors}F):</span>
+                <span className="opacity-75 inline-flex items-center gap-1">
+                  Drawn Built-Up ({metrics.numFloors}F):
+                  <FormulaTooltip
+                    metric="Built-up area"
+                    formula="Sum across floors of rectilinear room-union Shoelace areas minus upper-floor stair/lift voids."
+                  />
+                </span>
                 <span className="font-cad-mono font-bold tabular-nums">
                   {formatArea(calc.actualBuiltUpSqM, project.unitSystem)}
                 </span>
               </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="opacity-75 inline-flex items-center gap-1">
+                  Net clear floor area:
+                  <FormulaTooltip
+                    metric="Net clear floor area"
+                    formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
+                  />
+                </span>
+                <span className="font-cad-mono font-bold tabular-nums">
+                  {formatArea(metrics.totalNetClearFloorAreaSqM, project.unitSystem)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="opacity-75 inline-flex items-center gap-1">
+                  RERA-style carpet area (clear area + internal partition footprint):
+                  <FormulaTooltip
+                    metric="RERA-style carpet area"
+                    formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+                  />
+                </span>
+                <span className="font-cad-mono font-bold tabular-nums shrink-0">
+                  {formatArea(metrics.totalReraCarpetAreaSqM, project.unitSystem)}
+                </span>
+              </div>
+              <p className="text-[10px] opacity-60 leading-snug">
+                RERA-style carpet area is an estimate for non-apartment buildings.
+              </p>
               <div className="flex items-center justify-between">
                 <span className="opacity-75">Setback Fit Check:</span>
                 <span
@@ -850,7 +890,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 </span>
               </div>
               <div className="flex items-center justify-between pt-1 border-t border-current/10 font-bold">
-                <span>Drawn FAR:</span>
+                <span className="inline-flex items-center gap-1">
+                  Drawn FAR:
+                  <FormulaTooltip
+                    metric="FAR"
+                    formula="Total Drawn Built-Up Area (all floors minus upper-floor stair/lift voids) divided by Plot Area."
+                  />
+                </span>
                 <span
                   className={`font-cad-mono tabular-nums ${calc.farCompliant ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
                 >

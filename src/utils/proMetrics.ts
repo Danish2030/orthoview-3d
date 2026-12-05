@@ -9,11 +9,15 @@ export interface FloorLevelMetrics {
   grossBuiltUpSqM: number;
   grossCarpetSqM: number;
   wallFootprintSqM: number;
+  exteriorWallFootprintSqM: number;
+  interiorWallFootprintSqM: number;
   stairVoidSqM: number;
   liftVoidSqM: number;
   voidDeductionSqM: number;
   builtUpSqM: number;
   carpetAreaSqM: number;
+  netClearFloorAreaSqM: number;
+  reraCarpetAreaSqM: number;
   wallLengthM: number;
   netWallAreaSqM: number;
   netWallVolumeCuM: number;
@@ -25,11 +29,19 @@ export interface UnifiedBuildingMetrics {
   numFloors: number;
   roomCount: number;
   carpetAreaPerFloorSqM: number;
+  netClearFloorAreaPerFloorSqM: number;
+  reraCarpetAreaPerFloorSqM: number;
   builtUpPerFloorSqM: number;
   groundFloorBuiltUpSqM: number;
   wallFootprintPerFloorSqM: number;
+  exteriorWallFootprintPerFloorSqM: number;
+  interiorWallFootprintPerFloorSqM: number;
   totalCarpetAreaSqM: number;
+  totalNetClearFloorAreaSqM: number;
+  totalReraCarpetAreaSqM: number;
   totalBuiltUpAreaSqM: number;
+  totalExteriorWallFootprintSqM: number;
+  totalInteriorWallFootprintSqM: number;
   totalVoidDeductionSqM: number;
   hasCustomFloorPlans: boolean;
   floorMetrics: FloorLevelMetrics[];
@@ -90,6 +102,7 @@ export function resolveProjectFloors(
 
   if (!customLevels || customLevels.length === 0) {
     const geom = buildFloorPlanGeometry(fallbackRooms, floorH);
+    const reraCarpetAreaSqM = geom.carpetAreaSqM + geom.interiorWallFootprintAreaSqM;
     return Array.from({ length: numFloors }, (_, floorIndex) => ({
       id: `floor-${floorIndex}`,
       floorIndex,
@@ -98,11 +111,15 @@ export function resolveProjectFloors(
       grossBuiltUpSqM: geom.builtUpAreaSqM,
       grossCarpetSqM: geom.carpetAreaSqM,
       wallFootprintSqM: geom.wallFootprintAreaSqM,
+      exteriorWallFootprintSqM: geom.exteriorWallFootprintAreaSqM,
+      interiorWallFootprintSqM: geom.interiorWallFootprintAreaSqM,
       stairVoidSqM: 0,
       liftVoidSqM: 0,
       voidDeductionSqM: 0,
       builtUpSqM: geom.builtUpAreaSqM,
       carpetAreaSqM: geom.carpetAreaSqM,
+      netClearFloorAreaSqM: geom.carpetAreaSqM,
+      reraCarpetAreaSqM,
       wallLengthM: geom.totalWallLengthM,
       netWallAreaSqM: geom.netWallAreaSqM,
       netWallVolumeCuM: geom.netWallVolumeCuM,
@@ -137,8 +154,27 @@ export function resolveProjectFloors(
     const rawVoidSqM = stairVoidSqM + liftVoidSqM;
     const voidDeductionSqM = Math.min(geom.builtUpAreaSqM, rawVoidSqM);
 
+    const voidFromClear = Math.min(geom.carpetAreaSqM, voidDeductionSqM);
+    const carpetAreaSqM = Math.max(0, geom.carpetAreaSqM - voidFromClear);
+    const netClearFloorAreaSqM = carpetAreaSqM;
+
+    const remVoidAfterClear = Math.max(0, voidDeductionSqM - voidFromClear);
+    const voidFromIntWall = Math.min(geom.interiorWallFootprintAreaSqM, remVoidAfterClear);
+    const interiorWallFootprintSqM = Math.max(
+      0,
+      geom.interiorWallFootprintAreaSqM - voidFromIntWall
+    );
+
+    const remVoidAfterInt = Math.max(0, remVoidAfterClear - voidFromIntWall);
+    const voidFromExtWall = Math.min(geom.exteriorWallFootprintAreaSqM, remVoidAfterInt);
+    const exteriorWallFootprintSqM = Math.max(
+      0,
+      geom.exteriorWallFootprintAreaSqM - voidFromExtWall
+    );
+
+    const wallFootprintSqM = interiorWallFootprintSqM + exteriorWallFootprintSqM;
     const builtUpSqM = Math.max(0, geom.builtUpAreaSqM - voidDeductionSqM);
-    const carpetAreaSqM = Math.max(0, geom.carpetAreaSqM - voidDeductionSqM);
+    const reraCarpetAreaSqM = netClearFloorAreaSqM + interiorWallFootprintSqM;
 
     results.push({
       id: explicit?.id || `floor-${floorIndex}`,
@@ -147,12 +183,16 @@ export function resolveProjectFloors(
       roomCount: floorRooms.length,
       grossBuiltUpSqM: geom.builtUpAreaSqM,
       grossCarpetSqM: geom.carpetAreaSqM,
-      wallFootprintSqM: geom.wallFootprintAreaSqM,
+      wallFootprintSqM,
+      exteriorWallFootprintSqM,
+      interiorWallFootprintSqM,
       stairVoidSqM,
       liftVoidSqM,
       voidDeductionSqM,
       builtUpSqM,
       carpetAreaSqM,
+      netClearFloorAreaSqM,
+      reraCarpetAreaSqM,
       wallLengthM: geom.totalWallLengthM,
       netWallAreaSqM: geom.netWallAreaSqM,
       netWallVolumeCuM: geom.netWallVolumeCuM,
@@ -170,10 +210,12 @@ export function resolveProjectFloors(
  * Area Formulas (documented in `docs/geometry-formulas.md`):
  * - Built-Up Area (per floor) = Shoelace area of exact rectilinear polygon union of all rooms
  *   (overlapping regions counted once; L-shaped/non-rectangular polygons handled accurately).
- * - Wall Footprint Area (per floor) = Sum of pairwise-disjoint canonical exterior & shared interior wall footprints.
- * - Carpet Area (per floor) = Built-Up Area - Wall Footprint Area (sum of clear interior room areas).
+ * - Wall Footprint Area (per floor) = Exterior Wall Footprint + Interior Partition Wall Footprint.
+ * - Net Clear Floor Area (per floor) = Built-Up Area - Total Wall Footprint Area - Void Deductions.
+ * - RERA-Style Carpet Area (per floor, estimate for non-apartment buildings) =
+ *   Net Clear Floor Area + Interior Partition Wall Footprint (= Built-Up Area - Exterior Wall Footprint).
  * - Drawn Ground Coverage % = (Ground-Floor Built-Up Footprint / Plot Area) * 100.
- * - Drawn FAR = actualPlanFar = Total Drawn Built-Up Area (all floors) / Plot Area.
+ * - Drawn FAR = actualPlanFar = Total Drawn Built-Up Area (all floors minus upper voids) / Plot Area.
  * - Allowable Envelope FAR = (Buildable Setback Envelope Area * proposedFloors) / Plot Area.
  */
 export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildingMetrics {
@@ -203,9 +245,13 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
   const rooms = project.rooms ?? [];
 
   const carpetAreaPerFloorSqM = groundFloor.carpetAreaSqM;
+  const netClearFloorAreaPerFloorSqM = groundFloor.netClearFloorAreaSqM;
+  const reraCarpetAreaPerFloorSqM = groundFloor.reraCarpetAreaSqM;
   const builtUpPerFloorSqM = groundFloor.builtUpSqM;
   const groundFloorBuiltUpSqM = groundFloor.builtUpSqM;
   const wallFootprintPerFloorSqM = groundFloor.wallFootprintSqM;
+  const exteriorWallFootprintPerFloorSqM = groundFloor.exteriorWallFootprintSqM;
+  const interiorWallFootprintPerFloorSqM = groundFloor.interiorWallFootprintSqM;
 
   let minx = geom.minX;
   let miny = geom.minY;
@@ -233,6 +279,16 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
   const totalDepthMm = Math.max(1000, maxy - miny);
 
   const totalCarpetAreaSqM = floorMetrics.reduce((sum, f) => sum + f.carpetAreaSqM, 0);
+  const totalNetClearFloorAreaSqM = totalCarpetAreaSqM;
+  const totalReraCarpetAreaSqM = floorMetrics.reduce((sum, f) => sum + f.reraCarpetAreaSqM, 0);
+  const totalExteriorWallFootprintSqM = floorMetrics.reduce(
+    (sum, f) => sum + f.exteriorWallFootprintSqM,
+    0
+  );
+  const totalInteriorWallFootprintSqM = floorMetrics.reduce(
+    (sum, f) => sum + f.interiorWallFootprintSqM,
+    0
+  );
   const totalBuiltUpAreaSqM = floorMetrics.reduce((sum, f) => sum + f.builtUpSqM, 0);
   const totalVoidDeductionSqM = floorMetrics.reduce((sum, f) => sum + f.voidDeductionSqM, 0);
   const hasCustomFloorPlans = Boolean(project.floorPlans && project.floorPlans.length > 0);
@@ -356,11 +412,19 @@ export function computeBuildingMetrics(project: ProProjectState): UnifiedBuildin
     numFloors,
     roomCount: groundFloor.roomCount,
     carpetAreaPerFloorSqM,
+    netClearFloorAreaPerFloorSqM,
+    reraCarpetAreaPerFloorSqM,
     builtUpPerFloorSqM,
     groundFloorBuiltUpSqM,
     wallFootprintPerFloorSqM,
+    exteriorWallFootprintPerFloorSqM,
+    interiorWallFootprintPerFloorSqM,
     totalCarpetAreaSqM,
+    totalNetClearFloorAreaSqM,
+    totalReraCarpetAreaSqM,
     totalBuiltUpAreaSqM,
+    totalExteriorWallFootprintSqM,
+    totalInteriorWallFootprintSqM,
     totalVoidDeductionSqM,
     hasCustomFloorPlans,
     floorMetrics,

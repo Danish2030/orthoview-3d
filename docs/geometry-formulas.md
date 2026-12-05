@@ -56,6 +56,7 @@ Every elementary grid edge separating cell owner $a$ from cell owner $b$ ($a \ne
 Collinear contiguous edges with matching `(orientation, kind, thickness, inwardNormal)` are merged into maximal wall bands. Reflex $90^\circ$ exterior corners are closed on horizontal exterior walls when the corner square lies inside occupied building space.
 
 To guarantee **pairwise-disjoint wall boxes** (zero overlapping corner masonry and zero 3D z-fighting), candidate wall boxes are trimmed in strict 4-tier priority order using 1D interval subtraction:
+
 1. Exterior horizontal walls
 2. Exterior vertical walls (trimmed against Tier 1)
 3. Interior horizontal walls (trimmed against Tiers 1–2)
@@ -63,22 +64,32 @@ To guarantee **pairwise-disjoint wall boxes** (zero overlapping corner masonry a
 
 ---
 
-## 4. Carpet Area vs. Built-Up Area
+## 4. Net Clear Floor Area, RERA-Style Carpet Area & Built-Up Area
 
 Using the refined grid combining all room polygon vertices and all canonical wall footprint boxes:
 
-- Every occupied cell is classified as either **Wall Footprint** (covered by a canonical wall box) or **Clear Carpet** (interior usable floor space belonging to its owning room $r$).
-- This enforces the exact architectural conservation identity:
+- Every occupied cell is classified into one of three pairwise-disjoint buckets:
+  1. **Exterior Wall Footprint** (`w.kind === 'exterior'`)
+  2. **Interior Partition Wall Footprint** (`w.kind === 'interior'`)
+  3. **Net Clear Floor Area** (`carpetArea`, interior usable floor space inside all wall faces belonging to its owning room $r$)
+- When upper-floor stair or lift voids (`voidDeductionSqM`) are specified on floors with `floorIndex >= 1`, deductions are subtracted from net clear floor area first (and, if an unphysically large void exceeds clear floor area, cascaded into interior partitions and exterior walls), preserving exact conservation on every floor:
 
-$$A_{\text{built-up, floor}} = A_{\text{carpet, floor}} + A_{\text{wall-footprint, floor}}$$
+$$A_{\text{built-up}, f} = A_{\text{net clear}, f} + A_{\text{int-wall}, f} + A_{\text{ext-wall}, f}$$
 
 where:
 
-$$A_{\text{carpet, floor}} = \sum_{r} A_{\text{carpet}}(r), \qquad A_{\text{wall-footprint, floor}} = \frac{1}{10^6} \sum_{w} L_w \cdot t_w$$
+$$A_{\text{net clear, gross}} = \sum_{r} A_{\text{carpet}}(r), \qquad A_{\text{wall-footprint, gross}} = A_{\text{ext-wall}} + A_{\text{int-wall}} = \frac{1}{10^6} \sum_{w} L_w \cdot t_w$$
+
+- **Net Clear Floor Area (`netClearFloorAreaSqM` / `carpetAreaSqM`):** Clear usable area inside room wall faces (minus upper-floor voids). Flooring tile quantities and internal ceiling plastering soffit areas in `computeBoqTakeoff()` use `totalNetClearFloorAreaSqM` (`totalCarpetAreaSqM`).
+- **RERA-Style Carpet Area (`reraCarpetAreaSqM`, Estimate for Non-Apartment Buildings):**
+
+$$A_{\text{RERA-carpet}, f} = A_{\text{net clear}, f} + A_{\text{int-wall}, f} = A_{\text{built-up}, f} - A_{\text{ext-wall}, f}$$
+
+> **Basis & Scope Note:** Section 2(k) of the Real Estate (Regulation and Development) Act, 2016 (RERA, India) defines apartment "carpet area" as _"the net usable floor area of an apartment, excluding the area covered by the external walls, areas under services shafts, exclusive balcony or verandah area and exclusive open terrace area, but includes the area covered by the internal partition walls of the apartment"_ (statutory wording checked via secondary legal search summaries; primary IndiaCode/Gazette text was not directly opened). Because detached houses, villas, shops, and commercial buildings do not fall uniformly under statutory apartment sale rules, VectorDesk displays both **Net clear floor area** and **RERA-style carpet area (clear area + internal partition footprint)**, clearly labelled as an estimate for non-apartment buildings.
 
 - For a single rectangular room of width $W$, depth $D$, and exterior wall thickness $t_{\text{ext}}$:
-  $$A_{\text{carpet}} = \frac{(W - 2 t_{\text{ext}})(D - 2 t_{\text{ext}})}{10^6}$$
-- For two adjacent rooms sharing an interior partition of thickness $t_{\text{int}}$, each room only loses $t_{\text{int}} / 2$ along the shared edge (not $t_{\text{ext}}$).
+  $$A_{\text{net clear}} = A_{\text{RERA-carpet}} = \frac{(W - 2 t_{\text{ext}})(D - 2 t_{\text{ext}})}{10^6}$$
+- For two adjacent rooms sharing an interior partition of thickness $t_{\text{int}}$, each room loses $t_{\text{int}} / 2$ in **Net clear floor area**, while the shared partition footprint ($L \cdot t_{\text{int}}$) is included inside **RERA-style carpet area**.
 
 ---
 
@@ -94,6 +105,7 @@ For each canonical wall $w$ with trimmed length $L_w$ (`mm`), thickness $t_w$ (`
 - **Net Masonry Volume:** $V_{\text{wall}, w} = A_{\text{net}, w} \cdot (t_w / 1000) \quad (\text{m}^3)$
 
 Total multi-floor BOQ quantities (`computeBoqTakeoff`):
+
 - **Slab Concrete Volume:** $V_{\text{slab}} = A_{\text{built-up, floor}} \cdot N_{\text{floors}} \cdot t_{\text{slab}}$
 - **Bricks / AAC Blocks:** $\text{round}(V_{\text{wall, total}} \times 500)$ for clay bricks or $\text{round}(V_{\text{wall, total}} \times 42)$ for AAC blocks
 - **Plastering Area:** $2 \cdot A_{\text{net, total}} + A_{\text{carpet, total}}$ (both wall faces + clear ceiling soffit)
@@ -104,6 +116,7 @@ Total multi-floor BOQ quantities (`computeBoqTakeoff`):
 ## 6. 3D Wall Segmentation Around Openings (Zero Z-Fighting)
 
 Rather than performing runtime CSG mesh booleans (`three-bvh-csg`), `buildWall3DSegments()` analytically decomposes each wall into strictly non-overlapping `BoxGeometry` primitives:
+
 - **Piers:** full-height $[0, H]$ solid wall boxes spanning intervals between openings.
 - **Sill walls:** $[0, \text{sillMm}]$ solid boxes directly beneath windows.
 - **Lintel walls:** $[\text{sillMm} + \text{heightMm}, H]$ solid boxes directly above doors and windows.
@@ -116,6 +129,7 @@ Floor slabs are emitted from merged disjoint occupied grid strips (`FloorSlabTil
 ## 7. Site Plan & FAR Formulas
 
 - **Plot Area:** $A_{\text{plot}} = (W_{\text{plot}} \cdot D_{\text{plot}}) / 10^6\text{ m}^2$
-- **Actual Plan FAR:** $\text{FAR}_{\text{actual}} = (A_{\text{built-up, floor}} \cdot N_{\text{proposed}}) / A_{\text{plot}}$
-- **Max Allowable Buildable FAR:** $\text{FAR}_{\text{max-envelope}} = (A_{\text{buildable}} \cdot N_{\text{proposed}}) / A_{\text{plot}}$
+- **Drawn Ground Coverage (%):** $\text{Coverage}_{\text{drawn}} = (A_{\text{built-up, ground}} / A_{\text{plot}}) \times 100$ (uses drawn ground-floor footprint; upper-floor voids do not reduce ground coverage)
+- **Drawn FAR (`achievedFar` / `actualPlanFar`):** $\text{FAR}_{\text{drawn}} = \left(\sum_{f=0}^{N_{\text{floors}}-1} A_{\text{built-up}, f}\right) / A_{\text{plot}}$ (uses drawn multi-floor built-up area after upper-floor stair/lift void deductions)
+- **Allowable Envelope FAR:** $\text{FAR}_{\text{max-envelope}} = (A_{\text{buildable}} \cdot N_{\text{proposed}}) / A_{\text{plot}}$
 - **Cents Conversion:** $\text{Cents} = A_{\text{plot}} / 40.468564$

@@ -152,7 +152,22 @@ describe('Phase B: floorPlanGeometry — polygon areas, shared walls, openings &
     expect(geom.interiorWallLengthM).toBeCloseTo(2.54, 6);
     expect(geom.totalWallLengthM).toBeCloseTo(23.62, 6);
     expect(geom.wallFootprintAreaSqM).toBeCloseTo(5.1405, 6);
+    expect(geom.exteriorWallFootprintAreaSqM).toBeCloseTo(4.8484, 6);
+    expect(geom.interiorWallFootprintAreaSqM).toBeCloseTo(0.2921, 6);
     expect(geom.carpetAreaSqM).toBeCloseTo(18.8595, 6);
+
+    const adjMetrics = computeBuildingMetrics(makeProjectWithRooms([roomA, roomB], 3000));
+    expect(adjMetrics.netClearFloorAreaPerFloorSqM).toBeCloseTo(18.8595, 6);
+    expect(adjMetrics.interiorWallFootprintPerFloorSqM).toBeCloseTo(0.2921, 6);
+    expect(adjMetrics.exteriorWallFootprintPerFloorSqM).toBeCloseTo(4.8484, 6);
+    expect(adjMetrics.reraCarpetAreaPerFloorSqM).toBeCloseTo(19.1516, 6);
+    expect(adjMetrics.reraCarpetAreaPerFloorSqM).toBeCloseTo(
+      adjMetrics.netClearFloorAreaPerFloorSqM + adjMetrics.interiorWallFootprintPerFloorSqM,
+      6
+    );
+    expect(
+      adjMetrics.reraCarpetAreaPerFloorSqM + adjMetrics.exteriorWallFootprintPerFloorSqM
+    ).toBeCloseTo(adjMetrics.builtUpPerFloorSqM, 6);
     expect(geom.roomMetricsById.get('adj-a')?.carpetAreaSqM).toBeCloseTo(9.42975, 6);
     expect(geom.roomMetricsById.get('adj-b')?.carpetAreaSqM).toBeCloseTo(9.42975, 6);
     expect(geom.netWallAreaSqM).toBeCloseTo(70.86, 6);
@@ -675,5 +690,73 @@ describe('Phase B: floorPlanGeometry — polygon areas, shared walls, openings &
     const joinery = computeProjectJoinerySchedule(project);
     expect(joinery.find((j) => j.tag === 'D1')?.count).toBe(2);
     expect(joinery.find((j) => j.tag === 'W1')?.count).toBe(2);
+  });
+
+  it('maintains net clear + internal partition = RERA-style carpet and RERA-style carpet + exterior wall = built-up across voids and presets', () => {
+    const gfRooms: ProRoom[] = [
+      {
+        id: 'c-gf-a',
+        name: 'Hall A',
+        x: 0,
+        y: 0,
+        width: 5000,
+        depth: 4000,
+        wallExtMm: 230,
+        wallIntMm: 115,
+        doors: [],
+        windows: [],
+      },
+      {
+        id: 'c-gf-b',
+        name: 'Hall B',
+        x: 5000,
+        y: 0,
+        width: 5000,
+        depth: 4000,
+        wallExtMm: 230,
+        wallIntMm: 115,
+        doors: [],
+        windows: [],
+      },
+    ];
+
+    const project: ProProjectState = {
+      ...DEFAULT_PRO_PROJECT,
+      buildingLevels: {
+        ...DEFAULT_PRO_PROJECT.buildingLevels,
+        numFloors: 2,
+        floorHeightMm: 3000,
+      },
+      rooms: gfRooms,
+      floorPlans: [
+        { id: 'floor-0', floorIndex: 0, label: 'Ground Floor', rooms: gfRooms },
+        {
+          id: 'floor-1',
+          floorIndex: 1,
+          label: 'First Floor',
+          rooms: gfRooms,
+          stairVoidSqM: 5.0,
+          liftVoidSqM: 2.0,
+        },
+      ],
+    };
+
+    const m = computeBuildingMetrics(project);
+    for (const fm of m.floorMetrics) {
+      expect(fm.netClearFloorAreaSqM).toBeCloseTo(fm.carpetAreaSqM, 6);
+      expect(fm.reraCarpetAreaSqM).toBeCloseTo(
+        fm.netClearFloorAreaSqM + fm.interiorWallFootprintSqM,
+        6
+      );
+      expect(fm.reraCarpetAreaSqM + fm.exteriorWallFootprintSqM).toBeCloseTo(fm.builtUpSqM, 6);
+    }
+    expect(m.totalReraCarpetAreaSqM).toBeCloseTo(
+      m.totalNetClearFloorAreaSqM + m.totalInteriorWallFootprintSqM,
+      6
+    );
+    expect(m.totalReraCarpetAreaSqM + m.totalExteriorWallFootprintSqM).toBeCloseTo(
+      m.totalBuiltUpAreaSqM,
+      6
+    );
   });
 });

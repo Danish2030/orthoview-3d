@@ -16,6 +16,7 @@ import {
   Edit2,
   Check,
 } from 'lucide-react';
+import { FormulaTooltip } from './FormulaTooltip';
 import { ProModuleId, ProProjectState } from '../../types/pro';
 import { ThemeMode, UserProfile } from '../../types';
 import { AccentId, ACCENT_THEMES } from '../../utils/accentTheme';
@@ -335,6 +336,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
     return {
       numFloors: metrics.numFloors,
       carpetAreaSqM: metrics.totalCarpetAreaSqM,
+      netClearFloorAreaSqM: metrics.totalNetClearFloorAreaSqM,
+      reraCarpetAreaSqM: metrics.totalReraCarpetAreaSqM,
       builtUpAreaSqM: metrics.totalBuiltUpAreaSqM,
       builtUpPerFloorSqM: metrics.builtUpPerFloorSqM,
       plotAreaSqM: metrics.plotAreaSqM,
@@ -553,8 +556,12 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
         {/* KPI Strip */}
         <section className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider inline-flex items-center gap-1">
               Built-Up Area
+              <FormulaTooltip
+                metric="Built-up area"
+                formula="Sum across floors of rectilinear room-union Shoelace areas minus upper-floor stair/lift voids."
+              />
             </span>
             <div className="mt-2">
               <span className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--accent-hex)] font-cad-mono tabular-nums">
@@ -569,20 +576,42 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
-              Carpet Area
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider inline-flex items-center gap-1">
+              Net clear floor area
+              <FormulaTooltip
+                metric="Net clear floor area"
+                formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
+              />
             </span>
-            <div className="mt-2">
+            <div className="mt-2 space-y-1">
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums">
-                {formatArea(kpis.carpetAreaSqM, project.unitSystem)}
+                {formatArea(kpis.netClearFloorAreaSqM, project.unitSystem)}
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5">Internal usable space</span>
+              <div className="text-[10px] opacity-75 leading-snug">
+                <span className="inline-flex items-center gap-1 font-medium">
+                  RERA-style carpet area (clear area + internal partition footprint):{' '}
+                  <strong className="font-cad-mono tabular-nums">
+                    {formatArea(kpis.reraCarpetAreaSqM, project.unitSystem)}
+                  </strong>
+                  <FormulaTooltip
+                    metric="RERA-style carpet area"
+                    formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+                  />
+                </span>
+                <span className="block text-[9px] opacity-70">
+                  Estimate for non-apartment buildings
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider inline-flex items-center gap-1">
               Drawn FAR Index
+              <FormulaTooltip
+                metric="FAR"
+                formula="Total Drawn Built-Up Area (all floors minus upper-floor stair/lift voids) divided by Plot Area."
+              />
             </span>
             <div className="mt-2">
               <span
@@ -594,9 +623,15 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               >
                 {kpis.achievedFar.toFixed(2)}
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums">
-                Drawn Coverage: {kpis.coveragePct.toFixed(1)}% (Max{' '}
-                {project.sitePlot.maxGroundCoveragePct}%)
+              <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums inline-flex items-center gap-1">
+                <span>
+                  Drawn Coverage: {kpis.coveragePct.toFixed(1)}% (Max{' '}
+                  {project.sitePlot.maxGroundCoveragePct}%)
+                </span>
+                <FormulaTooltip
+                  metric="Ground coverage"
+                  formula="(Ground-Floor Built-Up Footprint divided by Plot Area) times 100%."
+                />
               </span>
             </div>
           </div>

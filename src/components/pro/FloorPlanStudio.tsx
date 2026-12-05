@@ -1,5 +1,6 @@
 import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { Plus, Trash2, DoorOpen, Sliders, LayoutTemplate, X } from 'lucide-react';
+import { FormulaTooltip } from './FormulaTooltip';
 import { CadLayerId, FloorPlanLevel, ProProjectState, ProRoom } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
@@ -129,18 +130,25 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
     [activeRooms, project.buildingLevels.floorHeightMm]
   );
 
-  // Unified Carpet & Built-Up Areas + bounding coordinates (matches ProDashboard & BOQ)
-  const { carpetAreaSqM, builtUpAreaSqM, minX, minY, maxX, maxY } = useMemo(
-    () => ({
-      carpetAreaSqM: metrics.totalCarpetAreaSqM,
-      builtUpAreaSqM: metrics.totalBuiltUpAreaSqM,
-      minX: floorPlanGeometry.minX,
-      minY: floorPlanGeometry.minY,
-      maxX: floorPlanGeometry.maxX,
-      maxY: floorPlanGeometry.maxY,
-    }),
-    [metrics.totalCarpetAreaSqM, metrics.totalBuiltUpAreaSqM, floorPlanGeometry]
-  );
+  // Unified Net Clear, RERA-style Carpet & Built-Up Areas + bounding coordinates (matches ProDashboard & BOQ)
+  const { netClearFloorAreaSqM, reraCarpetAreaSqM, builtUpAreaSqM, minX, minY, maxX, maxY } =
+    useMemo(
+      () => ({
+        netClearFloorAreaSqM: metrics.totalNetClearFloorAreaSqM,
+        reraCarpetAreaSqM: metrics.totalReraCarpetAreaSqM,
+        builtUpAreaSqM: metrics.totalBuiltUpAreaSqM,
+        minX: floorPlanGeometry.minX,
+        minY: floorPlanGeometry.minY,
+        maxX: floorPlanGeometry.maxX,
+        maxY: floorPlanGeometry.maxY,
+      }),
+      [
+        metrics.totalNetClearFloorAreaSqM,
+        metrics.totalReraCarpetAreaSqM,
+        metrics.totalBuiltUpAreaSqM,
+        floorPlanGeometry,
+      ]
+    );
 
   const materializeFloorPlans = (): FloorPlanLevel[] => {
     const existing = project.floorPlans ?? [];
@@ -334,12 +342,33 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
 
             {/* Area Metric Badge */}
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full glass-pill text-[11px] font-medium font-cad-mono tabular-nums">
-              <span className="opacity-65">Carpet:</span>
+              <span className="opacity-65 inline-flex items-center gap-1 font-sans">
+                Net clear floor area:
+                <FormulaTooltip
+                  metric="Net clear floor area"
+                  formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
+                />
+              </span>
               <span style={{ color: accentHex }} className="font-bold">
-                {formatArea(carpetAreaSqM, project.unitSystem)}
+                {formatArea(netClearFloorAreaSqM, project.unitSystem)}
               </span>
               <span className="opacity-30">•</span>
-              <span className="opacity-65">Built-Up:</span>
+              <span className="opacity-65 inline-flex items-center gap-1 font-sans">
+                RERA-style carpet (est.):
+                <FormulaTooltip
+                  metric="RERA-style carpet area"
+                  formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+                />
+              </span>
+              <span className="font-bold">{formatArea(reraCarpetAreaSqM, project.unitSystem)}</span>
+              <span className="opacity-30">•</span>
+              <span className="opacity-65 inline-flex items-center gap-1 font-sans">
+                Built-up area:
+                <FormulaTooltip
+                  metric="Built-up area"
+                  formula="Sum across floors of rectilinear room-union Shoelace areas minus upper-floor stair/lift voids."
+                />
+              </span>
               <span className="font-bold">{formatArea(builtUpAreaSqM, project.unitSystem)}</span>
               {numFloors > 1 && <span className="opacity-55">({numFloors}F)</span>}
             </div>
@@ -803,6 +832,49 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             </p>
           </div>
         )}
+
+        {/* Active Floor Area Breakdown */}
+        <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="opacity-75 inline-flex items-center gap-1">
+              Net clear floor area
+              <FormulaTooltip
+                metric="Net clear floor area"
+                formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
+              />
+            </span>
+            <span className="font-cad-mono font-bold tabular-nums">
+              {formatArea(activeFloorMetrics.netClearFloorAreaSqM, project.unitSystem)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="opacity-75 inline-flex items-center gap-1">
+              RERA-style carpet area (clear area + internal partition footprint)
+              <FormulaTooltip
+                metric="RERA-style carpet area"
+                formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+              />
+            </span>
+            <span className="font-cad-mono font-bold tabular-nums shrink-0">
+              {formatArea(activeFloorMetrics.reraCarpetAreaSqM, project.unitSystem)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="opacity-75 inline-flex items-center gap-1">
+              Built-up area ({activeFloorMetrics.label})
+              <FormulaTooltip
+                metric="Built-up area"
+                formula="Rectilinear room-union Shoelace area minus upper-floor stair/lift voids."
+              />
+            </span>
+            <span className="font-cad-mono font-bold tabular-nums">
+              {formatArea(activeFloorMetrics.builtUpSqM, project.unitSystem)}
+            </span>
+          </div>
+          <p className="text-[10px] opacity-60 leading-snug pt-0.5">
+            RERA-style carpet area is an estimate for non-apartment buildings.
+          </p>
+        </div>
 
         {/* Room Picker Selector */}
         <div className="space-y-1">
