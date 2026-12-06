@@ -1356,6 +1356,7 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
   const isoCenterYDXF = isTbEnabled ? 100 : cyBottom;
   const iso = mapOrthographicView(isoProj, cxRight, isoCenterYDXF, isoScaleDXF, false, undefined);
 
+  // Strict AutoCAD R12 (AC1009) HEADER: omit $INSUNITS (introduced in AutoCAD 2000 / AC1015).
   const lines: string[] = [
     '0',
     'SECTION',
@@ -1365,10 +1366,6 @@ export function buildAutoCADDXF(params: SheetExportParams): string {
     '$ACADVER',
     '1',
     'AC1009',
-    '9',
-    '$INSUNITS',
-    '70',
-    '4',
     '9',
     '$MEASUREMENT',
     '70',

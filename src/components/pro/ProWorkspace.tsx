@@ -39,6 +39,8 @@ import { ErrorBoundary } from '../ErrorBoundary';
 import { StudioSkeleton } from '../StudioSkeleton';
 import { ToastItem } from '../ToastHost';
 import { DEFAULT_PRO_PROJECT } from '../../types/pro';
+import type { ProSaveStatus } from '../../hooks/useProProjectState';
+import { ProSaveStatusBadge } from './ProSaveStatusBadge';
 
 const FloorPlanStudio = lazy(() =>
   import('./FloorPlanStudio').then((m) => ({ default: m.FloorPlanStudio }))
@@ -77,6 +79,8 @@ export interface ProWorkspaceProps {
   onRedo?: () => void;
   onModuleChange?: (mod: ProModuleId) => void;
   onOpenShortcuts?: () => void;
+  saveStatus?: ProSaveStatus;
+  onResetProject?: () => void;
   onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
 
@@ -110,6 +114,8 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
   onRedo,
   onModuleChange,
   onOpenShortcuts,
+  saveStatus = 'saved',
+  onResetProject,
   onToast,
 }) => {
   const isDark = theme === 'blueprint';
@@ -215,9 +221,12 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
           <div className="h-4 w-[1px] bg-current/15 shrink-0" />
 
           <div className="flex flex-col min-w-0">
-            <span className="text-xs font-semibold tracking-tight truncate max-w-[95px] sm:max-w-[220px] md:max-w-[300px]">
-              {project.gfcMeta.projectTitle}
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-semibold tracking-tight truncate max-w-[95px] sm:max-w-[220px] md:max-w-[300px]">
+                {project.gfcMeta.projectTitle}
+              </span>
+              <ProSaveStatusBadge saveStatus={saveStatus} isDark={isDark} />
+            </div>
             <span className="hidden sm:inline text-[10px] opacity-55 font-cad-mono tracking-wider truncate">
               {project.gfcMeta.drawingNo} • REV {latestRevision}
             </span>
@@ -328,7 +337,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               >
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-current/10">
                   <span className="text-xs font-semibold">AutoCAD Layers</span>
-                  <span className="text-[10px] font-cad-mono opacity-50">AIA / BIS</span>
+                  <span className="text-[10px] font-cad-mono opacity-50">DXF Layers</span>
                 </div>
                 <div className="space-y-1">
                   {DEFAULT_CAD_LAYERS.map((layer) => {
@@ -627,7 +636,13 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
         <ErrorBoundary
           key={activeModule}
           moduleName={PRO_MODULE_TABS.find((t) => t.id === activeModule)?.label || 'Pro Studio'}
-          onResetData={() => onUpdateProject(DEFAULT_PRO_PROJECT)}
+          onResetData={() => {
+            if (onResetProject) {
+              onResetProject();
+            } else {
+              onUpdateProject(DEFAULT_PRO_PROJECT);
+            }
+          }}
         >
           <Suspense fallback={<StudioSkeleton label="Loading Pro CAD module..." />}>
             {activeModule === 'floor-plan' && (

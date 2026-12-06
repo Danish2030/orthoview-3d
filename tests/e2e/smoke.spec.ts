@@ -67,7 +67,10 @@ test.describe('VectorDesk Critical Smoke Flows', () => {
       page.getByRole('heading', { name: /Professional Drawing & Engineering Studios/i })
     ).toBeVisible();
     // Open Floor Plan Studio from Pro Dashboard card
-    await page.getByRole('heading', { name: /Floor Plan/i }).first().click();
+    await page
+      .getByRole('heading', { name: /Floor Plan/i })
+      .first()
+      .click();
     await expect(page.locator('#pro-active-stage')).toBeVisible();
 
     const moduleNav = page.locator('nav').first();
@@ -125,8 +128,7 @@ test.describe('VectorDesk Critical Smoke Flows', () => {
     ) as {
       headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
     };
-    const headerEntries =
-      vercelCfg.headers?.find((rule) => rule.source === '/(.*)')?.headers ?? [];
+    const headerEntries = vercelCfg.headers?.find((rule) => rule.source === '/(.*)')?.headers ?? [];
     const headerRecord: Record<string, string> = {};
     for (const h of headerEntries) {
       headerRecord[h.key] = h.value;
@@ -164,17 +166,30 @@ test.describe('VectorDesk Critical Smoke Flows', () => {
     await page.getByRole('button', { name: /Launch Academic Studio/i }).click();
     await expect(page.locator('canvas').first()).toBeVisible();
 
+    await page.getByRole('button', { name: /Export \/ DWG/i }).click();
+    await expect(page.getByText(/Export AutoCAD Drawing Sheet/i)).toBeVisible();
+    const previewImg = page.locator('img[alt="Live A3 AutoCAD drawing sheet preview"]');
+    await expect(previewImg).toBeVisible();
+    await expect
+      .poll(async () => previewImg.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+    await page
+      .getByRole('dialog', { name: 'Export AutoCAD Drawing Sheet' })
+      .getByRole('button', { name: 'Close export modal' })
+      .click();
+
     await page.getByRole('button', { name: /Dashboard|Create Profile/i }).click();
     await page.getByRole('button', { name: /Continue as Guest/i }).click();
-    await page.getByRole('button', { name: /Open Pro Dashboard|Builders CAD/i }).first().click();
-    await page.getByRole('heading', { name: /Floor Plan/i }).first().click();
-
     await page
-      .locator('nav')
-      .first()
-      .getByRole('button', { name: /BOQ/i })
+      .getByRole('button', { name: /Open Pro Dashboard|Builders CAD/i })
       .first()
       .click();
+    await page
+      .getByRole('heading', { name: /Floor Plan/i })
+      .first()
+      .click();
+
+    await page.locator('nav').first().getByRole('button', { name: /BOQ/i }).first().click();
     const [csvDownload] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: /Export CSV/i }).click(),

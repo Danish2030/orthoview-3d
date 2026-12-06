@@ -136,8 +136,19 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
             visual: (
               <div className="relative h-20 rounded-2xl bg-black/5 dark:bg-white/[0.04] border border-current/10 overflow-hidden flex items-center justify-center">
                 <svg viewBox="0 0 120 54" className="w-28 h-14">
-                  <polygon points="60,8 92,22 92,42 60,52 28,42 28,22" fill="none" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1.2" />
-                  <polyline points="28,22 60,34 92,22" fill="none" stroke={accentHex} strokeWidth="1.3" />
+                  <polygon
+                    points="60,8 92,22 92,42 60,52 28,42 28,22"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeOpacity="0.65"
+                    strokeWidth="1.2"
+                  />
+                  <polyline
+                    points="28,22 60,34 92,22"
+                    fill="none"
+                    stroke={accentHex}
+                    strokeWidth="1.3"
+                  />
                   <line x1="60" y1="34" x2="60" y2="52" stroke={accentHex} strokeWidth="1.3" />
                 </svg>
                 <div
@@ -157,11 +168,16 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
               <div className="h-20 rounded-2xl bg-black/5 dark:bg-white/[0.04] border border-current/10 flex items-center justify-center gap-2 text-[10px] font-mono">
                 <span className="px-2 py-1 rounded-lg border border-current/20">+ BASE</span>
                 <span className="opacity-50">→</span>
-                <span className="px-2 py-1 rounded-lg border" style={{ borderColor: accentHex, color: accentHex }}>
+                <span
+                  className="px-2 py-1 rounded-lg border"
+                  style={{ borderColor: accentHex, color: accentHex }}
+                >
                   + BOSS
                 </span>
                 <span className="opacity-50">→</span>
-                <span className="px-2 py-1 rounded-lg border border-rose-400/50 text-rose-400">- Ø40</span>
+                <span className="px-2 py-1 rounded-lg border border-rose-400/50 text-rose-400">
+                  - Ø40
+                </span>
               </div>
             ),
           },
@@ -185,7 +201,10 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
             ),
           },
         ].map((item) => (
-          <div key={item.step} className={`${cardClass} flex flex-col justify-between space-y-4 hover:-translate-y-0.5`}>
+          <div
+            key={item.step}
+            className={`${cardClass} flex flex-col justify-between space-y-4 hover:-translate-y-0.5`}
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-mono opacity-45">{item.step}</span>
@@ -235,29 +254,115 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
             {/* RIGHT LAYER (Full AutoCAD Vector Sheet) */}
             <div className="absolute inset-0 bg-[#0b0d12] text-white p-4 flex flex-col justify-between">
               <div className="flex items-center justify-between text-[9px] font-mono text-white/55">
-                <span>AUTOCAD 4-VIEW SHEET • ISO 128</span>
+                <span>AUTOCAD 4-VIEW SHEET • FIRST/THIRD-ANGLE</span>
                 <span style={{ color: accentHex }}>SCALE 1:1 • MM</span>
               </div>
               <svg viewBox="0 0 360 155" className="w-full h-40">
                 {/* Quadrant dividers */}
-                <line x1="180" y1="6" x2="180" y2="148" stroke="rgba(255,255,255,0.22)" strokeDasharray="3 3" />
-                <line x1="12" y1="82" x2="348" y2="82" stroke="rgba(255,255,255,0.22)" strokeDasharray="3 3" />
+                <line
+                  x1="180"
+                  y1="6"
+                  x2="180"
+                  y2="148"
+                  stroke="rgba(255,255,255,0.22)"
+                  strokeDasharray="3 3"
+                />
+                <line
+                  x1="12"
+                  y1="82"
+                  x2="348"
+                  y2="82"
+                  stroke="rgba(255,255,255,0.22)"
+                  strokeDasharray="3 3"
+                />
                 {/* 45 deg miter line */}
-                <line x1="180" y1="82" x2="250" y2="148" stroke={accentHex} strokeOpacity="0.45" strokeDasharray="4 2" />
+                <line
+                  x1="180"
+                  y1="82"
+                  x2="250"
+                  y2="148"
+                  stroke={accentHex}
+                  strokeOpacity="0.45"
+                  strokeDasharray="4 2"
+                />
                 {/* Front View (Top-Left) */}
-                <rect x="52" y="22" width="96" height="46" fill="none" stroke={accentHex} strokeWidth="1.6" />
-                <rect x="76" y="42" width="48" height="26" fill="none" stroke="#ffffff" strokeWidth="1.3" />
-                <line x1="88" y1="22" x2="88" y2="68" stroke="#38bdf8" strokeDasharray="4 3" strokeWidth="1.1" />
-                <line x1="112" y1="22" x2="112" y2="68" stroke="#38bdf8" strokeDasharray="4 3" strokeWidth="1.1" />
-                <text x="52" y="16" fill="#9ca3af" fontSize="8" fontFamily="monospace">FRONT VIEW (FV)</text>
+                <rect
+                  x="52"
+                  y="22"
+                  width="96"
+                  height="46"
+                  fill="none"
+                  stroke={accentHex}
+                  strokeWidth="1.6"
+                />
+                <rect
+                  x="76"
+                  y="42"
+                  width="48"
+                  height="26"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="1.3"
+                />
+                <line
+                  x1="88"
+                  y1="22"
+                  x2="88"
+                  y2="68"
+                  stroke="#38bdf8"
+                  strokeDasharray="4 3"
+                  strokeWidth="1.1"
+                />
+                <line
+                  x1="112"
+                  y1="22"
+                  x2="112"
+                  y2="68"
+                  stroke="#38bdf8"
+                  strokeDasharray="4 3"
+                  strokeWidth="1.1"
+                />
+                <text x="52" y="16" fill="#9ca3af" fontSize="8" fontFamily="monospace">
+                  FRONT VIEW (FV)
+                </text>
                 {/* Top View (Bottom-Left) */}
-                <rect x="52" y="96" width="96" height="42" fill="none" stroke={accentHex} strokeWidth="1.6" />
-                <path d="M88,96 A12,12 0 0,0 112,96" fill="none" stroke="#34d399" strokeWidth="1.5" />
-                <text x="52" y="150" fill="#9ca3af" fontSize="8" fontFamily="monospace">TOP VIEW (TV) • R10</text>
+                <rect
+                  x="52"
+                  y="96"
+                  width="96"
+                  height="42"
+                  fill="none"
+                  stroke={accentHex}
+                  strokeWidth="1.6"
+                />
+                <path
+                  d="M88,96 A12,12 0 0,0 112,96"
+                  fill="none"
+                  stroke="#34d399"
+                  strokeWidth="1.5"
+                />
+                <text x="52" y="150" fill="#9ca3af" fontSize="8" fontFamily="monospace">
+                  TOP VIEW (TV) • R10
+                </text>
                 {/* Left-Hand Side View (Top-Right) */}
-                <path d="M214,22 L248,22 L248,46 L276,46 L276,68 L214,68 Z" fill="none" stroke={accentHex} strokeWidth="1.6" />
-                <line x1="230" y1="22" x2="230" y2="68" stroke="#38bdf8" strokeDasharray="4 3" strokeWidth="1.1" />
-                <text x="214" y="16" fill="#9ca3af" fontSize="8" fontFamily="monospace">LHSV</text>
+                <path
+                  d="M214,22 L248,22 L248,46 L276,46 L276,68 L214,68 Z"
+                  fill="none"
+                  stroke={accentHex}
+                  strokeWidth="1.6"
+                />
+                <line
+                  x1="230"
+                  y1="22"
+                  x2="230"
+                  y2="68"
+                  stroke="#38bdf8"
+                  strokeDasharray="4 3"
+                  strokeWidth="1.1"
+                />
+                <text x="214" y="16" fill="#9ca3af" fontSize="8" fontFamily="monospace">
+                  LHSV
+                </text>
               </svg>
               <div className="flex items-center justify-between text-[9px] font-mono text-white/50 border-t border-white/10 pt-1.5">
                 <span>TITLE: STEPPED T-BLOCK (40×50×30)</span>
@@ -276,13 +381,37 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
               </div>
               <svg viewBox="0 0 360 155" className="w-full h-40">
                 <g transform="translate(88, 18)">
-                  <polygon points="90,10 150,38 150,92 90,120 30,92 30,38" fill="#e5e2d8" stroke="#27272a" strokeWidth="1.5" />
-                  <polyline points="30,38 90,66 150,38" fill="none" stroke="#27272a" strokeWidth="1.5" />
+                  <polygon
+                    points="90,10 150,38 150,92 90,120 30,92 30,38"
+                    fill="#e5e2d8"
+                    stroke="#27272a"
+                    strokeWidth="1.5"
+                  />
+                  <polyline
+                    points="30,38 90,66 150,38"
+                    fill="none"
+                    stroke="#27272a"
+                    strokeWidth="1.5"
+                  />
                   <line x1="90" y1="66" x2="90" y2="120" stroke="#27272a" strokeWidth="1.5" />
-                  <ellipse cx="90" cy="36" rx="18" ry="8" fill="#d4d0c5" stroke="#27272a" strokeWidth="1.3" />
-                  <text x="158" y="68" fill="#3f3f46" fontSize="10" fontFamily="monospace">H=30</text>
-                  <text x="118" y="122" fill="#3f3f46" fontSize="10" fontFamily="monospace">L=40</text>
-                  <text x="2" y="114" fill="#3f3f46" fontSize="10" fontFamily="monospace">W=50</text>
+                  <ellipse
+                    cx="90"
+                    cy="36"
+                    rx="18"
+                    ry="8"
+                    fill="#d4d0c5"
+                    stroke="#27272a"
+                    strokeWidth="1.3"
+                  />
+                  <text x="158" y="68" fill="#3f3f46" fontSize="10" fontFamily="monospace">
+                    H=30
+                  </text>
+                  <text x="118" y="122" fill="#3f3f46" fontSize="10" fontFamily="monospace">
+                    L=40
+                  </text>
+                  <text x="2" y="114" fill="#3f3f46" fontSize="10" fontFamily="monospace">
+                    W=50
+                  </text>
                 </g>
               </svg>
               <div className="text-[9px] font-mono text-zinc-500">
@@ -354,7 +483,10 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
           <div className="grid grid-cols-2 gap-2.5 p-3 rounded-2xl border border-current/10 bg-black/[0.03] dark:bg-white/[0.03]">
             {angleMode === 'first' ? (
               <>
-                <div className="rounded-xl p-3 border text-center space-y-1 transition-all" style={{ borderColor: accentHex }}>
+                <div
+                  className="rounded-xl p-3 border text-center space-y-1 transition-all"
+                  style={{ borderColor: accentHex }}
+                >
                   <div className="text-[10px] font-mono opacity-60">TOP-LEFT</div>
                   <div className="text-xs font-semibold">Front View (FV)</div>
                 </div>
@@ -381,7 +513,10 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
                   <div className="text-[10px] font-mono">45° Miter</div>
                   <div className="text-[9px] opacity-70">ANSI Projection</div>
                 </div>
-                <div className="rounded-xl p-3 border text-center space-y-1 transition-all" style={{ borderColor: accentHex }}>
+                <div
+                  className="rounded-xl p-3 border text-center space-y-1 transition-all"
+                  style={{ borderColor: accentHex }}
+                >
                   <div className="text-[10px] font-mono opacity-60">BOTTOM-LEFT</div>
                   <div className="text-xs font-semibold">Front View (FV)</div>
                 </div>
@@ -395,8 +530,8 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
 
           <p className="text-[11px] opacity-65 leading-relaxed">
             {angleMode === 'first'
-              ? 'ISO 128 / BIS SP:46 (KTU syllabus standard): Object sits between observer and plane — Top View drops below Front View, LHSV sits on the right.'
-              : 'ANSI / ASME Third-Angle: Plane sits between observer and object — Top View sits above Front View, RHSV sits on the right.'}
+              ? 'First-Angle projection (classroom syllabus convention): Object sits between observer and plane — Top View drops below Front View, LHSV sits on the right.'
+              : 'Third-Angle projection: Plane sits between observer and object — Top View sits above Front View, RHSV sits on the right.'}
           </p>
         </div>
       </section>
@@ -417,26 +552,88 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
             <svg viewBox="0 0 220 150" className="w-full h-full">
               {/* Layer 3: Subtract Bore (top) */}
               <g transform={`translate(0, ${-explodePct * 0.24})`}>
-                <ellipse cx="110" cy="48" rx="18" ry="7" fill="none" stroke="#f43f5e" strokeDasharray="3 2" strokeWidth="1.4" />
-                <line x1="92" y1="48" x2="92" y2="66" stroke="#f43f5e" strokeDasharray="3 2" strokeWidth="1.2" />
-                <line x1="128" y1="48" x2="128" y2="66" stroke="#f43f5e" strokeDasharray="3 2" strokeWidth="1.2" />
-                <text x="142" y="54" fill="#f43f5e" fontSize="8" fontFamily="monospace">SUB Ø40</text>
+                <ellipse
+                  cx="110"
+                  cy="48"
+                  rx="18"
+                  ry="7"
+                  fill="none"
+                  stroke="#f43f5e"
+                  strokeDasharray="3 2"
+                  strokeWidth="1.4"
+                />
+                <line
+                  x1="92"
+                  y1="48"
+                  x2="92"
+                  y2="66"
+                  stroke="#f43f5e"
+                  strokeDasharray="3 2"
+                  strokeWidth="1.2"
+                />
+                <line
+                  x1="128"
+                  y1="48"
+                  x2="128"
+                  y2="66"
+                  stroke="#f43f5e"
+                  strokeDasharray="3 2"
+                  strokeWidth="1.2"
+                />
+                <text x="142" y="54" fill="#f43f5e" fontSize="8" fontFamily="monospace">
+                  SUB Ø40
+                </text>
               </g>
 
               {/* Layer 2: Add Boss (middle) */}
               <g transform={`translate(0, ${-explodePct * 0.06})`}>
-                <ellipse cx="110" cy="72" rx="30" ry="11" fill="none" stroke={accentHex} strokeWidth="1.5" />
+                <ellipse
+                  cx="110"
+                  cy="72"
+                  rx="30"
+                  ry="11"
+                  fill="none"
+                  stroke={accentHex}
+                  strokeWidth="1.5"
+                />
                 <line x1="80" y1="72" x2="80" y2="94" stroke={accentHex} strokeWidth="1.4" />
                 <line x1="140" y1="72" x2="140" y2="94" stroke={accentHex} strokeWidth="1.4" />
-                <path d="M80 94 A30 11 0 0 0 140 94" fill="none" stroke={accentHex} strokeWidth="1.4" />
-                <text x="148" y="84" fill={accentHex} fontSize="8" fontFamily="monospace">ADD Ø64</text>
+                <path
+                  d="M80 94 A30 11 0 0 0 140 94"
+                  fill="none"
+                  stroke={accentHex}
+                  strokeWidth="1.4"
+                />
+                <text x="148" y="84" fill={accentHex} fontSize="8" fontFamily="monospace">
+                  ADD Ø64
+                </text>
               </g>
 
               {/* Layer 1: Add Base Plate (bottom) */}
               <g transform={`translate(0, ${explodePct * 0.2})`}>
-                <polygon points="110,88 175,104 110,120 45,104" fill="none" stroke={strokeMain} strokeWidth="1.4" />
-                <polyline points="45,104 45,114 110,130 175,114 175,104" fill="none" stroke={strokeMain} strokeOpacity="0.65" strokeWidth="1.2" />
-                <text x="146" y="132" fill={strokeMain} opacity="0.65" fontSize="8" fontFamily="monospace">ADD BASE</text>
+                <polygon
+                  points="110,88 175,104 110,120 45,104"
+                  fill="none"
+                  stroke={strokeMain}
+                  strokeWidth="1.4"
+                />
+                <polyline
+                  points="45,104 45,114 110,130 175,114 175,104"
+                  fill="none"
+                  stroke={strokeMain}
+                  strokeOpacity="0.65"
+                  strokeWidth="1.2"
+                />
+                <text
+                  x="146"
+                  y="132"
+                  fill={strokeMain}
+                  opacity="0.65"
+                  fontSize="8"
+                  fontFamily="monospace"
+                >
+                  ADD BASE
+                </text>
               </g>
             </svg>
           </div>
@@ -495,13 +692,43 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
                 />
                 {sandboxHasHole && (
                   <>
-                    <circle cx={sandboxLength * 0.18} cy={4} r="13" fill="none" stroke="#38bdf8" strokeWidth="1.4" />
-                    <line x1={sandboxLength * 0.18 - 17} y1={4} x2={sandboxLength * 0.18 + 17} y2={4} stroke="#38bdf8" strokeDasharray="3 2" strokeWidth="0.9" />
-                    <line x1={sandboxLength * 0.18} y1={-13} x2={sandboxLength * 0.18} y2={21} stroke="#38bdf8" strokeDasharray="3 2" strokeWidth="0.9" />
+                    <circle
+                      cx={sandboxLength * 0.18}
+                      cy={4}
+                      r="13"
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth="1.4"
+                    />
+                    <line
+                      x1={sandboxLength * 0.18 - 17}
+                      y1={4}
+                      x2={sandboxLength * 0.18 + 17}
+                      y2={4}
+                      stroke="#38bdf8"
+                      strokeDasharray="3 2"
+                      strokeWidth="0.9"
+                    />
+                    <line
+                      x1={sandboxLength * 0.18}
+                      y1={-13}
+                      x2={sandboxLength * 0.18}
+                      y2={21}
+                      stroke="#38bdf8"
+                      strokeDasharray="3 2"
+                      strokeWidth="0.9"
+                    />
                   </>
                 )}
               </g>
-              <text x="12" y="102" fill={strokeMain} opacity="0.6" fontSize="8.5" fontFamily="monospace">
+              <text
+                x="12"
+                y="102"
+                fill={strokeMain}
+                opacity="0.6"
+                fontSize="8.5"
+                fontFamily="monospace"
+              >
                 L={sandboxLength}mm • {sandboxHasHole ? 'Ø40 Bore' : 'Solid'} • Tilt {sandboxTilt}°
               </text>
             </svg>
@@ -514,21 +741,34 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
-              onClick={() => applyChip('Lengthen block to 110 mm', () => setSandboxLength((l) => (l === 110 ? 75 : 110)))}
+              onClick={() =>
+                applyChip('Lengthen block to 110 mm', () =>
+                  setSandboxLength((l) => (l === 110 ? 75 : 110))
+                )
+              }
               className="px-2.5 py-1 rounded-full text-[10px] border border-current/15 hover:bg-current/10 cursor-pointer"
             >
               L: {sandboxLength === 110 ? '75' : '110'}
             </button>
             <button
               type="button"
-              onClick={() => applyChip(sandboxHasHole ? 'Remove central Ø40 hole' : 'Add central Ø40 through-bore', () => setSandboxHasHole((h) => !h))}
+              onClick={() =>
+                applyChip(
+                  sandboxHasHole ? 'Remove central Ø40 hole' : 'Add central Ø40 through-bore',
+                  () => setSandboxHasHole((h) => !h)
+                )
+              }
               className="px-2.5 py-1 rounded-full text-[10px] border border-current/15 hover:bg-current/10 cursor-pointer"
             >
               {sandboxHasHole ? 'No Hole' : '+ Ø40 Hole'}
             </button>
             <button
               type="button"
-              onClick={() => applyChip('Incline plane by 25° to HP', () => setSandboxTilt((t) => (t === 0 ? -18 : 0)))}
+              onClick={() =>
+                applyChip('Incline plane by 25° to HP', () =>
+                  setSandboxTilt((t) => (t === 0 ? -18 : 0))
+                )
+              }
               className="px-2.5 py-1 rounded-full text-[10px] border border-current/15 hover:bg-current/10 cursor-pointer"
             >
               {sandboxTilt === 0 ? '25° Tilt' : 'Reset 0°'}
@@ -581,16 +821,45 @@ export const LandingInteractiveShowcase: React.FC<LandingInteractiveShowcaseProp
           <div className="h-32 rounded-2xl border border-current/10 bg-[#0b0d12] flex items-center justify-center p-2">
             <svg viewBox="0 0 220 100" className="w-full h-full">
               {layers.OUTLINE && (
-                <path d="M55,22 L165,22 L165,76 L55,76 Z" fill="none" stroke="#ffffff" strokeWidth="1.8" />
+                <path
+                  d="M55,22 L165,22 L165,76 L55,76 Z"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="1.8"
+                />
               )}
               {layers.HIDDEN && (
                 <>
-                  <line x1="88" y1="22" x2="88" y2="76" stroke="#38bdf8" strokeDasharray="4 3" strokeWidth="1.3" />
-                  <line x1="132" y1="22" x2="132" y2="76" stroke="#38bdf8" strokeDasharray="4 3" strokeWidth="1.3" />
+                  <line
+                    x1="88"
+                    y1="22"
+                    x2="88"
+                    y2="76"
+                    stroke="#38bdf8"
+                    strokeDasharray="4 3"
+                    strokeWidth="1.3"
+                  />
+                  <line
+                    x1="132"
+                    y1="22"
+                    x2="132"
+                    y2="76"
+                    stroke="#38bdf8"
+                    strokeDasharray="4 3"
+                    strokeWidth="1.3"
+                  />
                 </>
               )}
               {layers.CENTER && (
-                <line x1="110" y1="12" x2="110" y2="86" stroke="#34d399" strokeDasharray="8 3 2 3" strokeWidth="1.1" />
+                <line
+                  x1="110"
+                  y1="12"
+                  x2="110"
+                  y2="86"
+                  stroke="#34d399"
+                  strokeDasharray="8 3 2 3"
+                  strokeWidth="1.1"
+                />
               )}
               {layers.DIM && (
                 <g stroke="#fbbf24" strokeWidth="0.9" fill="#fbbf24">

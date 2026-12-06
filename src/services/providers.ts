@@ -1,9 +1,14 @@
 import { SavedQuestionRecord, UserProfile } from '../types';
 import { DEFAULT_PRO_PROJECT, ProProjectState, sanitizeProProject } from '../types/pro';
 import {
+  backupCorruptProProject,
+  backupPreV1ProProject,
+  inspectStorageSchema,
   readStorageJson,
+  readStorageString,
   removeStorageKey,
   STORAGE_KEYS,
+  StorageSchemaStatus,
   writeStorageJson,
 } from '../utils/storage';
 
@@ -74,6 +79,8 @@ export interface ProjectStore {
 
 export interface LocalProviderOptions {
   onQuotaExceeded?: (key: string) => void;
+  onFutureSchema?: (key: string, schemaVersion: number) => void;
+  onCorruptSchema?: (key: string) => void;
 }
 
 export class LocalStorageAuthProvider implements AuthProvider {
@@ -128,19 +135,51 @@ export class LocalStorageAuthProvider implements AuthProvider {
 export class LocalStorageProjectStore implements ProjectStore {
   readonly kind = 'localStorage';
   private readonly onQuotaExceeded?: (key: string) => void;
+  private readonly onFutureSchema?: (key: string, schemaVersion: number) => void;
+  private readonly onCorruptSchema?: (key: string) => void;
 
   constructor(options?: LocalProviderOptions) {
     this.onQuotaExceeded = options?.onQuotaExceeded;
+    this.onFutureSchema = options?.onFutureSchema;
+    this.onCorruptSchema = options?.onCorruptSchema;
+  }
+
+  inspectProProjectSchema(): StorageSchemaStatus {
+    return inspectStorageSchema(STORAGE_KEYS.PRO_PROJECT);
   }
 
   loadProProject(fallback: ProProjectState = DEFAULT_PRO_PROJECT): ProProjectState {
-    return readStorageJson<ProProjectState>(STORAGE_KEYS.PRO_PROJECT, fallback, {
+    const schemaStatus = this.inspectProProjectSchema();
+    if (schemaStatus.status === 'future' && schemaStatus.schemaVersion !== null) {
+      this.onFutureSchema?.(STORAGE_KEYS.PRO_PROJECT, schemaStatus.schemaVersion);
+      return fallback;
+    }
+    if (schemaStatus.status === 'corrupt') {
+      const rawCorrupt = readStorageString(STORAGE_KEYS.PRO_PROJECT, '');
+      if (rawCorrupt) {
+        backupCorruptProProject(rawCorrupt);
+      }
+      this.onCorruptSchema?.(STORAGE_KEYS.PRO_PROJECT);
+      return fallback;
+    }
+    const rawLegacy =
+      schemaStatus.status === 'legacy' ? readStorageString(STORAGE_KEYS.PRO_PROJECT, '') : '';
+    const loaded = readStorageJson<ProProjectState>(STORAGE_KEYS.PRO_PROJECT, fallback, {
       validate: sanitizeProProject,
+      onFutureSchema: (version) => this.onFutureSchema?.(STORAGE_KEYS.PRO_PROJECT, version),
     });
+    if (schemaStatus.status === 'legacy') {
+      if (rawLegacy) {
+        backupPreV1ProProject(rawLegacy);
+      }
+      this.saveProProject(loaded);
+    }
+    return loaded;
   }
 
   saveProProject(project: ProProjectState): boolean {
     return writeStorageJson(STORAGE_KEYS.PRO_PROJECT, project, {
+      wrapSchemaVersion: true,
       onQuotaExceeded: this.onQuotaExceeded,
     });
   }

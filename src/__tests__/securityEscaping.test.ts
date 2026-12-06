@@ -136,7 +136,7 @@ describe('Output Escaping & Injection Defenses', () => {
     expect(sanitizeDxfText(HOSTILE_DXF)).toBe('Living Room 0 EOF 0 TEXT');
 
     const writer = new DxfR12Writer();
-    writer.writeHeader({ insUnits: 4, measurement: 1, lunits: 2 });
+    writer.writeHeader({ measurement: 1, lunits: 2 });
     writer.beginEntities();
     writer.addText('A-DIMS', 10, 20, 100, HOSTILE_DXF);
     const rawDxf = writer.finalize('\n');

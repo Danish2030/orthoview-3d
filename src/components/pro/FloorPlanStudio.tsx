@@ -1,6 +1,7 @@
 import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { Plus, Trash2, DoorOpen, Sliders, LayoutTemplate, X } from 'lucide-react';
-import { CadLayerId, ProProjectState, ProRoom } from '../../types/pro';
+import { FormulaTooltip } from './FormulaTooltip';
+import { CadLayerId, FloorPlanLevel, ProProjectState, ProRoom } from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { PRO_STARTER_PRESETS, ProPresetId, applyStarterPreset } from '../../utils/proPresets';
@@ -95,48 +96,122 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
 }) => {
   const isDark = theme === 'blueprint';
   const accentHex = getResolvedAccent(accentId, isDark).hex;
+  const [activeFloorIdx, setActiveFloorIdx] = useState<number>(0);
   const [selectedRoomId, setSelectedRoomId] = useState<string>(project.rooms[0]?.id || '');
   const [viewMode, setViewMode] = useState<'2d' | 'split' | '3d'>('split');
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
 
+  const metrics = useMemo(() => computeBuildingMetrics(project), [project]);
+  const numFloors = metrics.numFloors;
+  const safeFloorIdx = Math.min(activeFloorIdx, numFloors - 1);
+
+  const explicitFloor = useMemo(
+    () => project.floorPlans?.find((lvl) => lvl.floorIndex === safeFloorIdx),
+    [project.floorPlans, safeFloorIdx]
+  );
+
+  const activeRooms = useMemo(() => {
+    if (explicitFloor?.rooms && explicitFloor.rooms.length > 0) {
+      return explicitFloor.rooms;
+    }
+    return project.rooms;
+  }, [explicitFloor, project.rooms]);
+
+  const activeFloorMetrics = metrics.floorMetrics[safeFloorIdx] ?? metrics.floorMetrics[0];
+
   const selectedRoom = useMemo(
-    () => project.rooms.find((r) => r.id === selectedRoomId) || project.rooms[0],
-    [project.rooms, selectedRoomId]
+    () => activeRooms.find((r) => r.id === selectedRoomId) || activeRooms[0],
+    [activeRooms, selectedRoomId]
   );
 
   const floorPlanGeometry = useMemo(
-    () =>
-      buildFloorPlanGeometry(project.rooms, project.buildingLevels.floorHeightMm || 3000),
-    [project.rooms, project.buildingLevels.floorHeightMm]
+    () => buildFloorPlanGeometry(activeRooms, project.buildingLevels.floorHeightMm ?? 3000),
+    [activeRooms, project.buildingLevels.floorHeightMm]
   );
 
-  // Unified Carpet & Built-Up Areas + bounding coordinates (matches ProDashboard & BOQ)
-  const { numFloors, carpetAreaSqM, builtUpAreaSqM, minX, minY, maxX, maxY } = useMemo(() => {
-    const m = computeBuildingMetrics(project);
-    return {
-      numFloors: m.numFloors,
-      carpetAreaSqM: m.totalCarpetAreaSqM,
-      builtUpAreaSqM: m.totalBuiltUpAreaSqM,
-      minX: m.minX,
-      minY: m.minY,
-      maxX: m.maxX,
-      maxY: m.maxY,
-    };
-  }, [project]);
+  // Unified Net Clear, RERA-style Carpet & Built-Up Areas + bounding coordinates (matches ProDashboard & BOQ)
+  const { netClearFloorAreaSqM, reraCarpetAreaSqM, builtUpAreaSqM, minX, minY, maxX, maxY } =
+    useMemo(
+      () => ({
+        netClearFloorAreaSqM: metrics.totalNetClearFloorAreaSqM,
+        reraCarpetAreaSqM: metrics.totalReraCarpetAreaSqM,
+        builtUpAreaSqM: metrics.totalBuiltUpAreaSqM,
+        minX: floorPlanGeometry.minX,
+        minY: floorPlanGeometry.minY,
+        maxX: floorPlanGeometry.maxX,
+        maxY: floorPlanGeometry.maxY,
+      }),
+      [
+        metrics.totalNetClearFloorAreaSqM,
+        metrics.totalReraCarpetAreaSqM,
+        metrics.totalBuiltUpAreaSqM,
+        floorPlanGeometry,
+      ]
+    );
 
-  // Update a single room
-  const handleUpdateRoom = (updated: ProRoom) => {
-    const nextRooms = project.rooms.map((r) => (r.id === updated.id ? updated : r));
-    onUpdateProject({ ...project, rooms: nextRooms });
+  const materializeFloorPlans = (): FloorPlanLevel[] => {
+    const existing = project.floorPlans ?? [];
+    const levels: FloorPlanLevel[] = [];
+    for (let i = 0; i < numFloors; i++) {
+      const found = existing.find((l) => l.floorIndex === i);
+      if (found) {
+        levels.push(found);
+      } else {
+        levels.push({
+          id: `floor-${i}`,
+          floorIndex: i,
+          label: i === 0 ? 'Ground Floor' : `Floor ${i + 1}`,
+          rooms: project.rooms.map((r) => ({
+            ...r,
+            doors: r.doors.map((d) => ({ ...d })),
+            windows: r.windows.map((w) => ({ ...w })),
+          })),
+        });
+      }
+    }
+    return levels;
   };
 
-  // Add Room
+  const commitFloorRooms = (nextFloorRooms: ProRoom[]) => {
+    const hasCustom = Boolean(project.floorPlans && project.floorPlans.length > 0);
+    if (!hasCustom && safeFloorIdx === 0) {
+      onUpdateProject({ ...project, rooms: nextFloorRooms });
+      return;
+    }
+    const levels = materializeFloorPlans().map((lvl) =>
+      lvl.floorIndex === safeFloorIdx ? { ...lvl, rooms: nextFloorRooms } : lvl
+    );
+    const groundRooms = safeFloorIdx === 0 ? nextFloorRooms : project.rooms;
+    onUpdateProject({
+      ...project,
+      rooms: groundRooms,
+      floorPlans: levels,
+    });
+  };
+
+  const handleUpdateFloorVoid = (field: 'stairVoidSqM' | 'liftVoidSqM', rawVal: string) => {
+    if (safeFloorIdx < 1) return;
+    const parsed = rawVal.trim() === '' ? 0 : Number(rawVal);
+    const cleanVal = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+    const levels = materializeFloorPlans().map((lvl) =>
+      lvl.floorIndex === safeFloorIdx ? { ...lvl, [field]: cleanVal } : lvl
+    );
+    onUpdateProject({ ...project, floorPlans: levels });
+  };
+
+  // Update a single room on active floor
+  const handleUpdateRoom = (updated: ProRoom) => {
+    const nextRooms = activeRooms.map((r) => (r.id === updated.id ? updated : r));
+    commitFloorRooms(nextRooms);
+  };
+
+  // Add Room on active floor
   const handleAddRoom = () => {
     const newId = `room-${Date.now()}`;
     const newRoom: ProRoom = {
       id: newId,
-      name: `New Room ${project.rooms.length + 1}`,
+      name: `New Room ${activeRooms.length + 1}`,
       x: maxX > 0 ? maxX : 0,
       y: 0,
       width: 3600,
@@ -157,15 +232,15 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
       ],
       floorType: 'vitrified',
     };
-    onUpdateProject({ ...project, rooms: [...project.rooms, newRoom] });
+    commitFloorRooms([...activeRooms, newRoom]);
     setSelectedRoomId(newId);
   };
 
-  // Delete Room
+  // Delete Room on active floor
   const handleDeleteRoom = (id: string) => {
-    if (project.rooms.length <= 1) return;
-    const next = project.rooms.filter((r) => r.id !== id);
-    onUpdateProject({ ...project, rooms: next });
+    if (activeRooms.length <= 1) return;
+    const next = activeRooms.filter((r) => r.id !== id);
+    commitFloorRooms(next);
     if (selectedRoomId === id) setSelectedRoomId(next[0].id);
   };
 
@@ -233,14 +308,67 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
               </button>
             </div>
 
+            {/* Floor Selector when multi-storey (per-floor plan + void editing) */}
+            {numFloors > 1 && (
+              <div
+                className="p-1 rounded-full glass-pill flex items-center gap-1 text-[11px] font-semibold"
+                role="tablist"
+                aria-label="Floor plan level selector"
+              >
+                {metrics.floorMetrics.map((fm) => (
+                  <button
+                    key={fm.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={safeFloorIdx === fm.floorIndex}
+                    onClick={() => {
+                      setActiveFloorIdx(fm.floorIndex);
+                      const lvlRooms =
+                        project.floorPlans?.find((l) => l.floorIndex === fm.floorIndex)?.rooms ??
+                        project.rooms;
+                      if (lvlRooms.length > 0) setSelectedRoomId(lvlRooms[0].id);
+                    }}
+                    className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
+                      safeFloorIdx === fm.floorIndex
+                        ? 'glass-pill-active'
+                        : 'opacity-65 hover:opacity-100'
+                    }`}
+                  >
+                    {fm.floorIndex === 0 ? 'G (Flr 1)' : `Flr ${fm.floorIndex + 1}`}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Area Metric Badge */}
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full glass-pill text-[11px] font-medium font-cad-mono tabular-nums">
-              <span className="opacity-65">Carpet:</span>
+              <span className="opacity-65 inline-flex items-center gap-1 font-sans">
+                Net clear floor area:
+                <FormulaTooltip
+                  metric="Net clear floor area"
+                  formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
+                />
+              </span>
               <span style={{ color: accentHex }} className="font-bold">
-                {formatArea(carpetAreaSqM, project.unitSystem)}
+                {formatArea(netClearFloorAreaSqM, project.unitSystem)}
               </span>
               <span className="opacity-30">•</span>
-              <span className="opacity-65">Built-Up:</span>
+              <span className="opacity-65 inline-flex items-center gap-1 font-sans">
+                RERA-style carpet (est.):
+                <FormulaTooltip
+                  metric="RERA-style carpet area"
+                  formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+                />
+              </span>
+              <span className="font-bold">{formatArea(reraCarpetAreaSqM, project.unitSystem)}</span>
+              <span className="opacity-30">•</span>
+              <span className="opacity-65 inline-flex items-center gap-1 font-sans">
+                Built-up area:
+                <FormulaTooltip
+                  metric="Built-up area"
+                  formula="Sum across floors of rectilinear room-union Shoelace areas minus upper-floor stair/lift voids."
+                />
+              </span>
               <span className="font-bold">{formatArea(builtUpAreaSqM, project.unitSystem)}</span>
               {numFloors > 1 && <span className="opacity-55">({numFloors}F)</span>}
             </div>
@@ -257,6 +385,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                 const handleSelectPreset = (id: ProPresetId) => {
                   const nextProj = applyStarterPreset(project, id);
                   onUpdateProject(nextProj);
+                  setActiveFloorIdx(0);
                   if (nextProj.rooms.length > 0) {
                     setSelectedRoomId(nextProj.rooms[0].id);
                   }
@@ -359,7 +488,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                 </g>
 
                 {/* Rooms Floor Fills & Labels */}
-                {project.rooms.map((room) => {
+                {activeRooms.map((room) => {
                   const isSelected = room.id === selectedRoomId;
                   const rm = floorPlanGeometry.roomMetricsById.get(room.id);
                   const extT = room.wallExtMm;
@@ -598,8 +727,8 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
           {(viewMode === '3d' || viewMode === 'split') && (
             <Suspense fallback={<StudioSkeleton label="Loading 3D Floor Plan..." />}>
               <FloorPlan3DCanvas
-                rooms={project.rooms}
-                floorHeightMm={project.buildingLevels.floorHeightMm || 3000}
+                rooms={activeRooms}
+                floorHeightMm={project.buildingLevels.floorHeightMm ?? 3000}
                 isDark={isDark}
                 minX={minX}
                 maxX={maxX}
@@ -656,10 +785,101 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
           </div>
         </div>
 
+        {/* Upper-Floor Cutout Voids (Stairwell & Lift Shaft, floorIndex >= 1) */}
+        {safeFloorIdx >= 1 && (
+          <div className="p-3 rounded-2xl glass-card space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-[var(--accent-hex)]">
+                {activeFloorMetrics.label} Slab Voids
+              </span>
+              <span className="text-[10px] font-cad-mono opacity-70">
+                Net {formatArea(activeFloorMetrics.builtUpSqM, project.unitSystem)}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label htmlFor="fp-stair-void" className="text-[11px] opacity-65">
+                  Stair Void (m²)
+                </label>
+                <input
+                  id="fp-stair-void"
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={activeFloorMetrics.stairVoidSqM}
+                  onChange={(e) => handleUpdateFloorVoid('stairVoidSqM', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="fp-lift-void" className="text-[11px] opacity-65">
+                  Lift Void (m²)
+                </label>
+                <input
+                  id="fp-lift-void"
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={activeFloorMetrics.liftVoidSqM}
+                  onChange={(e) => handleUpdateFloorVoid('liftVoidSqM', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+                />
+              </div>
+            </div>
+            <p className="text-[10px] opacity-60 leading-snug">
+              Deducted from upper-floor built-up, FAR, slab concrete, ceiling plaster, and tiles
+              (never from Ground Coverage).
+            </p>
+          </div>
+        )}
+
+        {/* Active Floor Area Breakdown */}
+        <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="opacity-75 inline-flex items-center gap-1">
+              Net clear floor area
+              <FormulaTooltip
+                metric="Net clear floor area"
+                formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
+              />
+            </span>
+            <span className="font-cad-mono font-bold tabular-nums">
+              {formatArea(activeFloorMetrics.netClearFloorAreaSqM, project.unitSystem)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="opacity-75 inline-flex items-center gap-1">
+              RERA-style carpet area (clear area + internal partition footprint)
+              <FormulaTooltip
+                metric="RERA-style carpet area"
+                formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+              />
+            </span>
+            <span className="font-cad-mono font-bold tabular-nums shrink-0">
+              {formatArea(activeFloorMetrics.reraCarpetAreaSqM, project.unitSystem)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="opacity-75 inline-flex items-center gap-1">
+              Built-up area ({activeFloorMetrics.label})
+              <FormulaTooltip
+                metric="Built-up area"
+                formula="Rectilinear room-union Shoelace area minus upper-floor stair/lift voids."
+              />
+            </span>
+            <span className="font-cad-mono font-bold tabular-nums">
+              {formatArea(activeFloorMetrics.builtUpSqM, project.unitSystem)}
+            </span>
+          </div>
+          <p className="text-[10px] opacity-60 leading-snug pt-0.5">
+            RERA-style carpet area is an estimate for non-apartment buildings.
+          </p>
+        </div>
+
         {/* Room Picker Selector */}
         <div className="space-y-1">
           <label htmlFor="fp-active-room" className="text-[11px] font-medium opacity-60">
-            Select Active Room
+            Select Active Room ({activeFloorMetrics.label})
           </label>
           <select
             id="fp-active-room"
@@ -667,7 +887,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             onChange={(e) => setSelectedRoomId(e.target.value)}
             className="w-full px-3 py-2 rounded-xl glass-input text-xs font-semibold cursor-pointer"
           >
-            {project.rooms.map((r) => (
+            {activeRooms.map((r) => (
               <option
                 key={r.id}
                 value={r.id}
@@ -889,7 +1109,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             </div>
 
             {/* Delete Room */}
-            {project.rooms.length > 1 && (
+            {activeRooms.length > 1 && (
               <button
                 onClick={() => handleDeleteRoom(selectedRoom.id)}
                 className="w-full mt-4 py-2 rounded-xl text-rose-500 border border-rose-500/25 hover:bg-rose-500/10 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"

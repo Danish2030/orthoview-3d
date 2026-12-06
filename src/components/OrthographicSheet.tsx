@@ -2,7 +2,14 @@ import React, { useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ViewCanvas2D } from './ViewCanvas2D';
 import { TitleBlock } from './TitleBlock';
-import { DisplayOptions, HighlightTarget, SolidDimensions, SolidRotation, ThemeMode, TitleBlockMeta } from '../types';
+import {
+  DisplayOptions,
+  HighlightTarget,
+  SolidDimensions,
+  SolidRotation,
+  ThemeMode,
+  TitleBlockMeta,
+} from '../types';
 import { AccentId } from '../utils/accentTheme';
 
 interface OrthographicSheetProps {
@@ -74,9 +81,7 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
       {/* Outer ISO A3 Technical Drawing Sheet Border with Zone Coordinates */}
       <div
         className={`relative flex-1 min-h-0 rounded-[20px] sm:rounded-[24px] border overflow-hidden flex flex-col shadow-xl transition-colors duration-200 ${
-          isDark
-            ? 'bg-[#0b0b0e] border-white/15'
-            : 'bg-[#fafafb] border-black/15'
+          isDark ? 'bg-[#0b0b0e] border-white/15' : 'bg-[#fafafb] border-black/15'
         }`}
       >
         {/* ISO Standard Zone Coordinate Bar (Top: 1 - 8) + Interactive Dimension Badges */}
@@ -161,7 +166,11 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
                   ? 'ring-2 ring-inset ring-[var(--accent-hex)] shadow-[0_0_20px_var(--accent-glow)]'
                   : ''
               }`}
-              style={hoveredTarget === 'fv' ? ({ borderColor: 'var(--accent-hex)' } as React.CSSProperties) : undefined}
+              style={
+                hoveredTarget === 'fv'
+                  ? ({ borderColor: 'var(--accent-hex)' } as React.CSSProperties)
+                  : undefined
+              }
             >
               <ViewCanvas2D
                 viewType="front"
@@ -190,7 +199,11 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
                   ? 'ring-2 ring-inset ring-[var(--accent-hex)] shadow-[0_0_20px_var(--accent-glow)]'
                   : ''
               }`}
-              style={hoveredTarget === 'sv' ? ({ borderColor: 'var(--accent-hex)' } as React.CSSProperties) : undefined}
+              style={
+                hoveredTarget === 'sv'
+                  ? ({ borderColor: 'var(--accent-hex)' } as React.CSSProperties)
+                  : undefined
+              }
             >
               <ViewCanvas2D
                 viewType={displayOptions.sideViewMode === 'right' ? 'rightSide' : 'leftSide'}
@@ -201,7 +214,11 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
                 showHiddenLines={displayOptions.showHiddenLines}
                 showDimensions={displayOptions.showDimensions}
                 showCenterLines={displayOptions.showCenterLines}
-                label={displayOptions.sideViewMode === 'right' ? 'RIGHT SIDE VIEW (RHSV)' : 'LEFT SIDE VIEW (LHSV)'}
+                label={
+                  displayOptions.sideViewMode === 'right'
+                    ? 'RIGHT SIDE VIEW (RHSV)'
+                    : 'LEFT SIDE VIEW (LHSV)'
+                }
                 sublabel="PROFILE VIEW"
                 planeName={displayOptions.sideViewMode === 'right' ? 'L.P.P.' : 'R.P.P.'}
                 quadrant="Quadrant 2"
@@ -219,7 +236,11 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
                   ? 'ring-2 ring-inset ring-[var(--accent-hex)] shadow-[0_0_20px_var(--accent-glow)]'
                   : ''
               }`}
-              style={hoveredTarget === 'tv' ? ({ borderColor: 'var(--accent-hex)' } as React.CSSProperties) : undefined}
+              style={
+                hoveredTarget === 'tv'
+                  ? ({ borderColor: 'var(--accent-hex)' } as React.CSSProperties)
+                  : undefined
+              }
             >
               <ViewCanvas2D
                 viewType="top"
@@ -292,7 +313,11 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center p-2">
-                    <svg className="w-full h-full max-h-[140px]" viewBox="0 0 220 120" preserveAspectRatio="xMidYMid meet">
+                    <svg
+                      className="w-full h-full max-h-[140px]"
+                      viewBox="0 0 220 120"
+                      preserveAspectRatio="xMidYMid meet"
+                    >
                       {displayOptions.showMiterLine && (
                         <g>
                           <line
@@ -394,11 +419,7 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
                 X
               </div>
 
-              <div
-                className={`w-full h-[2px] ${
-                  isDark ? 'bg-white/60' : 'bg-black/70'
-                }`}
-              />
+              <div className={`w-full h-[2px] ${isDark ? 'bg-white/60' : 'bg-black/70'}`} />
 
               <div
                 className={`absolute right-2 -top-6 px-1.5 py-0.5 rounded font-bold text-xs ${
@@ -419,11 +440,7 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
                 X₁
               </div>
 
-              <div
-                className={`h-full w-[2px] ${
-                  isDark ? 'bg-white/60' : 'bg-black/70'
-                }`}
-              />
+              <div className={`h-full w-[2px] ${isDark ? 'bg-white/60' : 'bg-black/70'}`} />
 
               <div
                 className={`absolute bottom-2 -left-8 px-1.5 py-0.5 rounded font-bold text-xs ${

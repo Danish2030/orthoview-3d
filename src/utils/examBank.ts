@@ -101,7 +101,8 @@ export const EXAM_BANK_24EST1004C: ExamBankQuestion[] = [
     dimensions: { length: 30, width: 30, height: 70 },
     rotation: { x: 0, y: 0, z: 0 },
     sideViewMode: 'left',
-    phase2Note: 'Base solid loaded. Interactive 40° cutting plane & surface unfolding arrive in Phase 2 (v3.2).',
+    phase2Note:
+      'Base solid loaded. Interactive 40° cutting plane & surface unfolding arrive in Phase 2 (v3.2).',
   },
   {
     id: 'qp-q6',
@@ -115,7 +116,8 @@ export const EXAM_BANK_24EST1004C: ExamBankQuestion[] = [
     dimensions: { length: 50, width: 50, height: 70 },
     rotation: { x: 0, y: 0, z: 0 },
     sideViewMode: 'left',
-    phase2Note: 'Base cone loaded. Interactive section plane, 45° hatching & true shape arrive in Phase 2 (v3.2).',
+    phase2Note:
+      'Base cone loaded. Interactive section plane, 45° hatching & true shape arrive in Phase 2 (v3.2).',
   },
   {
     id: 'qp-q7',
@@ -129,7 +131,8 @@ export const EXAM_BANK_24EST1004C: ExamBankQuestion[] = [
     dimensions: { length: 60, width: 60, height: 40 },
     rotation: { x: 0, y: 0, z: 0 },
     sideViewMode: 'left',
-    phase2Note: 'Base hexagonal prism loaded. Compound Isometric stacking & 0.816× scale arrive in Phase 2 (v3.2).',
+    phase2Note:
+      'Base hexagonal prism loaded. Compound Isometric stacking & 0.816× scale arrive in Phase 2 (v3.2).',
   },
   {
     id: 'qp-q8',
@@ -143,7 +146,8 @@ export const EXAM_BANK_24EST1004C: ExamBankQuestion[] = [
     dimensions: { length: 42, width: 42, height: 60 },
     rotation: { x: 0, y: 0, z: 0 },
     sideViewMode: 'left',
-    phase2Note: 'Base pentagonal pyramid loaded. Station-Point Perspective engine arrives in Phase 2 (v3.2).',
+    phase2Note:
+      'Base pentagonal pyramid loaded. Station-Point Perspective engine arrives in Phase 2 (v3.2).',
   },
   {
     id: 'qp-q9',

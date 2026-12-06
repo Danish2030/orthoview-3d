@@ -21,7 +21,7 @@
 
 **VectorDesk** unites two traditionally disconnected CAD workflows inside one fast, browser-native React + Three.js (WebGL) application:
 
-1. **Academic Stream (B.Tech Engineering Graphics):** Interactive 3D solid modeling, live X/Y/Z section cutting, and synchronized ISO 128 / BIS SP:46 First-Angle & Third-Angle Orthographic drawing generation.
+1. **Academic Stream (B.Tech Engineering Graphics):** Interactive 3D solid modeling, live X/Y/Z section cutting, and First-Angle & Third-Angle multi-view Orthographic drawing generation (aligned with classroom B.Tech Engineering Graphics conventions; full ISO 128 / BIS SP:46 drawing-standard validation is not claimed — see Honest Roadmap).
 2. **Professional Stream (Builders, Civil & Architectural CAD):** Seven integrated construction planning, structural framing, staircase, elevation/section, MEP overlay, site FAR compliance, and BOQ estimation modules with Metric/Imperial switching and production CAD/print exports.
 
 ---
@@ -51,15 +51,15 @@
 
 ### 2. Professional Stream — Builders & Civil CAD (`7 Modules`)
 
-| #     | Module                                  | Capabilities                                                                                                                                                                                            |
-| ----- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1** | **Floor Plan Studio (`2D -> 3D`)**      | Parametric rooms, `230mm` / `115mm` walls, doors & windows, live Carpet vs. Built-Up area, **1BHK / 2BHK / 3BHK / Commercial Shop** presets, centered SVG zoom/pan, and live extruded 3D WebGL preview. |
-| **2** | **Column Grid & Structural Framing**    | Dynamic `xSpans` / `ySpans` center-line grids, 1-click **"Sync Grid from Floor Plan"**, isolated/combined footings, plinth beams, and unclipped RCC column/stirrup cross-section detailer.              |
-| **3** | **Staircase Designer (`2D + 3D`)**      | True 2D plan, longitudinal section, and 3D Three.js models for **Dog-Legged**, **L-Shaped**, and **Open-Well** staircases with `2R + T` comfort, handrail height, and headroom checks.                  |
-| **4** | **Elevation & Cross-Section Generator** | Front, Rear, Side Elevations and Section A-A with dynamic multi-storey GL/PL/Sill/Lintel/Slab benchmarks and CAD material hatching (Brick, RCC, Earth Fill).                                            |
-| **5** | **MEP Services Overlay**                | Toggleable **Electrical (`E-LITE`)**, **Plumbing (`P-PIPE` + inspection chambers)**, and **HVAC (`M-HVAC`)** runs routed dynamically from room bounds and synced to CAD Layers.                         |
-| **6** | **Site Plan, Setback & FAR Calculator** | Plot envelope diagram, setback compliance check, zero-buildable-envelope warning, multi-storey FAR analysis, and `m²` / `sq.ft` / **Cents** conversion.                                                 |
-| **7** | **Live BOQ & Joinery Schedule**         | Multi-floor concrete, rebar steel, masonry, plaster, and tile takeoff (`metric` & `imperial`) + Door/Window Schedule with `.CSV`, `.DXF`, and print-ready **GFC `.SVG` / `.PDF`** export.               |
+| #     | Module                                  | Capabilities                                                                                                                                                                                                                                                                |
+| ----- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1** | **Floor Plan Studio (`2D -> 3D`)**      | Parametric rooms, multi-floor levels with upper-floor stair/lift voids, `230mm` / `115mm` walls, doors & windows, Net Clear Floor Area, RERA-style carpet estimate, Built-Up area, **1BHK / 2BHK / 3BHK / Shop** presets, centered SVG zoom/pan, and live 3D WebGL preview. |
+| **2** | **Column Grid & Structural Framing**    | Dynamic `xSpans` / `ySpans` center-line grids, 1-click **"Sync Grid from Floor Plan"**, isolated/combined footings, plinth beams, and unclipped RCC column/stirrup cross-section detailer.                                                                                  |
+| **3** | **Staircase Designer (`2D + 3D`)**      | True 2D plan, longitudinal section, and 3D Three.js models for **Dog-Legged**, **L-Shaped**, and **Open-Well** staircases with `2R + T` comfort, handrail height, and headroom checks.                                                                                      |
+| **4** | **Elevation & Cross-Section Generator** | Front, Rear, Side Elevations and Section A-A with dynamic multi-storey GL/PL/Sill/Lintel/Slab benchmarks and CAD material hatching (Brick, RCC, Earth Fill).                                                                                                                |
+| **5** | **MEP Services Overlay**                | Toggleable **Electrical (`E-LITE`)**, **Plumbing (`P-PIPE` + inspection chambers)**, and **HVAC (`M-HVAC`)** runs routed dynamically from room bounds and synced to CAD Layers.                                                                                             |
+| **6** | **Site Plan, Setback & FAR Calculator** | Plot envelope diagram, dimensional setback fit check, zero-buildable-envelope validation, drawn Ground Coverage % & drawn FAR vs. allowable envelope limits, `m²` / `sq.ft` / **Cents** conversion, and regulatory verification notice.                                     |
+| **7** | **Live BOQ & Joinery Schedule**         | Multi-floor concrete, rebar steel, masonry, plaster, and tile takeoff (`metric` & `imperial`), Net Clear / RERA-style / Built-Up summary + estimate notice, and Door/Window Schedule with `.CSV`, `.DXF`, and GFC `.SVG` / `.PDF` export.                                   |
 
 ---
 
@@ -105,7 +105,7 @@ flowchart LR
 
 - **Frontend:** React `18`, TypeScript (`strict: true`), Vite (`5.x`), Tailwind CSS (`darkMode: 'class'`)
 - **3D Engine:** Three.js `0.160.0` + `three-bvh-csg`
-- **Drafting & Exports:** Custom precision SVG CAD engine, AutoCAD R12 layered `.DXF`, ISO 5457 GFC `.SVG`/`.PDF`, `.STL`, `.CSV`
+- **Drafting & Exports:** Custom precision SVG CAD engine, AutoCAD R12 (`AC1009`) layered `.DXF`, A1/A2/A3 GFC `.SVG`/`.PDF`, `.STL`, `.CSV`
 - **Browser Support:** Modern evergreen browsers with WebGL and ES2020 support — Chrome/Edge `110+`, Firefox `115+`, Safari `16+` on Desktop (`1024px+`) and Mobile (`390px+`).
 
 ---
@@ -147,9 +147,10 @@ npm run build
 
 - [x] Dual-Stream Architecture (Academic B.Tech Graphics + 7 Pro Builders Modules)
 - [x] Unified Metric/Imperial calculations, dynamic Column Grid sync, and 3-type Staircase 2D/3D engine
-- [x] AutoCAD R12 layered `.DXF`, GFC `.SVG`/`.PDF`, `.CSV`, and `.STL` exports
+- [x] AutoCAD R12 (`AC1009`) layered `.DXF`, GFC `.SVG`/`.PDF`, `.CSV`, and `.STL` exports with input escaping & enforced CSP headers
 - [x] Dual theme (`Blueprint Dark` / `Paper Light`) + 4 synced liquid-glass accents
-- [ ] Automated Unit, Golden Export & Playwright E2E Test Suite + GitHub Actions CI
+- [x] Polygon Union Geometry, Multi-Floor Voids, Drawn Ground Coverage/FAR & Net Clear vs. RERA-Style Carpet Estimates
+- [x] Automated Unit, Component, Golden Snapshot & Playwright E2E Test Suite (`ci.yml` on `main`)
 - [ ] Interactive 2D Wall / Door / Window Drafting & Grid Snapping
 - [ ] Development of Surfaces & True Shape of Section Views
 - [ ] JSON Project Export/Import, URL State Sharing & Full WCAG AA Accessibility Audit

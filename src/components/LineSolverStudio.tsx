@@ -155,7 +155,10 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
           )}
 
           {/* Ask / Paste Line Question Box */}
-          <form onSubmit={handleSolveLineQuestion} className="p-3.5 rounded-2xl glass-card space-y-2.5">
+          <form
+            onSubmit={handleSolveLineQuestion}
+            className="p-3.5 rounded-2xl glass-card space-y-2.5"
+          >
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold flex items-center gap-1.5">
                 <Wand2 className="w-3.5 h-3.5 opacity-80" />
@@ -201,10 +204,28 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
           {/* Numeric + Slider Controls */}
           <div className="space-y-3">
             {[
-              { key: 'trueLength' as const, label: 'True Length (TL)', min: 20, max: 110, unit: 'mm' },
+              {
+                key: 'trueLength' as const,
+                label: 'True Length (TL)',
+                min: 20,
+                max: 110,
+                unit: 'mm',
+              },
               { key: 'distHP' as const, label: 'End A above HP', min: 0, max: 50, unit: 'mm' },
-              { key: 'distVP' as const, label: 'End A in front of VP', min: 0, max: 50, unit: 'mm' },
-              { key: 'thetaHP' as const, label: 'Inclination to HP (θ)', min: 0, max: 80, unit: '°' },
+              {
+                key: 'distVP' as const,
+                label: 'End A in front of VP',
+                min: 0,
+                max: 50,
+                unit: 'mm',
+              },
+              {
+                key: 'thetaHP' as const,
+                label: 'Inclination to HP (θ)',
+                min: 0,
+                max: 80,
+                unit: '°',
+              },
               { key: 'phiVP' as const, label: 'Inclination to VP (φ)', min: 0, max: 80, unit: '°' },
             ].map((item) => (
               <div key={item.key} className="p-3.5 rounded-2xl glass-card space-y-2">
@@ -313,7 +334,7 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
             <span>Orthographic Projection of Straight Line AB — Rotation / Locus Method</span>
           </div>
           <span className="text-[11px] opacity-55">
-            {studentName ? `${studentName} • ` : ''}ISO 128 First-Angle
+            {studentName ? `${studentName} • ` : ''}First-Angle Orthographic
           </span>
         </div>
 
@@ -457,7 +478,13 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
                       strokeDasharray="3 3"
                     />
                     <circle cx={vtPt.x} cy={vtPt.y} r="3.5" fill={strokePrimary} />
-                    <text x={vtPt.x - 24} y={vtPt.y + 14} fill={strokePrimary} fontSize="10" fontWeight="600">
+                    <text
+                      x={vtPt.x - 24}
+                      y={vtPt.y + 14}
+                      fill={strokePrimary}
+                      fontSize="10"
+                      fontWeight="600"
+                    >
                       VT
                     </text>
                   </>
@@ -484,7 +511,13 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
                       strokeDasharray="3 3"
                     />
                     <circle cx={htPt.x} cy={htPt.y} r="3.5" fill={strokePrimary} />
-                    <text x={htPt.x - 24} y={htPt.y + 14} fill={strokePrimary} fontSize="10" fontWeight="600">
+                    <text
+                      x={htPt.x - 24}
+                      y={htPt.y + 14}
+                      fill={strokePrimary}
+                      fontSize="10"
+                      fontWeight="600"
+                    >
                       HT
                     </text>
                   </>
@@ -513,22 +546,46 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
 
                 {/* Point Markers & Labels */}
                 <circle cx={aPrime.x} cy={aPrime.y} r="3.2" fill={strokePrimary} />
-                <text x={aPrime.x - 16} y={aPrime.y - 6} fill={strokePrimary} fontSize="11" fontWeight="600">
+                <text
+                  x={aPrime.x - 16}
+                  y={aPrime.y - 6}
+                  fill={strokePrimary}
+                  fontSize="11"
+                  fontWeight="600"
+                >
                   a&apos;
                 </text>
 
                 <circle cx={bPrime.x} cy={bPrime.y} r="3.2" fill={strokePrimary} />
-                <text x={bPrime.x + 6} y={bPrime.y - 6} fill={strokePrimary} fontSize="11" fontWeight="600">
+                <text
+                  x={bPrime.x + 6}
+                  y={bPrime.y - 6}
+                  fill={strokePrimary}
+                  fontSize="11"
+                  fontWeight="600"
+                >
                   b&apos; ({calc.lenFV.toFixed(1)}mm)
                 </text>
 
                 <circle cx={aPlan.x} cy={aPlan.y} r="3.2" fill={strokePrimary} />
-                <text x={aPlan.x - 14} y={aPlan.y + 14} fill={strokePrimary} fontSize="11" fontWeight="600">
+                <text
+                  x={aPlan.x - 14}
+                  y={aPlan.y + 14}
+                  fill={strokePrimary}
+                  fontSize="11"
+                  fontWeight="600"
+                >
                   a
                 </text>
 
                 <circle cx={bPlan.x} cy={bPlan.y} r="3.2" fill={strokePrimary} />
-                <text x={bPlan.x + 6} y={bPlan.y + 14} fill={strokePrimary} fontSize="11" fontWeight="600">
+                <text
+                  x={bPlan.x + 6}
+                  y={bPlan.y + 14}
+                  fill={strokePrimary}
+                  fontSize="11"
+                  fontWeight="600"
+                >
                   b ({calc.lenTV.toFixed(1)}mm)
                 </text>
               </>

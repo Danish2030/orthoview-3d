@@ -9,14 +9,7 @@ export type ProModuleId =
   | 'site-far'
   | 'boq-schedule';
 
-export type CadLayerId =
-  | 'A-WALL'
-  | 'A-DOOR'
-  | 'S-COLS'
-  | 'E-LITE'
-  | 'P-PIPE'
-  | 'M-HVAC'
-  | 'A-DIMS';
+export type CadLayerId = 'A-WALL' | 'A-DOOR' | 'S-COLS' | 'E-LITE' | 'P-PIPE' | 'M-HVAC' | 'A-DIMS';
 
 export interface CadLayerConfig {
   id: CadLayerId;
@@ -27,13 +20,55 @@ export interface CadLayerConfig {
 }
 
 export const DEFAULT_CAD_LAYERS: CadLayerConfig[] = [
-  { id: 'A-WALL', label: 'Walls & Slabs (A-WALL)', color: '#38bdf8', visible: true, lineWeight: 0.5 },
-  { id: 'A-DOOR', label: 'Doors & Windows (A-DOOR)', color: '#fbbf24', visible: true, lineWeight: 0.25 },
-  { id: 'S-COLS', label: 'Columns & Footings (S-COLS)', color: '#ef4444', visible: true, lineWeight: 0.35 },
-  { id: 'E-LITE', label: 'Electrical & Lighting (E-LITE)', color: '#eab308', visible: true, lineWeight: 0.25 },
-  { id: 'P-PIPE', label: 'Plumbing & Drainage (P-PIPE)', color: '#06b6d4', visible: true, lineWeight: 0.3 },
-  { id: 'M-HVAC', label: 'HVAC & Ducts (M-HVAC)', color: '#a855f7', visible: true, lineWeight: 0.3 },
-  { id: 'A-DIMS', label: 'Dimensions & Grids (A-DIMS)', color: '#94a3b8', visible: true, lineWeight: 0.18 },
+  {
+    id: 'A-WALL',
+    label: 'Walls & Slabs (A-WALL)',
+    color: '#38bdf8',
+    visible: true,
+    lineWeight: 0.5,
+  },
+  {
+    id: 'A-DOOR',
+    label: 'Doors & Windows (A-DOOR)',
+    color: '#fbbf24',
+    visible: true,
+    lineWeight: 0.25,
+  },
+  {
+    id: 'S-COLS',
+    label: 'Columns & Footings (S-COLS)',
+    color: '#ef4444',
+    visible: true,
+    lineWeight: 0.35,
+  },
+  {
+    id: 'E-LITE',
+    label: 'Electrical & Lighting (E-LITE)',
+    color: '#eab308',
+    visible: true,
+    lineWeight: 0.25,
+  },
+  {
+    id: 'P-PIPE',
+    label: 'Plumbing & Drainage (P-PIPE)',
+    color: '#06b6d4',
+    visible: true,
+    lineWeight: 0.3,
+  },
+  {
+    id: 'M-HVAC',
+    label: 'HVAC & Ducts (M-HVAC)',
+    color: '#a855f7',
+    visible: true,
+    lineWeight: 0.3,
+  },
+  {
+    id: 'A-DIMS',
+    label: 'Dimensions & Grids (A-DIMS)',
+    color: '#94a3b8',
+    visible: true,
+    lineWeight: 0.18,
+  },
 ];
 
 export interface GfcRevision {
@@ -175,13 +210,28 @@ export interface BoqSettings {
   cementBagRate: number;
 }
 
+export interface FloorPlanLevel {
+  id: string;
+  /** 0-based floor index: 0 = Ground Floor (Floor 1), 1 = First Floor (Floor 2), etc. */
+  floorIndex: number;
+  label: string;
+  rooms: ProRoom[];
+  /** Stairwell cutout area (m²) deducted on upper floors (floorIndex >= 1). */
+  stairVoidSqM?: number;
+  /** Lift shaft cutout area (m²) deducted on upper floors (floorIndex >= 1). */
+  liftVoidSqM?: number;
+}
+
 export interface ProProjectState {
   id: string;
   name: string;
   unitSystem: UnitSystem;
   activeLayerIds: CadLayerId[];
   layers: CadLayerConfig[];
+  /** Ground floor rooms (Floor 1); remains canonical for single-plan and legacy v4.1 projects. */
   rooms: ProRoom[];
+  /** Optional per-floor plans & upper-floor stair/lift cutout voids (when customized). */
+  floorPlans?: FloorPlanLevel[];
   buildingLevels: BuildingLevels;
   columnGrid: ColumnGridConfig;
   staircase: StaircaseConfig;
@@ -225,8 +275,24 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
         { id: 'd-liv-2', wall: 'E', offset: 2200, widthMm: 900, tag: 'D2' },
       ],
       windows: [
-        { id: 'w-liv-1', wall: 'W', offset: 1200, widthMm: 1500, sillMm: 900, heightMm: 1200, tag: 'W1' },
-        { id: 'w-liv-2', wall: 'W', offset: 2800, widthMm: 1200, sillMm: 900, heightMm: 1200, tag: 'W2' },
+        {
+          id: 'w-liv-1',
+          wall: 'W',
+          offset: 1200,
+          widthMm: 1500,
+          sillMm: 900,
+          heightMm: 1200,
+          tag: 'W1',
+        },
+        {
+          id: 'w-liv-2',
+          wall: 'W',
+          offset: 2800,
+          widthMm: 1200,
+          sillMm: 900,
+          heightMm: 1200,
+          tag: 'W2',
+        },
       ],
       floorType: 'vitrified',
     },
@@ -240,7 +306,17 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
       wallExtMm: 230,
       wallIntMm: 115,
       doors: [{ id: 'd-kit-1', wall: 'W', offset: 800, widthMm: 900, tag: 'D2' }],
-      windows: [{ id: 'w-kit-1', wall: 'E', offset: 1000, widthMm: 1200, sillMm: 1050, heightMm: 1000, tag: 'W3' }],
+      windows: [
+        {
+          id: 'w-kit-1',
+          wall: 'E',
+          offset: 1000,
+          widthMm: 1200,
+          sillMm: 1050,
+          heightMm: 1000,
+          tag: 'W3',
+        },
+      ],
       floorType: 'anti-skid',
     },
     {
@@ -254,8 +330,24 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
       wallIntMm: 115,
       doors: [{ id: 'd-mbr-1', wall: 'S', offset: 1000, widthMm: 900, tag: 'D2' }],
       windows: [
-        { id: 'w-mbr-1', wall: 'W', offset: 1200, widthMm: 1500, sillMm: 900, heightMm: 1200, tag: 'W1' },
-        { id: 'w-mbr-2', wall: 'N', offset: 1400, widthMm: 1200, sillMm: 900, heightMm: 1200, tag: 'W2' },
+        {
+          id: 'w-mbr-1',
+          wall: 'W',
+          offset: 1200,
+          widthMm: 1500,
+          sillMm: 900,
+          heightMm: 1200,
+          tag: 'W1',
+        },
+        {
+          id: 'w-mbr-2',
+          wall: 'N',
+          offset: 1400,
+          widthMm: 1200,
+          sillMm: 900,
+          heightMm: 1200,
+          tag: 'W2',
+        },
       ],
       floorType: 'hardwood',
     },
@@ -269,7 +361,17 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
       wallExtMm: 230,
       wallIntMm: 115,
       doors: [{ id: 'd-bed2-1', wall: 'W', offset: 800, widthMm: 900, tag: 'D2' }],
-      windows: [{ id: 'w-bed2-1', wall: 'E', offset: 1100, widthMm: 1400, sillMm: 900, heightMm: 1200, tag: 'W2' }],
+      windows: [
+        {
+          id: 'w-bed2-1',
+          wall: 'E',
+          offset: 1100,
+          widthMm: 1400,
+          sillMm: 900,
+          heightMm: 1200,
+          tag: 'W2',
+        },
+      ],
       floorType: 'vitrified',
     },
     {
@@ -282,7 +384,17 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
       wallExtMm: 230,
       wallIntMm: 115,
       doors: [{ id: 'd-bth-1', wall: 'W', offset: 400, widthMm: 750, tag: 'D3' }],
-      windows: [{ id: 'w-bth-1', wall: 'N', offset: 800, widthMm: 600, sillMm: 1800, heightMm: 600, tag: 'V1' }],
+      windows: [
+        {
+          id: 'w-bth-1',
+          wall: 'N',
+          offset: 800,
+          widthMm: 600,
+          sillMm: 1800,
+          heightMm: 600,
+          tag: 'V1',
+        },
+      ],
       floorType: 'anti-skid',
     },
   ],
@@ -306,16 +418,166 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
       { label: '3-4', spanMm: 3800 },
     ],
     columns: [
-      { id: 'c1', gridX: 'A', gridY: '1', x: 0, y: 0, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1500, footingLengthMm: 1500, mainBarsCount: 6, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
-      { id: 'c2', gridX: 'B', gridY: '1', x: 4500, y: 0, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1500, footingLengthMm: 1500, mainBarsCount: 6, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
-      { id: 'c3', gridX: 'A', gridY: '2', x: 0, y: 1800, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1500, footingLengthMm: 1500, mainBarsCount: 6, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
-      { id: 'c4', gridX: 'B', gridY: '2', x: 4500, y: 1800, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1650, footingLengthMm: 1650, mainBarsCount: 8, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
-      { id: 'c5', gridX: 'C', gridY: '2', x: 7700, y: 1800, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1500, footingLengthMm: 1500, mainBarsCount: 6, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
-      { id: 'c6', gridX: 'A', gridY: '3', x: 0, y: 6000, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1650, footingLengthMm: 1650, mainBarsCount: 8, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
-      { id: 'c7', gridX: 'B', gridY: '3', x: 4500, y: 6000, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1650, footingLengthMm: 1650, mainBarsCount: 8, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
-      { id: 'c8', gridX: 'C', gridY: '3', x: 7700, y: 6000, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1500, footingLengthMm: 1500, mainBarsCount: 6, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
-      { id: 'c9', gridX: 'A', gridY: '4', x: 0, y: 9800, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1500, footingLengthMm: 1500, mainBarsCount: 6, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
-      { id: 'c10', gridX: 'B', gridY: '4', x: 4500, y: 9800, widthMm: 230, depthMm: 450, footingType: 'isolated', footingWidthMm: 1500, footingLengthMm: 1500, mainBarsCount: 6, mainBarsDiaMm: 16, stirrupDiaMm: 8, stirrupSpacingMm: 150 },
+      {
+        id: 'c1',
+        gridX: 'A',
+        gridY: '1',
+        x: 0,
+        y: 0,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1000,
+        footingLengthMm: 1000,
+        mainBarsCount: 6,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
+      {
+        id: 'c2',
+        gridX: 'B',
+        gridY: '1',
+        x: 4500,
+        y: 0,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1000,
+        footingLengthMm: 1000,
+        mainBarsCount: 6,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
+      {
+        id: 'c3',
+        gridX: 'A',
+        gridY: '2',
+        x: 0,
+        y: 1800,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1000,
+        footingLengthMm: 1000,
+        mainBarsCount: 6,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
+      {
+        id: 'c4',
+        gridX: 'B',
+        gridY: '2',
+        x: 4500,
+        y: 1800,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1150,
+        footingLengthMm: 1150,
+        mainBarsCount: 8,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
+      {
+        id: 'c5',
+        gridX: 'C',
+        gridY: '2',
+        x: 7700,
+        y: 1800,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1000,
+        footingLengthMm: 1000,
+        mainBarsCount: 6,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
+      {
+        id: 'c6',
+        gridX: 'A',
+        gridY: '3',
+        x: 0,
+        y: 6000,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1150,
+        footingLengthMm: 1150,
+        mainBarsCount: 8,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
+      {
+        id: 'c7',
+        gridX: 'B',
+        gridY: '3',
+        x: 4500,
+        y: 6000,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1150,
+        footingLengthMm: 1150,
+        mainBarsCount: 8,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
+      {
+        id: 'c8',
+        gridX: 'C',
+        gridY: '3',
+        x: 7700,
+        y: 6000,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1000,
+        footingLengthMm: 1000,
+        mainBarsCount: 6,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
+      {
+        id: 'c9',
+        gridX: 'A',
+        gridY: '4',
+        x: 0,
+        y: 9800,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1000,
+        footingLengthMm: 1000,
+        mainBarsCount: 6,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
+      {
+        id: 'c10',
+        gridX: 'B',
+        gridY: '4',
+        x: 4500,
+        y: 9800,
+        widthMm: 230,
+        depthMm: 300,
+        footingType: 'isolated',
+        footingWidthMm: 1000,
+        footingLengthMm: 1000,
+        mainBarsCount: 6,
+        mainBarsDiaMm: 16,
+        stirrupDiaMm: 8,
+        stirrupSpacingMm: 150,
+      },
     ],
     showPlinthBeam: true,
     beamWidthMm: 230,
@@ -346,15 +608,96 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
     northAngleDeg: 0,
   },
   mepNodes: [
-    { id: 'mep-1', roomId: 'room-1', type: 'light', discipline: 'electrical', x: 2250, y: 900, tag: 'L1', specs: '12W Warm Recessed LED' },
-    { id: 'mep-2', roomId: 'room-2', type: 'db', discipline: 'electrical', x: 200, y: 2200, tag: 'DB-1', specs: '8-Way 3-Phase MCB DB' },
-    { id: 'mep-3', roomId: 'room-2', type: 'light', discipline: 'electrical', x: 2250, y: 3900, tag: 'L2', specs: '18W Panel Light' },
-    { id: 'mep-4', roomId: 'room-2', type: 'ac', discipline: 'electrical', x: 4300, y: 3000, tag: 'AC-1', specs: '1.5 Ton Split AC Point' },
-    { id: 'mep-5', roomId: 'room-3', type: 'tap', discipline: 'plumbing', x: 6500, y: 2200, tag: 'SINK-1', specs: 'Kitchen Double Bowl SS Sink' },
-    { id: 'mep-6', roomId: 'room-3', type: 'drain', discipline: 'plumbing', x: 6700, y: 2000, tag: 'GT-1', specs: '75mm Nahani Trap' },
-    { id: 'mep-7', roomId: 'room-6', type: 'tap', discipline: 'plumbing', x: 5000, y: 8800, tag: 'EWC-1', specs: 'Wall-Hung Commode with Flush Valve' },
-    { id: 'mep-8', roomId: 'room-6', type: 'drain', discipline: 'plumbing', x: 5200, y: 9000, tag: 'IC-1', specs: '110mm Soil Pipe to Inspection Chamber' },
-    { id: 'mep-9', roomId: 'room-4', type: 'diffuser', discipline: 'hvac', x: 2000, y: 7900, tag: 'DIFF-1', specs: 'Linear Slot Supply Diffuser' },
+    {
+      id: 'mep-1',
+      roomId: 'room-1',
+      type: 'light',
+      discipline: 'electrical',
+      x: 2250,
+      y: 900,
+      tag: 'L1',
+      specs: '12W Warm Recessed LED',
+    },
+    {
+      id: 'mep-2',
+      roomId: 'room-2',
+      type: 'db',
+      discipline: 'electrical',
+      x: 200,
+      y: 2200,
+      tag: 'DB-1',
+      specs: '8-Way 3-Phase MCB DB',
+    },
+    {
+      id: 'mep-3',
+      roomId: 'room-2',
+      type: 'light',
+      discipline: 'electrical',
+      x: 2250,
+      y: 3900,
+      tag: 'L2',
+      specs: '18W Panel Light',
+    },
+    {
+      id: 'mep-4',
+      roomId: 'room-2',
+      type: 'ac',
+      discipline: 'electrical',
+      x: 4300,
+      y: 3000,
+      tag: 'AC-1',
+      specs: '1.5 Ton Split AC Point',
+    },
+    {
+      id: 'mep-5',
+      roomId: 'room-3',
+      type: 'tap',
+      discipline: 'plumbing',
+      x: 6500,
+      y: 2200,
+      tag: 'SINK-1',
+      specs: 'Kitchen Double Bowl SS Sink',
+    },
+    {
+      id: 'mep-6',
+      roomId: 'room-3',
+      type: 'drain',
+      discipline: 'plumbing',
+      x: 6700,
+      y: 2000,
+      tag: 'GT-1',
+      specs: '75mm Nahani Trap',
+    },
+    {
+      id: 'mep-7',
+      roomId: 'room-6',
+      type: 'tap',
+      discipline: 'plumbing',
+      x: 5000,
+      y: 8800,
+      tag: 'EWC-1',
+      specs: 'Wall-Hung Commode with Flush Valve',
+    },
+    {
+      id: 'mep-8',
+      roomId: 'room-6',
+      type: 'drain',
+      discipline: 'plumbing',
+      x: 5200,
+      y: 9000,
+      tag: 'IC-1',
+      specs: '110mm Soil Pipe to Inspection Chamber',
+    },
+    {
+      id: 'mep-9',
+      roomId: 'room-4',
+      type: 'diffuser',
+      discipline: 'hvac',
+      x: 2000,
+      y: 7900,
+      tag: 'DIFF-1',
+      specs: 'Linear Slot Supply Diffuser',
+    },
   ],
   gfcMeta: {
     projectTitle: 'Sunrise Villa Residential Project',
@@ -367,8 +710,18 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
     northAngle: 0,
     revisions: [
       { rev: 'R0', date: '12/10/2026', description: 'Initial Concept & Tender', status: 'Tender' },
-      { rev: 'R1', date: '04/11/2026', description: 'Client Approval & Municipal Check', status: 'Approval' },
-      { rev: 'R2', date: '25/11/2026', description: 'Good For Construction Release', status: 'GFC' },
+      {
+        rev: 'R1',
+        date: '04/11/2026',
+        description: 'Client Approval & Municipal Check',
+        status: 'Approval',
+      },
+      {
+        rev: 'R2',
+        date: '25/11/2026',
+        description: 'Good For Construction Release',
+        status: 'GFC',
+      },
     ],
   },
   boqSettings: {
@@ -380,8 +733,10 @@ export const DEFAULT_PRO_PROJECT: ProProjectState = {
   },
 };
 
-
 const finiteNum = (val: unknown, fallback: number, min = -Infinity, max = Infinity): number => {
+  if (val === null || val === undefined || val === '' || typeof val === 'boolean') {
+    return fallback;
+  }
   const n = typeof val === 'number' ? val : Number(val);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
@@ -390,7 +745,11 @@ const finiteNum = (val: unknown, fallback: number, min = -Infinity, max = Infini
 /**
  * Generates an aligned RCC column grid & footing layout directly from active floor plan rooms.
  */
-export function buildColumnGridFromRooms(rooms: ProRoom[], existing?: Partial<ColumnGridConfig>): ColumnGridConfig {
+export function buildColumnGridFromRooms(
+  rooms: ProRoom[],
+  existing?: Partial<ColumnGridConfig>,
+  numFloors = 1
+): ColumnGridConfig {
   const safeRooms = rooms.length > 0 ? rooms : DEFAULT_PRO_PROJECT.rooms;
   const xsSet = new Set<number>();
   const ysSet = new Set<number>();
@@ -444,6 +803,9 @@ export function buildColumnGridFromRooms(rooms: ProRoom[], existing?: Partial<Co
       if (!touchesRoomCorner) continue;
 
       const isInterior = xi > 0 && xi < xs.length - 1 && yi > 0 && yi < ys.length - 1;
+      const isMultiStorey = numFloors >= 2;
+      const colDepthMm = isMultiStorey ? 450 : 300;
+      const footSizeMm = isMultiStorey ? (isInterior ? 1650 : 1500) : isInterior ? 1150 : 1000;
       columns.push({
         id: `c${colIdx++}`,
         gridX: xLabels[xi],
@@ -451,10 +813,10 @@ export function buildColumnGridFromRooms(rooms: ProRoom[], existing?: Partial<Co
         x: gx,
         y: gy,
         widthMm: 230,
-        depthMm: 450,
+        depthMm: colDepthMm,
         footingType: 'isolated',
-        footingWidthMm: isInterior ? 1650 : 1500,
-        footingLengthMm: isInterior ? 1650 : 1500,
+        footingWidthMm: footSizeMm,
+        footingLengthMm: footSizeMm,
         mainBarsCount: isInterior ? 8 : 6,
         mainBarsDiaMm: 16,
         stirrupDiaMm: 8,
@@ -473,6 +835,82 @@ export function buildColumnGridFromRooms(rooms: ProRoom[], existing?: Partial<Co
   };
 }
 
+function sanitizeRoomsList(rawRooms: unknown, fallbackRooms: ProRoom[]): ProRoom[] {
+  if (!Array.isArray(rawRooms) || rawRooms.length === 0) {
+    return fallbackRooms;
+  }
+  return rawRooms.map((r, idx) => {
+    const width = finiteNum(r?.width, 3600, 900, 30000);
+    const depth = finiteNum(r?.depth, 3000, 900, 30000);
+    const sanitizedPolygon: Point2D[] | undefined =
+      Array.isArray(r?.polygon) && r.polygon.length >= 3
+        ? r.polygon
+            .filter(
+              (pt: unknown): pt is Point2D =>
+                Boolean(pt) &&
+                typeof pt === 'object' &&
+                Number.isFinite((pt as Point2D).x) &&
+                Number.isFinite((pt as Point2D).y)
+            )
+            .map((pt: Point2D) => ({
+              x: finiteNum(pt.x, 0, -50000, 50000),
+              y: finiteNum(pt.y, 0, -50000, 50000),
+            }))
+        : undefined;
+    const baseRoom: ProRoom = {
+      ...DEFAULT_PRO_PROJECT.rooms[0],
+      ...r,
+      id: typeof r?.id === 'string' && r.id ? r.id : `room-recovered-${idx + 1}`,
+      name: typeof r?.name === 'string' && r.name ? r.name : `Room ${idx + 1}`,
+      x: finiteNum(r?.x, 0, -50000, 50000),
+      y: finiteNum(r?.y, 0, -50000, 50000),
+      width,
+      depth,
+      wallExtMm: finiteNum(r?.wallExtMm, 230, 75, 600),
+      wallIntMm: finiteNum(r?.wallIntMm, 115, 75, 450),
+      floorType:
+        r?.floorType === 'vitrified' ||
+        r?.floorType === 'granite' ||
+        r?.floorType === 'anti-skid' ||
+        r?.floorType === 'hardwood'
+          ? r.floorType
+          : 'vitrified',
+      doors: Array.isArray(r?.doors)
+        ? r.doors.map((d: ProRoomDoor, di: number) => ({
+            id: d?.id || `d-rec-${idx}-${di}`,
+            wall:
+              d?.wall === 'N' || d?.wall === 'S' || d?.wall === 'E' || d?.wall === 'W'
+                ? d.wall
+                : 'S',
+            offset: finiteNum(d?.offset, 600, 0, 25000),
+            widthMm: finiteNum(d?.widthMm, 900, 600, 3000),
+            tag: typeof d?.tag === 'string' && d.tag ? d.tag : `D${di + 1}`,
+          }))
+        : [],
+      windows: Array.isArray(r?.windows)
+        ? r.windows.map((w: ProRoomWindow, wi: number) => ({
+            id: w?.id || `w-rec-${idx}-${wi}`,
+            wall:
+              w?.wall === 'N' || w?.wall === 'S' || w?.wall === 'E' || w?.wall === 'W'
+                ? w.wall
+                : 'N',
+            offset: finiteNum(w?.offset, 600, 0, 25000),
+            widthMm: finiteNum(w?.widthMm, 1200, 400, 4000),
+            sillMm: finiteNum(w?.sillMm, 900, 0, 2100),
+            heightMm: finiteNum(w?.heightMm, 1200, 400, 2400),
+            tag: typeof w?.tag === 'string' && w.tag ? w.tag : `W${wi + 1}`,
+          }))
+        : [],
+    };
+    if (sanitizedPolygon && sanitizedPolygon.length >= 3) {
+      baseRoom.polygon = sanitizedPolygon;
+    } else {
+      delete baseRoom.polygon;
+    }
+    return baseRoom;
+  });
+}
+
 export function sanitizeProProject(raw: unknown): ProProjectState {
   if (!raw || typeof raw !== 'object') {
     return DEFAULT_PRO_PROJECT;
@@ -489,85 +927,44 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
         })
       : DEFAULT_CAD_LAYERS;
 
-  const activeLayerIds =
-    Array.isArray(obj.activeLayerIds)
-      ? obj.activeLayerIds.filter((id): id is CadLayerId => validLayerIds.has(id))
-      : DEFAULT_PRO_PROJECT.activeLayerIds;
+  const activeLayerIds = Array.isArray(obj.activeLayerIds)
+    ? obj.activeLayerIds.filter((id): id is CadLayerId => validLayerIds.has(id))
+    : DEFAULT_PRO_PROJECT.activeLayerIds;
 
-  const rooms: ProRoom[] =
-    Array.isArray(obj.rooms) && obj.rooms.length > 0
-      ? obj.rooms.map((r, idx) => {
-          const width = finiteNum(r?.width, 3600, 900, 30000);
-          const depth = finiteNum(r?.depth, 3000, 900, 30000);
-          const sanitizedPolygon: Point2D[] | undefined =
-            Array.isArray(r?.polygon) && r.polygon.length >= 3
-              ? r.polygon
-                  .filter(
-                    (pt): pt is Point2D =>
-                      Boolean(pt) &&
-                      typeof pt === 'object' &&
-                      Number.isFinite(pt.x) &&
-                      Number.isFinite(pt.y)
-                  )
-                  .map((pt) => ({
-                    x: finiteNum(pt.x, 0, -50000, 50000),
-                    y: finiteNum(pt.y, 0, -50000, 50000),
-                  }))
-              : undefined;
-          const baseRoom: ProRoom = {
-            ...DEFAULT_PRO_PROJECT.rooms[0],
-            ...r,
-            id: typeof r?.id === 'string' && r.id ? r.id : `room-recovered-${idx + 1}`,
-            name: typeof r?.name === 'string' && r.name ? r.name : `Room ${idx + 1}`,
-            x: finiteNum(r?.x, 0, -50000, 50000),
-            y: finiteNum(r?.y, 0, -50000, 50000),
-            width,
-            depth,
-            wallExtMm: finiteNum(r?.wallExtMm, 230, 75, 600),
-            wallIntMm: finiteNum(r?.wallIntMm, 115, 75, 450),
-            floorType:
-              r?.floorType === 'vitrified' ||
-              r?.floorType === 'granite' ||
-              r?.floorType === 'anti-skid' ||
-              r?.floorType === 'hardwood'
-                ? r.floorType
-                : 'vitrified',
-            doors: Array.isArray(r?.doors)
-              ? r.doors.map((d, di) => ({
-                  id: d?.id || `d-rec-${idx}-${di}`,
-                  wall: d?.wall === 'N' || d?.wall === 'S' || d?.wall === 'E' || d?.wall === 'W' ? d.wall : 'S',
-                  offset: finiteNum(d?.offset, 600, 0, 25000),
-                  widthMm: finiteNum(d?.widthMm, 900, 600, 3000),
-                  tag: typeof d?.tag === 'string' && d.tag ? d.tag : `D${di + 1}`,
-                }))
-              : [],
-            windows: Array.isArray(r?.windows)
-              ? r.windows.map((w, wi) => ({
-                  id: w?.id || `w-rec-${idx}-${wi}`,
-                  wall: w?.wall === 'N' || w?.wall === 'S' || w?.wall === 'E' || w?.wall === 'W' ? w.wall : 'N',
-                  offset: finiteNum(w?.offset, 600, 0, 25000),
-                  widthMm: finiteNum(w?.widthMm, 1200, 400, 4000),
-                  sillMm: finiteNum(w?.sillMm, 900, 0, 2100),
-                  heightMm: finiteNum(w?.heightMm, 1200, 400, 2400),
-                  tag: typeof w?.tag === 'string' && w.tag ? w.tag : `W${wi + 1}`,
-                }))
-              : [],
+  const rooms = sanitizeRoomsList(obj.rooms, DEFAULT_PRO_PROJECT.rooms);
+
+  const floorPlans: FloorPlanLevel[] | undefined =
+    Array.isArray(obj.floorPlans) && obj.floorPlans.length > 0
+      ? obj.floorPlans.map((lvl, idx) => {
+          const floorIndex = Math.round(finiteNum(lvl?.floorIndex ?? idx, idx, 0, 19));
+          const levelRooms = sanitizeRoomsList(lvl?.rooms, rooms);
+          const stairVoidSqM =
+            lvl?.stairVoidSqM !== undefined ? finiteNum(lvl.stairVoidSqM, 0, 0, 500) : undefined;
+          const liftVoidSqM =
+            lvl?.liftVoidSqM !== undefined ? finiteNum(lvl.liftVoidSqM, 0, 0, 500) : undefined;
+          return {
+            id: typeof lvl?.id === 'string' && lvl.id ? lvl.id : `floor-${floorIndex}`,
+            floorIndex,
+            label:
+              typeof lvl?.label === 'string' && lvl.label
+                ? lvl.label
+                : floorIndex === 0
+                  ? 'Ground Floor'
+                  : `Floor ${floorIndex + 1}`,
+            rooms: levelRooms,
+            ...(stairVoidSqM !== undefined ? { stairVoidSqM } : {}),
+            ...(liftVoidSqM !== undefined ? { liftVoidSqM } : {}),
           };
-          if (sanitizedPolygon && sanitizedPolygon.length >= 3) {
-            baseRoom.polygon = sanitizedPolygon;
-          } else {
-            delete baseRoom.polygon;
-          }
-          return baseRoom;
         })
-      : DEFAULT_PRO_PROJECT.rooms;
+      : undefined;
 
   const mepNodes: MepNode[] = Array.isArray(obj.mepNodes)
     ? obj.mepNodes.map((n, ni) => ({
         id: typeof n?.id === 'string' && n.id ? n.id : `mep-rec-${ni + 1}`,
         roomId: typeof n?.roomId === 'string' && n.roomId ? n.roomId : rooms[0].id,
         type: n?.type || 'light',
-        discipline: n?.discipline === 'plumbing' || n?.discipline === 'hvac' ? n.discipline : 'electrical',
+        discipline:
+          n?.discipline === 'plumbing' || n?.discipline === 'hvac' ? n.discipline : 'electrical',
         x: finiteNum(n?.x, rooms[0].x + 1000, -50000, 50000),
         y: finiteNum(n?.y, rooms[0].y + 1000, -50000, 50000),
         tag: typeof n?.tag === 'string' && n.tag ? n.tag : `MEP-${ni + 1}`,
@@ -586,7 +983,8 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
           y: finiteNum(c?.y, 0, -50000, 50000),
           widthMm: finiteNum(c?.widthMm, 230, 150, 1200),
           depthMm: finiteNum(c?.depthMm, 450, 150, 1500),
-          footingType: c?.footingType === 'combined' || c?.footingType === 'raft' ? c.footingType : 'isolated',
+          footingType:
+            c?.footingType === 'combined' || c?.footingType === 'raft' ? c.footingType : 'isolated',
           footingWidthMm: finiteNum(c?.footingWidthMm, 1500, 600, 6000),
           footingLengthMm: finiteNum(c?.footingLengthMm, 1500, 600, 6000),
           mainBarsCount: Math.round(finiteNum(c?.mainBarsCount, 6, 4, 16)),
@@ -617,15 +1015,53 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
     beamDepthMm: finiteNum(rawCols?.beamDepthMm, 380, 200, 750),
   };
 
-  const rawLevels = obj.buildingLevels && typeof obj.buildingLevels === 'object' ? obj.buildingLevels : undefined;
+  const rawLevels =
+    obj.buildingLevels && typeof obj.buildingLevels === 'object' ? obj.buildingLevels : undefined;
   const buildingLevels: BuildingLevels = {
-    plinthHeightMm: finiteNum(rawLevels?.plinthHeightMm, DEFAULT_PRO_PROJECT.buildingLevels.plinthHeightMm, 150, 2400),
-    floorHeightMm: finiteNum(rawLevels?.floorHeightMm, DEFAULT_PRO_PROJECT.buildingLevels.floorHeightMm, 2200, 6000),
-    sillLevelMm: finiteNum(rawLevels?.sillLevelMm, DEFAULT_PRO_PROJECT.buildingLevels.sillLevelMm, 0, 2000),
-    lintelLevelMm: finiteNum(rawLevels?.lintelLevelMm, DEFAULT_PRO_PROJECT.buildingLevels.lintelLevelMm, 1800, 3000),
-    slabThicknessMm: finiteNum(rawLevels?.slabThicknessMm, DEFAULT_PRO_PROJECT.buildingLevels.slabThicknessMm, 100, 400),
-    parapetHeightMm: finiteNum(rawLevels?.parapetHeightMm, DEFAULT_PRO_PROJECT.buildingLevels.parapetHeightMm, 300, 1800),
-    numFloors: Math.round(finiteNum(rawLevels?.numFloors, DEFAULT_PRO_PROJECT.buildingLevels.numFloors, 1, 12)),
+    plinthHeightMm: finiteNum(
+      rawLevels?.plinthHeightMm ?? DEFAULT_PRO_PROJECT.buildingLevels.plinthHeightMm,
+      DEFAULT_PRO_PROJECT.buildingLevels.plinthHeightMm,
+      0,
+      2400
+    ),
+    floorHeightMm: finiteNum(
+      rawLevels?.floorHeightMm ?? DEFAULT_PRO_PROJECT.buildingLevels.floorHeightMm,
+      DEFAULT_PRO_PROJECT.buildingLevels.floorHeightMm,
+      2200,
+      6000
+    ),
+    sillLevelMm: finiteNum(
+      rawLevels?.sillLevelMm ?? DEFAULT_PRO_PROJECT.buildingLevels.sillLevelMm,
+      DEFAULT_PRO_PROJECT.buildingLevels.sillLevelMm,
+      0,
+      2000
+    ),
+    lintelLevelMm: finiteNum(
+      rawLevels?.lintelLevelMm ?? DEFAULT_PRO_PROJECT.buildingLevels.lintelLevelMm,
+      DEFAULT_PRO_PROJECT.buildingLevels.lintelLevelMm,
+      1800,
+      3000
+    ),
+    slabThicknessMm: finiteNum(
+      rawLevels?.slabThicknessMm ?? DEFAULT_PRO_PROJECT.buildingLevels.slabThicknessMm,
+      DEFAULT_PRO_PROJECT.buildingLevels.slabThicknessMm,
+      100,
+      400
+    ),
+    parapetHeightMm: finiteNum(
+      rawLevels?.parapetHeightMm ?? DEFAULT_PRO_PROJECT.buildingLevels.parapetHeightMm,
+      DEFAULT_PRO_PROJECT.buildingLevels.parapetHeightMm,
+      0,
+      1800
+    ),
+    numFloors: Math.round(
+      finiteNum(
+        rawLevels?.numFloors ?? DEFAULT_PRO_PROJECT.buildingLevels.numFloors,
+        DEFAULT_PRO_PROJECT.buildingLevels.numFloors,
+        1,
+        12
+      )
+    ),
   };
 
   const rawStair = obj.staircase && typeof obj.staircase === 'object' ? obj.staircase : undefined;
@@ -634,41 +1070,131 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
       rawStair?.type === 'l-shaped' || rawStair?.type === 'open-well'
         ? rawStair.type
         : 'dog-legged',
-    floorHeightMm: finiteNum(rawStair?.floorHeightMm, DEFAULT_PRO_PROJECT.staircase.floorHeightMm, 2000, 6000),
+    floorHeightMm: finiteNum(
+      rawStair?.floorHeightMm,
+      DEFAULT_PRO_PROJECT.staircase.floorHeightMm,
+      2000,
+      6000
+    ),
     riserMm: finiteNum(rawStair?.riserMm, DEFAULT_PRO_PROJECT.staircase.riserMm, 100, 220),
     treadMm: finiteNum(rawStair?.treadMm, DEFAULT_PRO_PROJECT.staircase.treadMm, 200, 400),
-    flightWidthMm: finiteNum(rawStair?.flightWidthMm, DEFAULT_PRO_PROJECT.staircase.flightWidthMm, 600, 2500),
-    waistSlabMm: finiteNum(rawStair?.waistSlabMm, DEFAULT_PRO_PROJECT.staircase.waistSlabMm, 100, 350),
-    landingWidthMm: finiteNum(rawStair?.landingWidthMm, DEFAULT_PRO_PROJECT.staircase.landingWidthMm, 600, 2500),
-    handrailHeightMm: finiteNum(rawStair?.handrailHeightMm, DEFAULT_PRO_PROJECT.staircase.handrailHeightMm, 750, 1200),
+    flightWidthMm: finiteNum(
+      rawStair?.flightWidthMm,
+      DEFAULT_PRO_PROJECT.staircase.flightWidthMm,
+      600,
+      2500
+    ),
+    waistSlabMm: finiteNum(
+      rawStair?.waistSlabMm,
+      DEFAULT_PRO_PROJECT.staircase.waistSlabMm,
+      100,
+      350
+    ),
+    landingWidthMm: finiteNum(
+      rawStair?.landingWidthMm,
+      DEFAULT_PRO_PROJECT.staircase.landingWidthMm,
+      600,
+      2500
+    ),
+    handrailHeightMm: finiteNum(
+      rawStair?.handrailHeightMm,
+      DEFAULT_PRO_PROJECT.staircase.handrailHeightMm,
+      750,
+      1200
+    ),
   };
 
   const rawSite = obj.sitePlot && typeof obj.sitePlot === 'object' ? obj.sitePlot : undefined;
   const sitePlot: SitePlotParams = {
-    plotWidthMm: finiteNum(rawSite?.plotWidthMm, DEFAULT_PRO_PROJECT.sitePlot.plotWidthMm, 4000, 100000),
-    plotDepthMm: finiteNum(rawSite?.plotDepthMm, DEFAULT_PRO_PROJECT.sitePlot.plotDepthMm, 4000, 100000),
-    roadWidthMm: finiteNum(rawSite?.roadWidthMm, DEFAULT_PRO_PROJECT.sitePlot.roadWidthMm, 2400, 40000),
+    plotWidthMm: finiteNum(
+      rawSite?.plotWidthMm ?? DEFAULT_PRO_PROJECT.sitePlot.plotWidthMm,
+      DEFAULT_PRO_PROJECT.sitePlot.plotWidthMm,
+      4000,
+      100000
+    ),
+    plotDepthMm: finiteNum(
+      rawSite?.plotDepthMm ?? DEFAULT_PRO_PROJECT.sitePlot.plotDepthMm,
+      DEFAULT_PRO_PROJECT.sitePlot.plotDepthMm,
+      4000,
+      100000
+    ),
+    roadWidthMm: finiteNum(
+      rawSite?.roadWidthMm ?? DEFAULT_PRO_PROJECT.sitePlot.roadWidthMm,
+      DEFAULT_PRO_PROJECT.sitePlot.roadWidthMm,
+      2400,
+      40000
+    ),
     roadLocation:
-      rawSite?.roadLocation === 'rear' || rawSite?.roadLocation === 'left' || rawSite?.roadLocation === 'right'
+      rawSite?.roadLocation === 'rear' ||
+      rawSite?.roadLocation === 'left' ||
+      rawSite?.roadLocation === 'right'
         ? rawSite.roadLocation
         : 'front',
-    setbackFrontMm: finiteNum(rawSite?.setbackFrontMm, DEFAULT_PRO_PROJECT.sitePlot.setbackFrontMm, 0, 20000),
-    setbackRearMm: finiteNum(rawSite?.setbackRearMm, DEFAULT_PRO_PROJECT.sitePlot.setbackRearMm, 0, 20000),
-    setbackLeftMm: finiteNum(rawSite?.setbackLeftMm, DEFAULT_PRO_PROJECT.sitePlot.setbackLeftMm, 0, 20000),
-    setbackRightMm: finiteNum(rawSite?.setbackRightMm, DEFAULT_PRO_PROJECT.sitePlot.setbackRightMm, 0, 20000),
-    proposedFloors: Math.round(finiteNum(rawSite?.proposedFloors, buildingLevels.numFloors, 1, 20)),
-    maxPermissibleFar: finiteNum(rawSite?.maxPermissibleFar, DEFAULT_PRO_PROJECT.sitePlot.maxPermissibleFar, 0.2, 10),
-    maxGroundCoveragePct: finiteNum(rawSite?.maxGroundCoveragePct, DEFAULT_PRO_PROJECT.sitePlot.maxGroundCoveragePct, 10, 100),
-    northAngleDeg: finiteNum(rawSite?.northAngleDeg, 0, -360, 360),
+    setbackFrontMm: finiteNum(
+      rawSite?.setbackFrontMm ?? DEFAULT_PRO_PROJECT.sitePlot.setbackFrontMm,
+      DEFAULT_PRO_PROJECT.sitePlot.setbackFrontMm,
+      0,
+      20000
+    ),
+    setbackRearMm: finiteNum(
+      rawSite?.setbackRearMm ?? DEFAULT_PRO_PROJECT.sitePlot.setbackRearMm,
+      DEFAULT_PRO_PROJECT.sitePlot.setbackRearMm,
+      0,
+      20000
+    ),
+    setbackLeftMm: finiteNum(
+      rawSite?.setbackLeftMm ?? DEFAULT_PRO_PROJECT.sitePlot.setbackLeftMm,
+      DEFAULT_PRO_PROJECT.sitePlot.setbackLeftMm,
+      0,
+      20000
+    ),
+    setbackRightMm: finiteNum(
+      rawSite?.setbackRightMm ?? DEFAULT_PRO_PROJECT.sitePlot.setbackRightMm,
+      DEFAULT_PRO_PROJECT.sitePlot.setbackRightMm,
+      0,
+      20000
+    ),
+    proposedFloors: Math.round(
+      finiteNum(
+        rawSite?.proposedFloors ?? buildingLevels.numFloors,
+        buildingLevels.numFloors,
+        1,
+        20
+      )
+    ),
+    maxPermissibleFar: finiteNum(
+      rawSite?.maxPermissibleFar ?? DEFAULT_PRO_PROJECT.sitePlot.maxPermissibleFar,
+      DEFAULT_PRO_PROJECT.sitePlot.maxPermissibleFar,
+      0.2,
+      10
+    ),
+    maxGroundCoveragePct: finiteNum(
+      rawSite?.maxGroundCoveragePct ?? DEFAULT_PRO_PROJECT.sitePlot.maxGroundCoveragePct,
+      DEFAULT_PRO_PROJECT.sitePlot.maxGroundCoveragePct,
+      1,
+      100
+    ),
+    northAngleDeg: finiteNum(rawSite?.northAngleDeg ?? 0, 0, -360, 360),
   };
 
-  const rawBoq = obj.boqSettings && typeof obj.boqSettings === 'object' ? obj.boqSettings : undefined;
+  const rawBoq =
+    obj.boqSettings && typeof obj.boqSettings === 'object' ? obj.boqSettings : undefined;
   const boqSettings: BoqSettings = {
     brickType: rawBoq?.brickType === 'aac-block' ? 'aac-block' : 'clay-brick',
     tileSizeMm: rawBoq?.tileSizeMm === 800 ? 800 : 600,
     concreteGrade: rawBoq?.concreteGrade === 'M20' ? 'M20' : 'M25',
-    steelRateKg: finiteNum(rawBoq?.steelRateKg, DEFAULT_PRO_PROJECT.boqSettings.steelRateKg, 10, 500),
-    cementBagRate: finiteNum(rawBoq?.cementBagRate, DEFAULT_PRO_PROJECT.boqSettings.cementBagRate, 50, 2000),
+    steelRateKg: finiteNum(
+      rawBoq?.steelRateKg,
+      DEFAULT_PRO_PROJECT.boqSettings.steelRateKg,
+      10,
+      500
+    ),
+    cementBagRate: finiteNum(
+      rawBoq?.cementBagRate,
+      DEFAULT_PRO_PROJECT.boqSettings.cementBagRate,
+      50,
+      2000
+    ),
   };
 
   const rawGfc = obj.gfcMeta && typeof obj.gfcMeta === 'object' ? obj.gfcMeta : undefined;
@@ -689,6 +1215,7 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
     activeLayerIds,
     layers,
     rooms,
+    ...(floorPlans ? { floorPlans } : {}),
     buildingLevels,
     columnGrid,
     staircase,

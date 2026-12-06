@@ -15,7 +15,11 @@ import {
   ChevronRight,
   Edit2,
   Check,
+  RotateCcw,
 } from 'lucide-react';
+import { FormulaTooltip } from './FormulaTooltip';
+import { ProSaveStatusBadge } from './ProSaveStatusBadge';
+import type { ProSaveStatus } from '../../hooks/useProProjectState';
 import { ProModuleId, ProProjectState } from '../../types/pro';
 import { ThemeMode, UserProfile } from '../../types';
 import { AccentId, ACCENT_THEMES } from '../../utils/accentTheme';
@@ -39,6 +43,8 @@ interface ProDashboardProps {
   onBackToMainDashboard?: () => void;
   onBackToHome?: () => void;
   onOpenModule: (moduleId: ProModuleId) => void;
+  saveStatus?: ProSaveStatus;
+  onRequestReset?: () => void;
   onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
 
@@ -309,6 +315,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
   onBackToMainDashboard,
   onBackToHome,
   onOpenModule,
+  saveStatus = 'saved',
+  onRequestReset,
   onToast,
 }) => {
   const handleBack = onBackToMainDashboard || onBackToHome;
@@ -335,11 +343,15 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
     return {
       numFloors: metrics.numFloors,
       carpetAreaSqM: metrics.totalCarpetAreaSqM,
+      netClearFloorAreaSqM: metrics.totalNetClearFloorAreaSqM,
+      reraCarpetAreaSqM: metrics.totalReraCarpetAreaSqM,
       builtUpAreaSqM: metrics.totalBuiltUpAreaSqM,
       builtUpPerFloorSqM: metrics.builtUpPerFloorSqM,
       plotAreaSqM: metrics.plotAreaSqM,
       coveragePct: metrics.groundCoveragePct,
-      achievedFar: metrics.actualPlanFar,
+      achievedFar: metrics.achievedFar,
+      farCompliant: metrics.farCompliant,
+      coverageCompliant: metrics.coverageCompliant,
       totalConcreteCuM: takeoff.totalConcreteCuM,
       latestRev,
     };
@@ -372,7 +384,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
     {
       id: 'column-grid',
       title: 'Column Grid & RCC Detailing',
-      badge: 'IS 456 Structural',
+      badge: 'RCC Layout',
       description:
         'Center-line grid bubbles, bay spacing, plinth beams, rebar schedules & automated RCC cross-section detailing.',
       icon: Grid,
@@ -484,6 +496,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-hex)] font-cad-mono font-bold shrink-0">
                 PRO BUILDER
               </span>
+              <ProSaveStatusBadge saveStatus={saveStatus} isDark={isDark} />
             </div>
           </div>
         </div>
@@ -531,6 +544,20 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
             ))}
           </div>
 
+          {/* Reset Project Trigger */}
+          {onRequestReset && (
+            <button
+              type="button"
+              onClick={onRequestReset}
+              aria-label="Reset Pro project"
+              title="Backup and reset Pro project to defaults"
+              className="px-2.5 py-1 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:border-rose-500/40 shrink-0"
+            >
+              <RotateCcw className="w-3 h-3 text-rose-500" />
+              <span>Reset</span>
+            </button>
+          )}
+
           {/* Dark / Light Toggle */}
           <button
             onClick={onToggleTheme}
@@ -551,8 +578,12 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
         {/* KPI Strip */}
         <section className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider inline-flex items-center gap-1">
               Built-Up Area
+              <FormulaTooltip
+                metric="Built-up area"
+                formula="Sum across floors of rectilinear room-union Shoelace areas minus upper-floor stair/lift voids."
+              />
             </span>
             <div className="mt-2">
               <span className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--accent-hex)] font-cad-mono tabular-nums">
@@ -567,28 +598,62 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
-              Carpet Area
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider inline-flex items-center gap-1">
+              Net clear floor area
+              <FormulaTooltip
+                metric="Net clear floor area"
+                formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
+              />
             </span>
-            <div className="mt-2">
+            <div className="mt-2 space-y-1">
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums">
-                {formatArea(kpis.carpetAreaSqM, project.unitSystem)}
+                {formatArea(kpis.netClearFloorAreaSqM, project.unitSystem)}
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5">Internal usable space</span>
+              <div className="text-[10px] opacity-75 leading-snug">
+                <span className="inline-flex items-center gap-1 font-medium">
+                  RERA-style carpet area (clear area + internal partition footprint):{' '}
+                  <strong className="font-cad-mono tabular-nums">
+                    {formatArea(kpis.reraCarpetAreaSqM, project.unitSystem)}
+                  </strong>
+                  <FormulaTooltip
+                    metric="RERA-style carpet area"
+                    formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+                  />
+                </span>
+                <span className="block text-[9px] opacity-70">
+                  Estimate for non-apartment buildings
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
-              Site FAR Index
+            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider inline-flex items-center gap-1">
+              Drawn FAR Index
+              <FormulaTooltip
+                metric="FAR"
+                formula="Total Drawn Built-Up Area (all floors minus upper-floor stair/lift voids) divided by Plot Area."
+              />
             </span>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span
+                className={`text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums ${
+                  kpis.farCompliant && kpis.coverageCompliant
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
                 {kpis.achievedFar.toFixed(2)}
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums">
-                Coverage: {kpis.coveragePct.toFixed(1)}% (Max{' '}
-                {project.sitePlot.maxGroundCoveragePct}%)
+              <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums inline-flex items-center gap-1">
+                <span>
+                  Drawn Coverage: {kpis.coveragePct.toFixed(1)}% (Max{' '}
+                  {project.sitePlot.maxGroundCoveragePct}%)
+                </span>
+                <FormulaTooltip
+                  metric="Ground coverage"
+                  formula="(Ground-Floor Built-Up Footprint divided by Plot Area) times 100%."
+                />
               </span>
             </div>
           </div>
@@ -602,7 +667,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                 {formatVolume(kpis.totalConcreteCuM, project.unitSystem)}
               </span>
               <span className="block text-[10px] opacity-55 mt-0.5">
-                Footings + Columns + Slabs
+                Footings, Columns, Beams &amp; Slabs
               </span>
             </div>
           </div>
@@ -615,7 +680,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono text-rose-600 dark:text-rose-400">
                 {kpis.latestRev.rev} ({kpis.latestRev.status})
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5">IS / AIA GFC Compliant</span>
+              <span className="block text-[10px] opacity-55 mt-0.5">GFC Release Workflow</span>
             </div>
           </div>
         </section>

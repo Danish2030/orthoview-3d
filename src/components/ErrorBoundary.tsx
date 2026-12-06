@@ -16,18 +16,33 @@ interface ErrorBoundaryState {
   errorStack?: string;
   componentStack?: string;
   copiedDiagnostics: boolean;
-  confirmFullReset: boolean;
+  confirmResetTarget: null | 'project' | 'all';
 }
 
 export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  private copyResetTimer: ReturnType<typeof setTimeout> | null = null;
+  private isMountedFlag = false;
+
   constructor(props: ErrorBoundaryProps) {
     super(props);
     this.state = {
       hasError: false,
       errorMessage: '',
       copiedDiagnostics: false,
-      confirmFullReset: false,
+      confirmResetTarget: null,
     };
+  }
+
+  componentDidMount(): void {
+    this.isMountedFlag = true;
+  }
+
+  componentWillUnmount(): void {
+    this.isMountedFlag = false;
+    if (this.copyResetTimer !== null) {
+      clearTimeout(this.copyResetTimer);
+      this.copyResetTimer = null;
+    }
   }
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
@@ -36,7 +51,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       errorMessage: error?.message || 'Unexpected rendering error occurred.',
       errorStack: error?.stack,
       copiedDiagnostics: false,
-      confirmFullReset: false,
+      confirmResetTarget: null,
     };
   }
 
@@ -60,13 +75,30 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       errorStack: undefined,
       componentStack: undefined,
       copiedDiagnostics: false,
-      confirmFullReset: false,
+      confirmResetTarget: null,
     });
   };
 
-  handleReset = () => {
-    this.props.onResetData?.();
-    this.handleRetry();
+  handleRequestProjectReset = () => {
+    this.setState({ confirmResetTarget: 'project' });
+  };
+
+  handleRequestFullReset = () => {
+    this.setState({ confirmResetTarget: 'all' });
+  };
+
+  handleConfirmReset = () => {
+    if (this.state.confirmResetTarget === 'all') {
+      clearManagedStorage();
+    }
+    if (this.state.confirmResetTarget !== null) {
+      this.props.onResetData?.();
+      this.handleRetry();
+    }
+  };
+
+  handleCancelReset = () => {
+    this.setState({ confirmResetTarget: null });
   };
 
   handleCopyDiagnostics = async () => {
@@ -79,8 +111,16 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(report);
+        if (!this.isMountedFlag || typeof window === 'undefined') return;
         this.setState({ copiedDiagnostics: true });
-        setTimeout(() => this.setState({ copiedDiagnostics: false }), 2200);
+        if (this.copyResetTimer !== null) {
+          clearTimeout(this.copyResetTimer);
+        }
+        this.copyResetTimer = setTimeout(() => {
+          this.copyResetTimer = null;
+          if (!this.isMountedFlag || typeof window === 'undefined') return;
+          this.setState({ copiedDiagnostics: false });
+        }, 2200);
         return;
       }
     } catch {
@@ -101,16 +141,6 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       2
     );
     triggerTextDownload(json, 'vectordesk_backup.json', 'application/json;charset=utf-8');
-  };
-
-  handleResetStudioData = () => {
-    if (!this.state.confirmFullReset) {
-      this.setState({ confirmFullReset: true });
-      return;
-    }
-    clearManagedStorage();
-    this.props.onResetData?.();
-    this.handleRetry();
   };
 
   render() {
@@ -169,7 +199,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               {this.props.onResetData && (
                 <button
                   type="button"
-                  onClick={this.handleReset}
+                  onClick={this.handleRequestProjectReset}
                   className="px-3.5 py-2 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-rose-500/40"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-rose-400" />
@@ -178,15 +208,48 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               )}
               <button
                 type="button"
-                onClick={this.handleResetStudioData}
+                onClick={this.handleRequestFullReset}
                 className="px-3.5 py-2 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-rose-400 hover:border-rose-500/40"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>
-                  {this.state.confirmFullReset ? 'Confirm Clear Local Data' : 'Reset Studio Data'}
-                </span>
+                <span>Reset Studio Data</span>
               </button>
             </div>
+            {this.state.confirmResetTarget !== null && (
+              <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-left space-y-2.5">
+                <p className="text-xs leading-relaxed">
+                  {this.state.confirmResetTarget === 'all'
+                    ? 'Download a backup JSON first to preserve saved projects and recovery backups before clearing all managed VectorDesk storage keys.'
+                    : 'Download a backup JSON first before resetting the active Pro project to defaults.'}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={this.handleDownloadBackup}
+                    className="px-3 py-1.5 rounded-full bg-amber-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-amber-700"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Backup JSON</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={this.handleConfirmReset}
+                    className="px-3 py-1.5 rounded-full bg-rose-600 text-white text-xs font-semibold cursor-pointer hover:bg-rose-700"
+                  >
+                    {this.state.confirmResetTarget === 'all'
+                      ? 'Confirm Clear Local Data'
+                      : 'Confirm Reset Default Project'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={this.handleCancelReset}
+                    className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       );

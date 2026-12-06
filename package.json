@@ -1,5 +1,6 @@
 {
   "name": "vectordesk",
+  "description": "VectorDesk — Dual-stream browser 3D & 2D CAD studio for B.Tech Engineering Graphics (First/Third-Angle multi-view projections, 3D section cuts, line solver, DXF/SVG/STL export) and Builders CAD (multi-floor plans, column grids, 2D/3D staircases, elevations, MEP overlays, site setbacks/FAR & BOQ estimates).",
   "private": true,
   "version": "4.1.5",
   "homepage": "https://danish2030.github.io/orthoview-3d/",
@@ -13,13 +14,15 @@
     "preview": "vite preview",
     "analyze": "vite build --mode analyze",
     "lint": "eslint .",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,tsx}\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,tsx}\" \"scripts/**/*.mjs\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "verify:all": "node scripts/verify-all.mjs",
+    "verify:live": "node scripts/smoke-live.mjs",
     "prepare": "husky",
     "postinstall": "node patch-rollup.cjs"
   },
@@ -41,6 +44,7 @@
     "three-bvh-csg": "^0.0.17"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.65.2",
     "@rollup/wasm-node": "^4.68.8",
@@ -54,6 +58,8 @@
     "@vitejs/plugin-react": "^4.2.1",
     "@vitest/coverage-v8": "^2.1.9",
     "autoprefixer": "^10.4.18",
+    "csv-parse": "^7.0.3",
+    "dxf-parser": "^1.1.2",
     "eslint": "^9.39.5",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",

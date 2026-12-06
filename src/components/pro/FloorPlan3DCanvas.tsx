@@ -138,11 +138,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
         for (const seg of segments) {
           const boxGeom = new THREE.BoxGeometry(seg.sx, seg.sy, seg.sz);
           const mat =
-            seg.kind === 'frame'
-              ? frameMaterial
-              : seg.kind === 'glass'
-                ? glassMaterial
-                : wallMat;
+            seg.kind === 'frame' ? frameMaterial : seg.kind === 'glass' ? glassMaterial : wallMat;
           const mesh = new THREE.Mesh(boxGeom, mat);
           mesh.position.set(seg.cx, seg.cy, seg.cz);
           if (seg.kind !== 'glass') {

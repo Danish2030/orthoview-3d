@@ -58,13 +58,21 @@ describe('examBank & BOQ takeoff', () => {
     const singleFloor = computeBoqTakeoff({
       ...DEFAULT_PRO_PROJECT,
       buildingLevels: { ...DEFAULT_PRO_PROJECT.buildingLevels, numFloors: 1 },
-      boqSettings: { ...DEFAULT_PRO_PROJECT.boqSettings, brickType: 'clay-brick', concreteGrade: 'M25' },
+      boqSettings: {
+        ...DEFAULT_PRO_PROJECT.boqSettings,
+        brickType: 'clay-brick',
+        concreteGrade: 'M25',
+      },
     });
 
     const twoFloors = computeBoqTakeoff({
       ...DEFAULT_PRO_PROJECT,
       buildingLevels: { ...DEFAULT_PRO_PROJECT.buildingLevels, numFloors: 2 },
-      boqSettings: { ...DEFAULT_PRO_PROJECT.boqSettings, brickType: 'aac-block', concreteGrade: 'M20' },
+      boqSettings: {
+        ...DEFAULT_PRO_PROJECT.boqSettings,
+        brickType: 'aac-block',
+        concreteGrade: 'M20',
+      },
     });
 
     expect(twoFloors.totalFloorAreaSqM).toBeCloseTo(singleFloor.totalFloorAreaSqM * 2, 5);

@@ -38,23 +38,36 @@ export function calculateProjectedBounds(
 
   const posAttr = geometry.getAttribute('position');
   if (!posAttr) {
-    const empty: BoundingBox2D = { minX: -25, maxX: 25, minY: -25, maxY: 25, width: 50, height: 50 };
+    const empty: BoundingBox2D = {
+      minX: -25,
+      maxX: 25,
+      minY: -25,
+      maxY: 25,
+      width: 50,
+      height: 50,
+    };
     return { front: empty, top: empty, leftSide: empty };
   }
 
   const v = new THREE.Vector3();
 
   // Front View: X -> screenX, Y -> screenY
-  let fMinX = Infinity, fMaxX = -Infinity;
-  let fMinY = Infinity, fMaxY = -Infinity;
+  let fMinX = Infinity,
+    fMaxX = -Infinity;
+  let fMinY = Infinity,
+    fMaxY = -Infinity;
 
   // Top View: X -> screenX, -Z -> screenY (or Z down)
-  let tMinX = Infinity, tMaxX = -Infinity;
-  let tMinY = Infinity, tMaxY = -Infinity;
+  let tMinX = Infinity,
+    tMaxX = -Infinity;
+  let tMinY = Infinity,
+    tMaxY = -Infinity;
 
   // LHSV: Z -> screenX (front Z on left), Y -> screenY
-  let sMinX = Infinity, sMaxX = -Infinity;
-  let sMinY = Infinity, sMaxY = -Infinity;
+  let sMinX = Infinity,
+    sMaxX = -Infinity;
+  let sMinY = Infinity,
+    sMaxY = -Infinity;
 
   for (let i = 0; i < posAttr.count; i++) {
     v.fromBufferAttribute(posAttr, i);

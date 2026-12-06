@@ -6,8 +6,14 @@ import {
   LocalStorageProjectStore,
   makeProfileInitials,
 } from '../services/providers';
-import { DEFAULT_PRO_PROJECT } from '../types/pro';
-import { STORAGE_KEYS } from '../utils/storage';
+import { DEFAULT_PRO_PROJECT, sanitizeProProject } from '../types/pro';
+import {
+  CURRENT_STORAGE_SCHEMA_VERSION,
+  inspectStorageSchema,
+  listCorruptBackupKeys,
+  PRO_PROJECT_PRE_V1_BACKUP_KEY,
+  STORAGE_KEYS,
+} from '../utils/storage';
 import type { SavedQuestionRecord } from '../types';
 
 const SAMPLE_QUESTIONS: SavedQuestionRecord[] = [
@@ -155,5 +161,82 @@ describe('LocalStorageAuthProvider & LocalStorageProjectStore', () => {
     expect(onSelectProfile).toHaveBeenCalledWith(
       expect.objectContaining({ isDemo: true, name: 'Alex Morgan' })
     );
+  });
+
+  it('upgrades unwrapped legacy Pro projects to current __vdSchema, preserves pre-v1/corrupt backups, and simulates v4.1.5 rollback limitation', () => {
+    const rawLegacy = JSON.stringify({
+      name: 'Legacy Unwrapped Villa',
+      buildingLevels: { plinthHeightMm: 0 },
+    });
+    localStorage.setItem(STORAGE_KEYS.PRO_PROJECT, rawLegacy);
+    const store = new LocalStorageProjectStore();
+    const loaded = store.loadProProject();
+    expect(loaded.name).toBe('Legacy Unwrapped Villa');
+    expect(loaded.buildingLevels.plinthHeightMm).toBe(0);
+    expect(localStorage.getItem(PRO_PROJECT_PRE_V1_BACKUP_KEY)).toBe(rawLegacy);
+    expect(inspectStorageSchema(STORAGE_KEYS.PRO_PROJECT)).toEqual({
+      status: 'current',
+      schemaVersion: CURRENT_STORAGE_SCHEMA_VERSION,
+    });
+    const wrappedRaw = localStorage.getItem(STORAGE_KEYS.PRO_PROJECT) || '{}';
+    const wrapped = JSON.parse(wrappedRaw) as {
+      __vdSchema?: number;
+      data?: { buildingLevels?: { plinthHeightMm?: number } };
+    };
+    expect(wrapped.__vdSchema).toBe(CURRENT_STORAGE_SCHEMA_VERSION);
+    expect(wrapped.data?.buildingLevels?.plinthHeightMm).toBe(0);
+
+    // Pre-v1 backup must never be overwritten even if another legacy payload is loaded later
+    localStorage.setItem(STORAGE_KEYS.PRO_PROJECT, JSON.stringify({ name: 'Second Legacy' }));
+    store.loadProProject();
+    expect(localStorage.getItem(PRO_PROJECT_PRE_V1_BACKUP_KEY)).toBe(rawLegacy);
+
+    // Tiny faithful replica of the v4.1.5 loader (src/App.tsx:312 in tag v4.1.5):
+    // reads vectordesk-pro-project directly into sanitizeProProject(JSON.parse(saved)).
+    const loadWithV415Loader = () => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEYS.PRO_PROJECT);
+        if (saved) return sanitizeProProject(JSON.parse(saved));
+      } catch {
+        // ignore
+      }
+      return DEFAULT_PRO_PROJECT;
+    };
+
+    // Rollback limitation: feeding the v1 wrapped envelope into v4.1.5 drops user data to defaults
+    localStorage.setItem(STORAGE_KEYS.PRO_PROJECT, wrappedRaw);
+    expect(loadWithV415Loader().name).toBe(DEFAULT_PRO_PROJECT.name);
+
+    // Recovery step documented in docs/ROLLBACK.md: restore pre-v1 backup cleanly recovers user project
+    localStorage.setItem(
+      STORAGE_KEYS.PRO_PROJECT,
+      localStorage.getItem(PRO_PROJECT_PRE_V1_BACKUP_KEY) || ''
+    );
+    expect(loadWithV415Loader().name).toBe('Legacy Unwrapped Villa');
+
+    // Corrupt JSON creates backup-corrupt-* and never overwrites primary key on load
+    const rawCorrupt = '{broken:corrupt_payload';
+    localStorage.setItem(STORAGE_KEYS.PRO_PROJECT, rawCorrupt);
+    const onCorruptSchema = vi.fn();
+    const corruptStore = new LocalStorageProjectStore({ onCorruptSchema });
+    expect(corruptStore.loadProProject().name).toBe(DEFAULT_PRO_PROJECT.name);
+    expect(onCorruptSchema).toHaveBeenCalledWith(STORAGE_KEYS.PRO_PROJECT);
+    expect(localStorage.getItem(STORAGE_KEYS.PRO_PROJECT)).toBe(rawCorrupt);
+    const corruptKeys = listCorruptBackupKeys();
+    expect(corruptKeys.length).toBeGreaterThanOrEqual(1);
+    expect(localStorage.getItem(corruptKeys[corruptKeys.length - 1])).toBe(rawCorrupt);
+
+    // Future schema preserves payload untouched
+    const futurePayload = JSON.stringify({
+      __vdSchema: 99,
+      data: { name: 'Future v99 Project' },
+    });
+    localStorage.setItem(STORAGE_KEYS.PRO_PROJECT, futurePayload);
+    const onFutureSchema = vi.fn();
+    const guardedStore = new LocalStorageProjectStore({ onFutureSchema });
+    const fallbackProject = guardedStore.loadProProject();
+    expect(fallbackProject.name).toBe(DEFAULT_PRO_PROJECT.name);
+    expect(onFutureSchema).toHaveBeenCalledWith(STORAGE_KEYS.PRO_PROJECT, 99);
+    expect(localStorage.getItem(STORAGE_KEYS.PRO_PROJECT)).toBe(futurePayload);
   });
 });

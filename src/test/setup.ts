@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 
-if (typeof globalThis.localStorage === 'undefined' || typeof globalThis.localStorage?.getItem !== 'function') {
+if (
+  typeof globalThis.localStorage === 'undefined' ||
+  typeof globalThis.localStorage?.getItem !== 'function'
+) {
   const store = new Map<string, string>();
   const memoryStorage: Storage = {
     get length() {

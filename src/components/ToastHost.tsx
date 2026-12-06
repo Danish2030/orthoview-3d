@@ -23,8 +23,7 @@ export const ToastHost: React.FC<ToastHostProps> = ({ toasts, onDismiss }) => {
     >
       {toasts.map((t) => {
         const tone = t.tone || 'success';
-        const Icon =
-          tone === 'warning' ? AlertTriangle : tone === 'info' ? Info : CheckCircle2;
+        const Icon = tone === 'warning' ? AlertTriangle : tone === 'info' ? Info : CheckCircle2;
         const iconCls =
           tone === 'warning'
             ? 'text-amber-500'

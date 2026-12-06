@@ -147,7 +147,16 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
     };
     motionQuery?.addEventListener?.('change', handleMotionChange);
 
-    const project = (x: number, y: number, z: number, yaw: number, pitch: number, cx: number, cy: number, radius: number) => {
+    const project = (
+      x: number,
+      y: number,
+      z: number,
+      yaw: number,
+      pitch: number,
+      cx: number,
+      cy: number,
+      radius: number
+    ) => {
       const cyaw = Math.cos(yaw);
       const syaw = Math.sin(yaw);
       const cpitch = Math.cos(pitch);
@@ -221,7 +230,10 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
         const lerp = 1 - Math.pow(0.86, dt);
         s.yaw += (s.snapTarget.yaw - s.yaw) * lerp;
         s.pitch += (s.snapTarget.pitch - s.pitch) * lerp;
-        if (Math.abs(s.snapTarget.yaw - s.yaw) < 0.004 && Math.abs(s.snapTarget.pitch - s.pitch) < 0.004) {
+        if (
+          Math.abs(s.snapTarget.yaw - s.yaw) < 0.004 &&
+          Math.abs(s.snapTarget.pitch - s.pitch) < 0.004
+        ) {
           s.yaw = s.snapTarget.yaw;
           s.pitch = s.snapTarget.pitch;
           s.snapTarget = null;
@@ -266,12 +278,23 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
 
       if (s.mode === 'planes') {
         const planePtsHP: [number, number, number][] = [
-          [-1.28, 0, -1.28], [1.28, 0, -1.28], [1.28, 0, 1.28], [-1.28, 0, 1.28],
+          [-1.28, 0, -1.28],
+          [1.28, 0, -1.28],
+          [1.28, 0, 1.28],
+          [-1.28, 0, 1.28],
         ];
         const planePtsVP: [number, number, number][] = [
-          [-1.28, -1.28, 0], [1.28, -1.28, 0], [1.28, 1.28, 0], [-1.28, 1.28, 0],
+          [-1.28, -1.28, 0],
+          [1.28, -1.28, 0],
+          [1.28, 1.28, 0],
+          [-1.28, 1.28, 0],
         ];
-        const drawQuad = (pts: [number, number, number][], fill: string, stroke: string, label: string) => {
+        const drawQuad = (
+          pts: [number, number, number][],
+          fill: string,
+          stroke: string,
+          label: string
+        ) => {
           const p = pts.map(([x, y, z]) => project(x, y, z, s.yaw, s.pitch, cx, cy, radius));
           ctx.beginPath();
           ctx.moveTo(p[0].sx, p[0].sy);
@@ -306,7 +329,14 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
         ctx.lineWidth = 1.2;
         ctx.stroke();
       } else {
-        const coreGrad = ctx.createRadialGradient(cx - radius * 0.25, cy - radius * 0.25, radius * 0.1, cx, cy, radius);
+        const coreGrad = ctx.createRadialGradient(
+          cx - radius * 0.25,
+          cy - radius * 0.25,
+          radius * 0.1,
+          cx,
+          cy,
+          radius
+        );
         coreGrad.addColorStop(0, 'rgba(255,255,255,0.12)');
         coreGrad.addColorStop(0.7, 'rgba(24,24,27,0.45)');
         coreGrad.addColorStop(1, 'rgba(9,9,11,0.75)');
@@ -329,7 +359,12 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
         }
         const isEq = deg === 0;
         drawRing3D(
-          pts, s.yaw, s.pitch, cx, cy, radius,
+          pts,
+          s.yaw,
+          s.pitch,
+          cx,
+          cy,
+          radius,
           isEq ? s.accentHex : 'rgba(255,255,255,0.52)',
           isEq ? s.accentHex + '44' : 'rgba(255,255,255,0.16)',
           isEq ? 1.55 : 0.9,
@@ -343,11 +378,20 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
         const pts: [number, number, number][] = [];
         for (let i = 0; i <= segs; i++) {
           const phi = (i / segs) * Math.PI * 2;
-          pts.push([Math.cos(phi) * Math.cos(theta), Math.sin(phi), Math.cos(phi) * Math.sin(theta)]);
+          pts.push([
+            Math.cos(phi) * Math.cos(theta),
+            Math.sin(phi),
+            Math.cos(phi) * Math.sin(theta),
+          ]);
         }
         const isPrime = m === 0;
         drawRing3D(
-          pts, s.yaw, s.pitch, cx, cy, radius,
+          pts,
+          s.yaw,
+          s.pitch,
+          cx,
+          cy,
+          radius,
           isPrime ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.34)',
           'rgba(255,255,255,0.12)',
           isPrime ? 1.2 : 0.85,
@@ -387,7 +431,7 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
       // Update angle HUD directly via DOM ref (ZERO React re-renders!)
       if (hudRef.current) {
         const alphaDeg = Math.round((s.pitch * 180) / Math.PI);
-        const betaDeg = (((Math.round((s.yaw * 180) / Math.PI) % 360) + 360) % 360);
+        const betaDeg = ((Math.round((s.yaw * 180) / Math.PI) % 360) + 360) % 360;
         const nextText = `α ${alphaDeg}° • β ${betaDeg}°`;
         if (nextText !== lastHudText) {
           lastHudText = nextText;

@@ -14,6 +14,7 @@ import { ThemeMode } from '../../types';
 import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { formatArea, formatLength, formatPlotArea } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
+import { FormulaTooltip } from './FormulaTooltip';
 
 interface SitePlanFarStudioProps {
   project: ProProjectState;
@@ -40,34 +41,39 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
     onUpdateProject({ ...project, sitePlot: updated });
   };
 
+  const parseFiniteInput = (raw: string, fallback: number): number => {
+    if (raw.trim() === '') return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  };
+
   // Single source of truth for site plot, bylaws & floor plan actuals
   const metrics = useMemo(() => computeBuildingMetrics(project), [project]);
-  const calc = useMemo(() => {
-    const farCompliant = metrics.achievedFar <= site.maxPermissibleFar;
-    const coverageCompliant = metrics.groundCoveragePct <= site.maxGroundCoveragePct;
-    return {
+  const calc = useMemo(
+    () => ({
       pW: site.plotWidthMm,
       pD: site.plotDepthMm,
       bW: metrics.buildableWidthMm,
       bD: metrics.buildableDepthMm,
       plotAreaSqM: metrics.plotAreaSqM,
       buildableFootprintSqM: metrics.buildableFootprintSqM,
+      groundFloorBuiltUpSqM: metrics.groundFloorBuiltUpSqM,
       groundCoveragePct: metrics.groundCoveragePct,
-      totalBuiltUpSqM: metrics.totalAllowableBuiltUpSqM,
+      allowableGroundCoveragePct: metrics.allowableGroundCoveragePct,
+      totalAllowableBuiltUpSqM: metrics.totalAllowableBuiltUpSqM,
+      allowableEnvelopeFar: metrics.allowableEnvelopeFar,
       achievedFar: metrics.achievedFar,
       actualBuiltUpSqM: metrics.totalBuiltUpAreaSqM,
       actualPlanFar: metrics.actualPlanFar,
+      footprintFitsSetbackEnvelope: metrics.footprintFitsSetbackEnvelope,
+      drawnWidthMm: metrics.totalWidthMm,
+      drawnDepthMm: metrics.totalDepthMm,
       hasZeroBuildableArea: metrics.hasZeroBuildableArea,
-      farCompliant,
-      coverageCompliant,
-    };
-  }, [
-    metrics,
-    site.plotWidthMm,
-    site.plotDepthMm,
-    site.maxPermissibleFar,
-    site.maxGroundCoveragePct,
-  ]);
+      farCompliant: metrics.farCompliant,
+      coverageCompliant: metrics.coverageCompliant,
+    }),
+    [metrics, site.plotWidthMm, site.plotDepthMm]
+  );
 
   const plotFormatted = formatPlotArea(calc.plotAreaSqM, project.unitSystem);
 
@@ -135,7 +141,28 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               <span>
                 {calc.hasZeroBuildableArea
                   ? 'Zero Buildable Envelope!'
-                  : `FAR: ${calc.achievedFar.toFixed(2)} / ${site.maxPermissibleFar.toFixed(2)}`}
+                  : `Drawn FAR: ${calc.achievedFar.toFixed(2)} / ${site.maxPermissibleFar.toFixed(2)}`}
+              </span>
+            </div>
+
+            {/* Dimensional Setback Fit Pill */}
+            <div
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border font-cad-mono tabular-nums ${
+                calc.footprintFitsSetbackEnvelope
+                  ? isDark
+                    ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
+                    : 'bg-sky-500/15 border-sky-600/30 text-sky-800'
+                  : isDark
+                    ? 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+                    : 'bg-rose-500/15 border-rose-600/30 text-rose-700'
+              }`}
+            >
+              <span>
+                {calc.hasZeroBuildableArea
+                  ? 'Setback Envelope Invalid'
+                  : calc.footprintFitsSetbackEnvelope
+                    ? 'Fits dimensionally'
+                    : 'Footprint Exceeds Setbacks'}
               </span>
             </div>
           </div>
@@ -180,6 +207,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               <span>Inspector</span>
             </button>
           </div>
+        </div>
+
+        <div
+          role="note"
+          className="px-3 sm:px-4 py-1.5 border-b border-amber-500/20 bg-amber-500/[0.06] text-[11px] font-medium text-amber-800 dark:text-amber-300 shrink-0"
+        >
+          Estimate only. Verify against local rules and a qualified professional.
         </div>
 
         {/* Site Plan Canvas */}
@@ -391,8 +425,8 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                     {formatLength(calc.bD, project.unitSystem)}
                   </text>
                   <text y="560" fontSize="255" fontWeight="800" fill={accentHex}>
-                    {formatArea(calc.buildableFootprintSqM, project.unitSystem)} (
-                    {calc.groundCoveragePct.toFixed(1)}% Coverage)
+                    Allowable Envelope: {formatArea(calc.buildableFootprintSqM, project.unitSystem)}{' '}
+                    ({calc.allowableGroundCoveragePct.toFixed(1)}% Max Allowable)
                   </text>
                 </g>
               </>
@@ -550,12 +584,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               <input
                 id={`${fid}-pw`}
                 type="number"
+                min={1}
                 step="500"
                 value={site.plotWidthMm}
                 onChange={(e) =>
                   handleUpdate({
                     ...site,
-                    plotWidthMm: Math.max(5000, Number(e.target.value) || 5000),
+                    plotWidthMm: parseFiniteInput(e.target.value, site.plotWidthMm),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -571,12 +606,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               <input
                 id={`${fid}-pd`}
                 type="number"
+                min={1}
                 step="500"
                 value={site.plotDepthMm}
                 onChange={(e) =>
                   handleUpdate({
                     ...site,
-                    plotDepthMm: Math.max(5000, Number(e.target.value) || 5000),
+                    plotDepthMm: parseFiniteInput(e.target.value, site.plotDepthMm),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -595,12 +631,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
               <input
                 id={`${fid}-rw`}
                 type="number"
+                min={0}
                 step="500"
                 value={site.roadWidthMm}
                 onChange={(e) =>
                   handleUpdate({
                     ...site,
-                    roadWidthMm: Math.max(3000, Number(e.target.value) || 3000),
+                    roadWidthMm: Math.max(0, parseFiniteInput(e.target.value, site.roadWidthMm)),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -608,19 +645,19 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
             </div>
             <div className="space-y-1">
               <label htmlFor={`${fid}-fl`} className="text-[11px] opacity-60">
-                Proposed Storeys
+                Envelope Storeys
               </label>
               <input
                 id={`${fid}-fl`}
                 type="number"
                 min={1}
-                max={6}
+                max={20}
                 step={1}
                 value={site.proposedFloors}
                 onChange={(e) =>
                   handleUpdate({
                     ...site,
-                    proposedFloors: Math.max(1, Math.min(6, Number(e.target.value) || 1)),
+                    proposedFloors: parseFiniteInput(e.target.value, site.proposedFloors),
                   })
                 }
                 className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -641,12 +678,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-sf`}
                   type="number"
+                  min={0}
                   step="250"
                   value={site.setbackFrontMm}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      setbackFrontMm: Math.max(1000, Number(e.target.value) || 1000),
+                      setbackFrontMm: parseFiniteInput(e.target.value, site.setbackFrontMm),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -659,12 +697,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-sr`}
                   type="number"
+                  min={0}
                   step="250"
                   value={site.setbackRearMm}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      setbackRearMm: Math.max(1000, Number(e.target.value) || 1000),
+                      setbackRearMm: parseFiniteInput(e.target.value, site.setbackRearMm),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -680,12 +719,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-sl`}
                   type="number"
+                  min={0}
                   step="250"
                   value={site.setbackLeftMm}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      setbackLeftMm: Math.max(1000, Number(e.target.value) || 1000),
+                      setbackLeftMm: parseFiniteInput(e.target.value, site.setbackLeftMm),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -698,12 +738,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-sri`}
                   type="number"
+                  min={0}
                   step="250"
                   value={site.setbackRightMm}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      setbackRightMm: Math.max(1000, Number(e.target.value) || 1000),
+                      setbackRightMm: parseFiniteInput(e.target.value, site.setbackRightMm),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -725,12 +766,13 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-far`}
                   type="number"
+                  min={0.1}
                   step="0.1"
                   value={site.maxPermissibleFar}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      maxPermissibleFar: Math.max(0.5, Number(e.target.value) || 1.5),
+                      maxPermissibleFar: parseFiniteInput(e.target.value, site.maxPermissibleFar),
                     })
                   }
                   className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
@@ -743,14 +785,16 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                 <input
                   id={`${fid}-cov`}
                   type="number"
+                  min={1}
+                  max={100}
                   step="5"
                   value={site.maxGroundCoveragePct}
                   onChange={(e) =>
                     handleUpdate({
                       ...site,
-                      maxGroundCoveragePct: Math.max(
-                        10,
-                        Math.min(100, Number(e.target.value) || 60)
+                      maxGroundCoveragePct: parseFiniteInput(
+                        e.target.value,
+                        site.maxGroundCoveragePct
                       ),
                     })
                   }
@@ -760,39 +804,110 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
             </div>
           </div>
 
+          {(metrics.validationErrors.length > 0 || metrics.validationWarnings.length > 0) && (
+            <div
+              role="status"
+              className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
+                metrics.validationErrors.length > 0
+                  ? 'bg-rose-500/10 border-rose-500/35 text-rose-500 dark:text-rose-300'
+                  : 'bg-amber-500/10 border-amber-500/35 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              {metrics.validationErrors.map((msg) => (
+                <div key={msg}>✕ {msg}</div>
+              ))}
+              {metrics.validationWarnings.map((msg) => (
+                <div key={msg}>⚠ {msg}</div>
+              ))}
+            </div>
+          )}
+
           {/* Compliance Report Card */}
-          <div className="pt-3 border-t border-current/10 space-y-2">
+          <div className="pt-3 border-t border-current/10 space-y-2.5">
             <span className="font-semibold text-xs text-[var(--accent-hex)]">
-              Compliance Report
+              Drawn Building Compliance
             </span>
             <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px]">
               <div className="flex items-center justify-between">
-                <span className="opacity-75">Max Coverage:</span>
+                <span className="opacity-75">Ground Footprint:</span>
+                <span className="font-cad-mono font-bold tabular-nums">
+                  {formatArea(calc.groundFloorBuiltUpSqM, project.unitSystem)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="opacity-75 inline-flex items-center gap-1">
+                  Drawn Ground Coverage:
+                  <FormulaTooltip
+                    metric="Ground coverage"
+                    formula="(Ground-Floor Built-Up Footprint divided by Plot Area) times 100%."
+                  />
+                </span>
                 <span
                   className={`font-cad-mono font-bold tabular-nums ${calc.coverageCompliant ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
                 >
-                  {calc.groundCoveragePct.toFixed(1)}% / {site.maxGroundCoveragePct}%
+                  {calc.groundCoveragePct.toFixed(1)}% / {site.maxGroundCoveragePct}%{' '}
+                  {calc.coverageCompliant ? '✓' : '⚠'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="opacity-75">Allowable Built-Up:</span>
+                <span className="opacity-75 inline-flex items-center gap-1">
+                  Drawn Built-Up ({metrics.numFloors}F):
+                  <FormulaTooltip
+                    metric="Built-up area"
+                    formula="Sum across floors of rectilinear room-union Shoelace areas minus upper-floor stair/lift voids."
+                  />
+                </span>
                 <span className="font-cad-mono font-bold tabular-nums">
-                  {formatArea(calc.totalBuiltUpSqM, project.unitSystem)}
+                  {formatArea(calc.actualBuiltUpSqM, project.unitSystem)}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="opacity-75">Actual Floor Plan:</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="opacity-75 inline-flex items-center gap-1">
+                  Net clear floor area:
+                  <FormulaTooltip
+                    metric="Net clear floor area"
+                    formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
+                  />
+                </span>
                 <span className="font-cad-mono font-bold tabular-nums">
-                  {formatArea(calc.actualBuiltUpSqM, project.unitSystem)} (FAR{' '}
-                  {calc.actualPlanFar.toFixed(2)})
+                  {formatArea(metrics.totalNetClearFloorAreaSqM, project.unitSystem)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="opacity-75 inline-flex items-center gap-1">
+                  RERA-style carpet area (clear area + internal partition footprint):
+                  <FormulaTooltip
+                    metric="RERA-style carpet area"
+                    formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+                  />
+                </span>
+                <span className="font-cad-mono font-bold tabular-nums shrink-0">
+                  {formatArea(metrics.totalReraCarpetAreaSqM, project.unitSystem)}
+                </span>
+              </div>
+              <p className="text-[10px] opacity-60 leading-snug">
+                RERA-style carpet area is an estimate for non-apartment buildings.
+              </p>
+              <div className="flex items-center justify-between">
+                <span className="opacity-75">Setback Fit Check:</span>
+                <span
+                  className={`font-cad-mono font-bold tabular-nums ${calc.footprintFitsSetbackEnvelope ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
+                >
+                  {calc.footprintFitsSetbackEnvelope ? 'Fits dimensionally' : 'Exceeds Setbacks'}
                 </span>
               </div>
               <div className="flex items-center justify-between pt-1 border-t border-current/10 font-bold">
-                <span>Envelope FAR:</span>
+                <span className="inline-flex items-center gap-1">
+                  Drawn FAR:
+                  <FormulaTooltip
+                    metric="FAR"
+                    formula="Total Drawn Built-Up Area (all floors minus upper-floor stair/lift voids) divided by Plot Area."
+                  />
+                </span>
                 <span
-                  className={`font-cad-mono tabular-nums ${calc.farCompliant && !calc.hasZeroBuildableArea ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
+                  className={`font-cad-mono tabular-nums ${calc.farCompliant ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}
                 >
-                  {calc.achievedFar.toFixed(2)}{' '}
+                  {calc.achievedFar.toFixed(2)} / {site.maxPermissibleFar.toFixed(2)}{' '}
                   {calc.hasZeroBuildableArea
                     ? '✕ Invalid'
                     : calc.farCompliant
@@ -800,6 +915,48 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
                       : '⚠ Exceeds'}
                 </span>
               </div>
+            </div>
+
+            <span className="font-semibold text-xs opacity-80 block pt-1">
+              Allowable Envelope (Setback Maximums)
+            </span>
+            <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px] opacity-90">
+              <div className="flex items-center justify-between">
+                <span className="opacity-75">Allowable Coverage:</span>
+                <span className="font-cad-mono font-bold tabular-nums">
+                  {calc.allowableGroundCoveragePct.toFixed(1)}% (
+                  {formatArea(calc.buildableFootprintSqM, project.unitSystem)})
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="opacity-75">Allowable Built-Up ({site.proposedFloors}F):</span>
+                <span className="font-cad-mono font-bold tabular-nums">
+                  {formatArea(calc.totalAllowableBuiltUpSqM, project.unitSystem)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="opacity-75">Allowable Envelope FAR:</span>
+                <span className="font-cad-mono font-bold tabular-nums">
+                  {calc.allowableEnvelopeFar.toFixed(2)}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl border border-current/10 bg-current/[0.03] text-[10px] leading-relaxed opacity-75 space-y-1">
+              <p>
+                Building placement on the plot is not modelled yet; setback fit checks overall
+                footprint dimensions only ({formatLength(calc.drawnWidthMm, project.unitSystem)} ×{' '}
+                {formatLength(calc.drawnDepthMm, project.unitSystem)} vs{' '}
+                {formatLength(calc.bW, project.unitSystem)} ×{' '}
+                {formatLength(calc.bD, project.unitSystem)}).
+              </p>
+              <p>
+                Porches, projections, and chajjas may count toward ground coverage in local rules.
+              </p>
+              <p>
+                FAR rules vary locally (stairs, parking, lift shafts, and balconies may be excluded
+                or partially counted).
+              </p>
             </div>
           </div>
         </div>

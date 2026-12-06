@@ -213,7 +213,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={onOpenTheory}
                 className="hover:text-current transition-colors cursor-pointer whitespace-nowrap"
               >
-                ISO 128
+                Theory
               </button>
               <button
                 onClick={handleEnterClick}
@@ -304,8 +304,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <p
                 className={`text-sm sm:text-[15px] max-w-xl leading-relaxed ${isDark ? 'text-white/65' : 'text-zinc-600'}`}
               >
-                Unite university B.Tech Engineering Graphics (ISO 128 First-Angle) with a complete
-                builders &amp; structural CAD workspace — live in your browser.
+                Unite university B.Tech Engineering Graphics (First- &amp; Third-Angle projections)
+                with a complete builders &amp; structural CAD workspace — live in your browser.
               </p>
 
               {/* Dual-Stream Entry Cards */}
@@ -337,7 +337,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         <CheckCircle2
                           className={`w-3 h-3 shrink-0 ${isDark ? 'text-sky-400' : 'text-sky-600'}`}
                         />
-                        <span>ISO 128 First-Angle FV / TV / SV</span>
+                        <span>First &amp; Third-Angle FV / TV / SV</span>
                       </li>
                       <li className="flex items-center gap-1.5">
                         <CheckCircle2

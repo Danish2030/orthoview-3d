@@ -1,4 +1,5 @@
 import { APP_VERSION } from './appVersion';
+import { collectStorageBackup } from './storage';
 
 export type ErrorSource = 'error' | 'unhandledrejection' | 'boundary';
 
@@ -56,6 +57,12 @@ export function subscribeErrorReports(listener: (record: CapturedErrorRecord) =>
 }
 
 export function buildDiagnosticsReport(extra?: Record<string, unknown>): string {
+  let storageBackup: Record<string, unknown> = {};
+  try {
+    storageBackup = collectStorageBackup();
+  } catch {
+    storageBackup = {};
+  }
   const payload = {
     app: 'VectorDesk',
     version: APP_VERSION,
@@ -67,6 +74,7 @@ export function buildDiagnosticsReport(extra?: Record<string, unknown>): string 
         : null,
     userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
     ...(extra ? { context: extra } : {}),
+    storageBackup,
     recentErrors: capturedErrors,
   };
   return JSON.stringify(payload, null, 2);

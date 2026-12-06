@@ -4,6 +4,9 @@ dist-ssr/
 coverage/
 playwright-report/
 test-results/
+reports/
+.tmp/
+tmp/
 *.local
 *.log
 *.tsbuildinfo

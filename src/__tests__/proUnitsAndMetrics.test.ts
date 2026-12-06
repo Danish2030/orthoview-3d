@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildColumnGridFromRooms,
-  DEFAULT_PRO_PROJECT,
-  sanitizeProProject,
-} from '../types/pro';
+import { buildColumnGridFromRooms, DEFAULT_PRO_PROJECT, sanitizeProProject } from '../types/pro';
 import { computeBuildingMetrics } from '../utils/proMetrics';
+import { buildBoqCsv, computeBoqTakeoff } from '../utils/proExport';
 import { applyStarterPreset, PRO_STARTER_PRESETS } from '../utils/proPresets';
 import {
   formatArea,
@@ -39,16 +36,27 @@ describe('proUnits', () => {
 
   it('formats areas, volumes, plot Cents, numeric conversions and labels', () => {
     expect(formatArea(68.22, 'metric')).toBe('68.22 m²');
+    expect(formatArea(68.226, 'metric')).toBe('68.23 m²');
     expect(formatArea(-5, 'metric')).toBe('0.00 m²');
-    expect(formatArea(10, 'imperial')).toContain('sq.ft');
+    expect(formatArea(10, 'imperial')).toBe('107.64 sq.ft');
 
     expect(formatVolume(24.1, 'metric')).toBe('24.1 m³');
     expect(formatVolume(10, 'imperial')).toContain('cu.ft');
 
-    const plotMetric = formatPlotArea(404.68564, 'metric');
-    expect(plotMetric.cents).toBe('10.00 Cents');
-    expect(plotMetric.primary).toContain('m²');
-    expect(formatPlotArea(404.68564, 'imperial').primary).toContain('sq.ft');
+    const plotMetric = formatPlotArea(300, 'metric');
+    expect(plotMetric.primary).toBe('300.00 m²');
+    expect(plotMetric.secondary).toBe('3,229.17 sq.ft');
+    expect(plotMetric.cents).toBe('7.41 Cents');
+
+    const plotImperial = formatPlotArea(300, 'imperial');
+    expect(plotImperial.primary).toBe('3,229.17 sq.ft');
+    expect(plotImperial.secondary).toBe('300.00 m²');
+    expect(plotImperial.cents).toBe('7.41 Cents');
+
+    // Internal calculation precision stays full IEEE-754 float64 (>2 decimal places)
+    const defaultMetrics = computeBuildingMetrics(DEFAULT_PRO_PROJECT);
+    expect(Math.abs(defaultMetrics.totalNetClearFloorAreaSqM - 56.8687)).toBeLessThan(0.001);
+    expect(defaultMetrics.totalNetClearFloorAreaSqM).not.toBe(56.87);
 
     expect(toNumericUnit(1000, 'metric')).toBe(1);
     expect(toNumericUnit(304.8, 'imperial')).toBeCloseTo(1, 5);
@@ -89,6 +97,75 @@ describe('proMetrics & pro.ts sanitization', () => {
     const metrics = computeBuildingMetrics(tightPlot);
     expect(metrics.hasZeroBuildableArea).toBe(true);
     expect(metrics.buildableFootprintSqM).toBe(0);
+    expect(metrics.footprintFitsSetbackEnvelope).toBe(false);
+    expect(metrics.farCompliant).toBe(false);
+    expect(metrics.coverageCompliant).toBe(false);
+  });
+
+  it('computes drawn ground coverage, drawn FAR, and allowable envelope metrics for 3BHK Duplex on 300 m² plot', () => {
+    /**
+     * Hand calculation for 3BHK Duplex preset on default 15 m × 20 m (300 m²) plot:
+     *   - Ground floor drawn built-up footprint: 106.30 m² (2 floors => 212.60 m² total drawn built-up)
+     *   - Drawn ground coverage = 106.30 / 300 * 100 = 35.4333...%
+     *   - Drawn FAR (achievedFar = actualPlanFar) = 212.60 / 300 = 0.708666...
+     *   - Buildable setback envelope = (15 - 1.5 - 1.5) × (20 - 3 - 2) = 12 m × 15 m = 180.00 m²
+     *   - Allowable envelope coverage = 180 / 300 * 100 = 60.00%
+     *   - Allowable envelope FAR (2 proposed floors) = (180 * 2) / 300 = 1.20
+     */
+    const duplex = applyStarterPreset(DEFAULT_PRO_PROJECT, '3bhk-duplex');
+    const metrics = computeBuildingMetrics(duplex);
+
+    expect(metrics.groundFloorBuiltUpSqM).toBeCloseTo(106.3, 4);
+    expect(metrics.totalBuiltUpAreaSqM).toBeCloseTo(212.6, 4);
+    expect(metrics.plotAreaSqM).toBeCloseTo(300, 4);
+    expect(metrics.groundCoveragePct).toBeCloseTo(35.4333, 3);
+    expect(metrics.achievedFar).toBeCloseTo(0.7087, 3);
+    expect(metrics.actualPlanFar).toBeCloseTo(metrics.achievedFar, 6);
+    expect(metrics.allowableGroundCoveragePct).toBeCloseTo(60.0, 4);
+    expect(metrics.allowableEnvelopeFar).toBeCloseTo(1.2, 4);
+    expect(metrics.footprintFitsSetbackEnvelope).toBe(true);
+    expect(metrics.coverageCompliant).toBe(true);
+    expect(metrics.farCompliant).toBe(true);
+  });
+
+  it('decouples drawn compliance from allowable envelope limits in both directions', () => {
+    const duplex = applyStarterPreset(DEFAULT_PRO_PROJECT, '3bhk-duplex');
+
+    // Case A: Allowable envelope (60% coverage, 1.20 FAR) exceeds bylaw caps (40% / 0.75),
+    // while drawn 3BHK building (35.43% coverage, 0.7087 FAR) still passes.
+    const drawnPassesEnvelopeFails = computeBuildingMetrics({
+      ...duplex,
+      sitePlot: {
+        ...duplex.sitePlot,
+        maxGroundCoveragePct: 40,
+        maxPermissibleFar: 0.75,
+      },
+    });
+    expect(drawnPassesEnvelopeFails.allowableGroundCoveragePct).toBeCloseTo(60, 4);
+    expect(drawnPassesEnvelopeFails.allowableEnvelopeFar).toBeCloseTo(1.2, 4);
+    expect(drawnPassesEnvelopeFails.coverageCompliant).toBe(true);
+    expect(drawnPassesEnvelopeFails.farCompliant).toBe(true);
+
+    // Case B: Tight setback envelope (9 m × 10 m = 90 m² => 30% coverage, 1F => 0.30 FAR) fits
+    // within bylaw limits (35% / 0.50), while drawn 3BHK (35.43% coverage, 0.7087 FAR) fails both.
+    const drawnFailsEnvelopePasses = computeBuildingMetrics({
+      ...duplex,
+      sitePlot: {
+        ...duplex.sitePlot,
+        setbackLeftMm: 3000,
+        setbackRightMm: 3000,
+        setbackFrontMm: 5000,
+        setbackRearMm: 5000,
+        proposedFloors: 1,
+        maxGroundCoveragePct: 35,
+        maxPermissibleFar: 0.5,
+      },
+    });
+    expect(drawnFailsEnvelopePasses.allowableGroundCoveragePct).toBeCloseTo(30, 4);
+    expect(drawnFailsEnvelopePasses.allowableEnvelopeFar).toBeCloseTo(0.3, 4);
+    expect(drawnFailsEnvelopePasses.footprintFitsSetbackEnvelope).toBe(false);
+    expect(drawnFailsEnvelopePasses.coverageCompliant).toBe(false);
+    expect(drawnFailsEnvelopePasses.farCompliant).toBe(false);
   });
 
   it('sanitizes malformed, partial, or out-of-range localStorage payloads safely', () => {
@@ -144,5 +221,130 @@ describe('proMetrics & pro.ts sanitization', () => {
       const rebuilt = buildColumnGridFromRooms(next.rooms, next.columnGrid);
       expect(rebuilt.columns.length).toBeGreaterThan(0);
     }
+  });
+
+  it('preserves explicit zero values for plinth, parapet, and setbacks across sanitize, metrics, and BOQ', () => {
+    const zeroProject = sanitizeProProject({
+      ...DEFAULT_PRO_PROJECT,
+      buildingLevels: {
+        ...DEFAULT_PRO_PROJECT.buildingLevels,
+        plinthHeightMm: 0,
+        parapetHeightMm: 0,
+      },
+      sitePlot: {
+        ...DEFAULT_PRO_PROJECT.sitePlot,
+        setbackFrontMm: 0,
+        setbackRearMm: 0,
+        setbackLeftMm: 0,
+        setbackRightMm: 0,
+      },
+    });
+
+    expect(zeroProject.buildingLevels.plinthHeightMm).toBe(0);
+    expect(zeroProject.buildingLevels.parapetHeightMm).toBe(0);
+    expect(zeroProject.sitePlot.setbackFrontMm).toBe(0);
+    expect(zeroProject.sitePlot.setbackRearMm).toBe(0);
+    expect(zeroProject.sitePlot.setbackLeftMm).toBe(0);
+    expect(zeroProject.sitePlot.setbackRightMm).toBe(0);
+
+    const metrics = computeBuildingMetrics(zeroProject);
+    // 1F * (3000 + 125) + 0 plinth + 0 parapet = 3125 mm
+    expect(metrics.totalHeightAboveGlMm).toBe(3125);
+    expect(metrics.columnHeightM).toBeCloseTo(4.625, 4);
+    expect(metrics.allowableGroundCoveragePct).toBeCloseTo(100, 4);
+    expect(metrics.validationErrors).toEqual([]);
+
+    const defaultBoq = computeBoqTakeoff(DEFAULT_PRO_PROJECT);
+    const zeroPlinthBoq = computeBoqTakeoff(zeroProject);
+    // Zero plinth lowers column concrete volume below default 600mm plinth project
+    expect(zeroPlinthBoq.totalConcreteCuM).toBeLessThan(defaultBoq.totalConcreteCuM);
+  });
+
+  it('reports explicit validation errors and warnings for physically invalid inputs', () => {
+    const invalidMetrics = computeBuildingMetrics({
+      ...DEFAULT_PRO_PROJECT,
+      buildingLevels: {
+        ...DEFAULT_PRO_PROJECT.buildingLevels,
+        plinthHeightMm: -100,
+        parapetHeightMm: -50,
+        slabThicknessMm: 0,
+        floorHeightMm: 1900,
+        numFloors: 0,
+      },
+      sitePlot: {
+        ...DEFAULT_PRO_PROJECT.sitePlot,
+        plotWidthMm: 0,
+        plotDepthMm: -500,
+        setbackFrontMm: -200,
+        proposedFloors: 0,
+        maxPermissibleFar: 0,
+        maxGroundCoveragePct: 120,
+      },
+    });
+
+    expect(invalidMetrics.validationErrors).toContain('Plinth height cannot be negative.');
+    expect(invalidMetrics.validationErrors).toContain('Parapet height cannot be negative.');
+    expect(invalidMetrics.validationErrors).toContain(
+      'Roof slab thickness must be greater than 0 mm.'
+    );
+    expect(invalidMetrics.validationErrors).toContain('Number of floors must be at least 1.');
+    expect(invalidMetrics.validationErrors).toContain('Plot width must be greater than 0 mm.');
+    expect(invalidMetrics.validationErrors).toContain('Plot depth must be greater than 0 mm.');
+    expect(invalidMetrics.validationErrors).toContain('Plot setbacks cannot be negative.');
+    expect(invalidMetrics.validationErrors).toContain('Proposed storeys must be at least 1.');
+    expect(invalidMetrics.validationErrors).toContain(
+      'Max permissible FAR must be greater than 0.'
+    );
+    expect(invalidMetrics.validationErrors).toContain(
+      'Max ground coverage (%) must be greater than 0 and at most 100%.'
+    );
+    expect(invalidMetrics.validationWarnings).toContain(
+      'Floor-to-ceiling clear height below 2100 mm may violate habitable headroom rules.'
+    );
+    expect(invalidMetrics.farCompliant).toBe(false);
+    expect(invalidMetrics.coverageCompliant).toBe(false);
+  });
+
+  it('produces physically ordered concrete breakdown with beams, plinth beam, 1500mm pedestal, and documented heuristics across all 4 presets', () => {
+    const byId = Object.fromEntries(
+      PRO_STARTER_PRESETS.map((preset) => {
+        const proj = applyStarterPreset(DEFAULT_PRO_PROJECT, preset.id);
+        const boq = computeBoqTakeoff(proj);
+        const metrics = computeBuildingMetrics(proj);
+        const cb = boq.concreteBreakdown;
+        expect(cb.columnHeightM).toBeCloseTo(metrics.columnHeightM, 6);
+        expect(cb.plinthBeamsCuM).toBeGreaterThan(0);
+        expect(cb.floorBeamsCuM).toBeGreaterThan(0);
+        expect(
+          cb.footingsCuM +
+            cb.columnsCuM +
+            cb.plinthBeamsCuM +
+            cb.floorBeamsCuM +
+            cb.slabsCuM +
+            cb.stairsCuM
+        ).toBeCloseTo(boq.totalConcreteCuM, 6);
+        return [preset.id, boq] as const;
+      })
+    );
+
+    expect(byId['1bhk-compact'].totalConcreteCuM).toBeLessThan(byId['2bhk-villa'].totalConcreteCuM);
+    expect(byId['2bhk-villa'].totalConcreteCuM).toBeLessThan(
+      byId['commercial-shop'].totalConcreteCuM
+    );
+    expect(byId['commercial-shop'].totalConcreteCuM).toBeLessThan(
+      byId['3bhk-duplex'].totalConcreteCuM
+    );
+    expect(byId['1bhk-compact'].concreteBreakdown.stairsCuM).toBe(0);
+    expect(byId['3bhk-duplex'].concreteBreakdown.stairsCuM).toBeGreaterThan(0);
+
+    const noPlinthBeamBoq = computeBoqTakeoff({
+      ...DEFAULT_PRO_PROJECT,
+      columnGrid: { ...DEFAULT_PRO_PROJECT.columnGrid, showPlinthBeam: false },
+    });
+    expect(noPlinthBeamBoq.concreteBreakdown.plinthBeamsCuM).toBe(0);
+
+    const csv = buildBoqCsv(DEFAULT_PRO_PROJECT, undefined, '04/12/2026');
+    expect(csv).toContain('CONCRETE ELEMENT BREAKDOWN (HEURISTIC ESTIMATE)');
+    expect(csv).toContain('1500 mm foundation pedestal heuristic');
   });
 });
