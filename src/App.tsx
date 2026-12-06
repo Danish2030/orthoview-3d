@@ -7,6 +7,7 @@ import { buildHashRoute, parseHashRoute } from './utils/hashRouter';
 import { useThemeAccent } from './hooks/useThemeAccent';
 import { useProProjectState } from './hooks/useProProjectState';
 import { useAcademicState } from './hooks/useAcademicState';
+import { useFocusTrap } from './hooks/useFocusTrap';
 import { subscribeErrorReports } from './utils/errorReporter';
 import { collectStorageBackup, CURRENT_STORAGE_SCHEMA_VERSION } from './utils/storage';
 import { triggerTextDownload } from './core/download';
@@ -142,6 +143,11 @@ export function App() {
   const [isSolverOpen, setIsSolverOpen] = useState<boolean>(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
+  const [isResetProjectModalOpen, setIsResetProjectModalOpen] = useState<boolean>(false);
+  const [isConfirmingRecoveryReset, setIsConfirmingRecoveryReset] = useState<boolean>(false);
+  const resetModalRef = useFocusTrap(isResetProjectModalOpen, () =>
+    setIsResetProjectModalOpen(false)
+  );
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const pushToast = useCallback((t: Omit<ToastItem, 'id'>) => {
@@ -201,6 +207,9 @@ export function App() {
   const {
     proProject,
     futureSchemaVersion,
+    storageRecoveryIssue,
+    saveStatus,
+    flushSave,
     canUndo: canUndoPro,
     canRedo: canRedoPro,
     updateProProject: handleUpdateProProject,
@@ -209,11 +218,18 @@ export function App() {
     resetProProject: handleResetProProject,
   } = useProProjectState(handleStorageQuotaExceeded);
 
-  const handleDownloadFutureBackup = useCallback(() => {
+  const handleDownloadRecoveryBackup = useCallback(() => {
+    const reason =
+      storageRecoveryIssue?.kind === 'corrupt'
+        ? 'corrupt-pro-project'
+        : storageRecoveryIssue?.kind === 'future'
+          ? `future-schema-v${storageRecoveryIssue.schemaVersion}`
+          : 'manual-backup-before-reset';
+    flushSave();
     const json = JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
-        reason: `future-schema-v${futureSchemaVersion ?? 'unknown'}`,
+        reason,
         storage: collectStorageBackup(),
       },
       null,
@@ -225,7 +241,7 @@ export function App() {
       detail: 'Exported localStorage backup before schema reset.',
       tone: 'success',
     });
-  }, [futureSchemaVersion, pushToast]);
+  }, [storageRecoveryIssue, flushSave, pushToast]);
 
   // Surface unexpected background errors / unhandled rejections as non-blocking toast warnings
   useEffect(() => {
@@ -250,6 +266,7 @@ export function App() {
         setIsSolverOpen(false);
         setIsAuthOpen(false);
         setIsMobileSidebarOpen(false);
+        setIsResetProjectModalOpen(false);
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -652,35 +669,72 @@ export function App() {
       }
       className="min-h-screen w-full relative"
     >
-      {futureSchemaVersion !== null && (
+      {storageRecoveryIssue !== null && (
         <div
           role="alert"
           className="fixed bottom-4 left-4 right-4 sm:right-auto sm:max-w-lg z-50 rounded-2xl border border-amber-500/40 bg-amber-50 dark:bg-zinc-900 text-amber-950 dark:text-amber-100 p-4 shadow-2xl flex flex-col gap-2.5"
         >
           <div className="text-xs font-bold">
-            Newer Saved Data Detected (Schema v{futureSchemaVersion})
+            {storageRecoveryIssue.kind === 'future'
+              ? `Newer Saved Data Detected (Schema v${futureSchemaVersion})`
+              : 'Corrupted Saved Project Data Detected'}
           </div>
-          <p className="text-[11px] opacity-85 leading-relaxed">
-            Your browser storage contains project data from schema v{futureSchemaVersion}, while
-            this build supports v{CURRENT_STORAGE_SCHEMA_VERSION}. Preserving stored data in default
-            view — download a backup before resetting.
+          <p className="text-[11px] opacity-90 leading-relaxed">
+            {storageRecoveryIssue.kind === 'future'
+              ? `Your browser storage contains project data from schema v${futureSchemaVersion}, while this build supports v${CURRENT_STORAGE_SCHEMA_VERSION}. Preserving stored data in default view — download a backup before starting fresh.`
+              : 'Saved project JSON in local storage could not be parsed. A raw backup copy was preserved and autosave is paused so existing data is not overwritten — download a backup before starting fresh.'}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleDownloadFutureBackup}
-              className="px-3 py-1.5 rounded-full bg-amber-600 text-white text-[11px] font-semibold cursor-pointer hover:bg-amber-700"
-            >
-              Download Backup JSON
-            </button>
-            <button
-              type="button"
-              onClick={handleResetProProject}
-              className="px-3 py-1.5 rounded-full border border-current/25 text-[11px] font-semibold cursor-pointer hover:bg-current/10"
-            >
-              Reset Stored Project
-            </button>
-          </div>
+          {!isConfirmingRecoveryReset ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadRecoveryBackup}
+                className="px-3 py-1.5 rounded-full bg-amber-700 text-white text-[11px] font-semibold cursor-pointer hover:bg-amber-800"
+              >
+                Download Backup JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsConfirmingRecoveryReset(true)}
+                className="px-3 py-1.5 rounded-full border border-current/25 text-[11px] font-semibold cursor-pointer hover:bg-current/10"
+              >
+                Start Fresh
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-2.5 space-y-2">
+              <p className="text-[11px] font-medium">
+                Download a backup JSON first if needed. Starting fresh will replace the stored
+                project with defaults — confirm reset?
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadRecoveryBackup}
+                  className="px-3 py-1.5 rounded-full bg-amber-700 text-white text-[11px] font-semibold cursor-pointer hover:bg-amber-800"
+                >
+                  Download Backup JSON
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleResetProProject();
+                    setIsConfirmingRecoveryReset(false);
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-rose-600 text-white text-[11px] font-semibold cursor-pointer hover:bg-rose-700"
+                >
+                  Confirm Start Fresh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmingRecoveryReset(false)}
+                  className="px-3 py-1.5 rounded-full border border-current/25 text-[11px] font-semibold cursor-pointer hover:bg-current/10"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       {view === 'landing' && (
@@ -1059,6 +1113,8 @@ export function App() {
                 onSelectAccent={handleSelectAccent}
                 onBackToHome={() => setView('dashboard')}
                 onOpenModule={handleOpenProModule}
+                saveStatus={saveStatus}
+                onRequestReset={() => setIsResetProjectModalOpen(true)}
                 onToast={pushToast}
               />
             </Suspense>
@@ -1088,6 +1144,8 @@ export function App() {
                 onRedo={handleRedoPro}
                 onModuleChange={setActiveProModule}
                 onOpenShortcuts={() => setIsShortcutsOpen(true)}
+                saveStatus={saveStatus}
+                onResetProject={handleResetProProject}
                 onToast={pushToast}
               />
             </Suspense>
@@ -1150,6 +1208,55 @@ export function App() {
           />
         )}
       </Suspense>
+
+      {isResetProjectModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pro-reset-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+        >
+          <div
+            ref={resetModalRef}
+            className="max-w-md w-full rounded-2xl border border-amber-500/40 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 p-5 shadow-2xl space-y-3"
+          >
+            <h2 id="pro-reset-dialog-title" className="text-sm font-bold">
+              Reset Pro Project to Defaults?
+            </h2>
+            <p className="text-xs opacity-85 leading-relaxed">
+              Download a JSON backup of your current project and recovery snapshots first.
+              Confirming will overwrite the stored Pro project with default starter rooms and
+              settings.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleDownloadRecoveryBackup}
+                className="px-3.5 py-1.5 rounded-full bg-amber-700 text-white text-xs font-semibold cursor-pointer hover:bg-amber-800"
+              >
+                Download Backup JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleResetProProject();
+                  setIsResetProjectModalOpen(false);
+                }}
+                className="px-3.5 py-1.5 rounded-full bg-rose-600 text-white text-xs font-semibold cursor-pointer hover:bg-rose-700"
+              >
+                Confirm Reset Project
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsResetProjectModalOpen(false)}
+                className="px-3.5 py-1.5 rounded-full border border-current/25 text-xs font-semibold cursor-pointer hover:bg-current/10"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ToastHost
         toasts={toasts}

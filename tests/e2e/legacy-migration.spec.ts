@@ -92,12 +92,18 @@ test.describe('Task A: Legacy-Data Migration & Storage Resilience E2E', () => {
       const dashboardText = await page.locator('body').innerText();
       expect(dashboardText).not.toMatch(/\bNaN\b|\bundefined\b|\bInfinity\b/);
 
-      // Stored envelope in localStorage is upgraded to __vdSchema v1
+      // Stored envelope in localStorage is upgraded to __vdSchema v1 AND raw pre-v1 backup preserved
       const storedEnvelope = await page.evaluate(() =>
         JSON.parse(window.localStorage.getItem('vectordesk-pro-project') || '{}')
       );
       expect(storedEnvelope.__vdSchema).toBe(1);
       expect(storedEnvelope.data?.name).toBe(rawPro.name);
+
+      const preV1Backup = await page.evaluate(() =>
+        window.localStorage.getItem('vectordesk-pro-project.backup-pre-v1')
+      );
+      expect(preV1Backup).toBe(payload.storage['vectordesk-pro-project']);
+      await expect(page.getByTestId('pro-save-status')).toHaveText('Saved');
 
       // Navigate into Pro Workspace -> Site & FAR & BOQ
       await page
@@ -187,7 +193,7 @@ test.describe('Task A: Legacy-Data Migration & Storage Resilience E2E', () => {
       /\bNaN\b|\bundefined\b|\bInfinity\b/
     );
 
-    // 2. Corrupted JSON in vectordesk-pro-project
+    // 2. Corrupted JSON in vectordesk-pro-project: backs up raw text, blocks autosave, shows recovery banner
     await page.evaluate(() => {
       window.localStorage.setItem('vectordesk-pro-project', '{broken:json');
     });
@@ -196,11 +202,47 @@ test.describe('Task A: Legacy-Data Migration & Storage Resilience E2E', () => {
       page.getByRole('heading', { name: /Professional Drawing & Engineering Studios/i })
     ).toBeVisible();
     await expect(page.getByText(/Sunrise Villa/i).first()).toBeVisible();
+    await expect(page.getByTestId('pro-save-status')).toHaveText('Recovery mode');
+    await page.waitForTimeout(450);
+
+    const corruptStorageState = await page.evaluate(() => {
+      const corruptKeys = Object.keys(window.localStorage).filter((k) =>
+        k.startsWith('vectordesk-pro-project.backup-corrupt-')
+      );
+      return {
+        primary: window.localStorage.getItem('vectordesk-pro-project'),
+        corruptKeys,
+        latestBackup: corruptKeys.length > 0 ? window.localStorage.getItem(corruptKeys[0]) : null,
+      };
+    });
+    expect(corruptStorageState.primary).toBe('{broken:json');
+    expect(corruptStorageState.corruptKeys.length).toBeGreaterThanOrEqual(1);
+    expect(corruptStorageState.latestBackup).toBe('{broken:json');
+
+    const corruptAlert = page
+      .getByRole('alert')
+      .filter({ hasText: /Corrupted Saved Project Data Detected/i });
+    await expect(corruptAlert).toBeVisible();
+    await corruptAlert.getByRole('button', { name: /^Start Fresh$/i }).click();
+    await expect(corruptAlert.getByRole('button', { name: /Confirm Start Fresh/i })).toBeVisible();
+    const [corruptBackupDl] = await Promise.all([
+      page.waitForEvent('download'),
+      corruptAlert.getByRole('button', { name: /Download Backup JSON/i }).click(),
+    ]);
+    const corruptBackupPath = await corruptBackupDl.path();
+    expect(corruptBackupPath).toBeTruthy();
+    if (corruptBackupPath) {
+      const jsonText = fs.readFileSync(corruptBackupPath, 'utf8');
+      expect(jsonText).toContain('vectordesk-pro-project.backup-corrupt-');
+      expect(jsonText).toContain('{broken:json');
+    }
+    await corruptAlert.getByRole('button', { name: /Confirm Start Fresh/i }).click();
+    await expect(corruptAlert).toBeHidden();
     expect(await page.locator('body').innerText()).not.toMatch(
       /\bNaN\b|\bundefined\b|\bInfinity\b/
     );
 
-    // 3. Future schema version (__vdSchema: 99): must not crash and must offer backup download & reset
+    // 3. Future schema version (__vdSchema: 99): must not crash and must offer backup download & confirmed reset
     await page.evaluate(() => {
       window.localStorage.setItem(
         'vectordesk-pro-project',
@@ -213,6 +255,7 @@ test.describe('Task A: Legacy-Data Migration & Storage Resilience E2E', () => {
     await page.reload();
     const alertBox = page.getByRole('alert').filter({ hasText: /Newer Saved Data Detected/i });
     await expect(alertBox).toBeVisible();
+    await expect(page.getByTestId('pro-save-status')).toHaveText('Recovery mode');
 
     const [backupDownload] = await Promise.all([
       page.waitForEvent('download'),
@@ -226,8 +269,18 @@ test.describe('Task A: Legacy-Data Migration & Storage Resilience E2E', () => {
       expect(backupText).toContain('99');
     }
 
-    await alertBox.getByRole('button', { name: /Reset Stored Project/i }).click();
+    await alertBox.getByRole('button', { name: /^Start Fresh$/i }).click();
+    await alertBox.getByRole('button', { name: /Confirm Start Fresh/i }).click();
     await expect(alertBox).toBeHidden();
+    await expect(page.getByTestId('pro-save-status')).toHaveText('Saved');
+
+    // Pro Dashboard Reset button offers backup download first and confirmation before resetting
+    await page.getByRole('button', { name: /Reset Pro project/i }).click();
+    const resetDialog = page.getByRole('dialog');
+    await expect(resetDialog.getByRole('button', { name: /Download Backup JSON/i })).toBeVisible();
+    await expect(resetDialog.getByRole('button', { name: /Confirm Reset Project/i })).toBeVisible();
+    await resetDialog.getByRole('button', { name: /^Cancel$/i }).click();
+    await expect(resetDialog).toBeHidden();
     const postReset = await page.evaluate(() =>
       JSON.parse(window.localStorage.getItem('vectordesk-pro-project') || '{}')
     );
@@ -253,6 +306,7 @@ test.describe('Task A: Legacy-Data Migration & Storage Resilience E2E', () => {
       .first()
       .click();
     await expect(page.getByText(/Browser storage full/i)).toBeVisible();
+    await expect(page.getByTestId('pro-save-status')).toHaveText('Save failed');
 
     expect(await collectErrors()).toEqual([]);
   });

@@ -1,14 +1,34 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_PRO_PROJECT, ProProjectState } from '../types/pro';
 import { useHistory } from './useHistory';
 import { LocalStorageProjectStore } from '../services/providers';
 
+export type ProSaveStatus = 'saved' | 'saving' | 'error' | 'blocked';
+
+export type ProStorageRecoveryIssue =
+  { kind: 'future'; schemaVersion: number } | { kind: 'corrupt' };
+
+export const PRO_AUTOSAVE_DEBOUNCE_MS = 300;
+
 export function useProProjectState(onQuotaExceeded?: (key: string) => void) {
   const store = useMemo(() => new LocalStorageProjectStore({ onQuotaExceeded }), [onQuotaExceeded]);
-  const [futureSchemaVersion, setFutureSchemaVersion] = useState<number | null>(() => {
-    const status = store.inspectProProjectSchema();
-    return status.status === 'future' ? status.schemaVersion : null;
-  });
+
+  const [storageRecoveryIssue, setStorageRecoveryIssue] = useState<ProStorageRecoveryIssue | null>(
+    () => {
+      const status = store.inspectProProjectSchema();
+      if (status.status === 'future' && status.schemaVersion !== null) {
+        return { kind: 'future', schemaVersion: status.schemaVersion };
+      }
+      if (status.status === 'corrupt') {
+        return { kind: 'corrupt' };
+      }
+      return null;
+    }
+  );
+
+  const futureSchemaVersion =
+    storageRecoveryIssue?.kind === 'future' ? storageRecoveryIssue.schemaVersion : null;
+  const corruptSchemaDetected = storageRecoveryIssue?.kind === 'corrupt';
 
   const proHistory = useHistory<ProProjectState>(() => store.loadProProject(DEFAULT_PRO_PROJECT), {
     limit: 40,
@@ -16,25 +36,165 @@ export function useProProjectState(onQuotaExceeded?: (key: string) => void) {
 
   const proProject = proHistory.present;
 
+  const [writeStatus, setWriteStatus] = useState<'saved' | 'saving' | 'error'>('saved');
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const saveStatus: ProSaveStatus = storageRecoveryIssue !== null ? 'blocked' : writeStatus;
+
+  const recoveryIssueRef = useRef<ProStorageRecoveryIssue | null>(storageRecoveryIssue);
+  const lastCommittedProjectRef = useRef<ProProjectState>(proProject);
+  const pendingProjectRef = useRef<ProProjectState | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef<boolean>(true);
+
   useEffect(() => {
-    if (futureSchemaVersion !== null) return;
-    store.saveProProject(proProject);
-  }, [store, proProject, futureSchemaVersion]);
+    recoveryIssueRef.current = storageRecoveryIssue;
+  }, [storageRecoveryIssue]);
+
+  const flushSave = useCallback((): boolean => {
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    if (recoveryIssueRef.current !== null) {
+      pendingProjectRef.current = null;
+      return false;
+    }
+    const nextToSave = pendingProjectRef.current;
+    if (nextToSave === null) {
+      return true;
+    }
+    pendingProjectRef.current = null;
+    const ok = store.saveProProject(nextToSave);
+    if (isMountedRef.current) {
+      setWriteStatus(ok ? 'saved' : 'error');
+      if (ok) {
+        setLastSavedAt(Date.now());
+      }
+    }
+    return ok;
+  }, [store]);
+
+  useEffect(() => {
+    if (storageRecoveryIssue !== null) {
+      pendingProjectRef.current = null;
+      if (saveTimerRef.current !== null) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      return;
+    }
+
+    if (proProject === lastCommittedProjectRef.current) {
+      return;
+    }
+    lastCommittedProjectRef.current = proProject;
+    pendingProjectRef.current = proProject;
+
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      flushSave();
+    }, PRO_AUTOSAVE_DEBOUNCE_MS);
+  }, [proProject, storageRecoveryIssue, flushSave]);
+
+  useEffect(() => {
+    const handlePageHide = () => {
+      flushSave();
+    };
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        flushSave();
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', handlePageHide);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', handlePageHide);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
+  }, [flushSave]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (saveTimerRef.current !== null) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const updateProProject = useCallback(
+    (next: ProProjectState | ((curr: ProProjectState) => ProProjectState)) => {
+      proHistory.set(next);
+      if (recoveryIssueRef.current === null) {
+        setWriteStatus('saving');
+      }
+    },
+    [proHistory]
+  );
+
+  const undoPro = useCallback(() => {
+    if (proHistory.canUndo) {
+      proHistory.undo();
+      if (recoveryIssueRef.current === null) {
+        setWriteStatus('saving');
+      }
+    }
+  }, [proHistory]);
+
+  const redoPro = useCallback(() => {
+    if (proHistory.canRedo) {
+      proHistory.redo();
+      if (recoveryIssueRef.current === null) {
+        setWriteStatus('saving');
+      }
+    }
+  }, [proHistory]);
 
   const resetProProject = useCallback(() => {
-    setFutureSchemaVersion(null);
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    pendingProjectRef.current = null;
+    recoveryIssueRef.current = null;
+    setStorageRecoveryIssue(null);
+    lastCommittedProjectRef.current = DEFAULT_PRO_PROJECT;
     proHistory.set(DEFAULT_PRO_PROJECT);
-    store.saveProProject(DEFAULT_PRO_PROJECT);
+    const ok = store.saveProProject(DEFAULT_PRO_PROJECT);
+    setWriteStatus(ok ? 'saved' : 'error');
+    if (ok) {
+      setLastSavedAt(Date.now());
+    }
   }, [proHistory, store]);
 
   return {
     proProject,
     futureSchemaVersion,
+    corruptSchemaDetected,
+    storageRecoveryIssue,
+    saveStatus,
+    lastSavedAt,
+    flushSave,
     canUndo: proHistory.canUndo,
     canRedo: proHistory.canRedo,
-    updateProProject: proHistory.set,
-    undoPro: proHistory.undo,
-    redoPro: proHistory.redo,
+    updateProProject,
+    undoPro,
+    redoPro,
     resetProProject,
   };
 }

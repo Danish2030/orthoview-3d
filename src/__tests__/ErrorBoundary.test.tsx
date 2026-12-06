@@ -8,7 +8,11 @@ import {
   getRecentErrors,
   installGlobalErrorHandlers,
 } from '../utils/errorReporter';
-import { STORAGE_KEYS } from '../utils/storage';
+import {
+  PRO_PROJECT_CORRUPT_BACKUP_PREFIX,
+  PRO_PROJECT_PRE_V1_BACKUP_KEY,
+  STORAGE_KEYS,
+} from '../utils/storage';
 
 const Boom: React.FC<{ shouldThrow: boolean }> = ({ shouldThrow }) => {
   if (shouldThrow) {
@@ -69,9 +73,42 @@ describe('ErrorBoundary & global error reporting', () => {
     expect(screen.getByText('Recovered child content')).toBeInTheDocument();
   });
 
-  it('requires two-step confirmation before clearing managed storage on Reset Studio Data', () => {
+  it('requires backup-offered confirmation before clearing storage or resetting default project', () => {
     localStorage.setItem(STORAGE_KEYS.PRO_PROJECT, JSON.stringify({ name: 'KeepMe' }));
+    localStorage.setItem(PRO_PROJECT_PRE_V1_BACKUP_KEY, JSON.stringify({ name: 'RawLegacy' }));
+    localStorage.setItem(`${PRO_PROJECT_CORRUPT_BACKUP_PREFIX}12345`, '{corrupt');
     const onResetData = vi.fn();
+
+    render(
+      <ErrorBoundary moduleName="Floor Plan" onResetData={onResetData}>
+        <Boom shouldThrow={true} />
+      </ErrorBoundary>
+    );
+
+    // 1. Default Project reset asks confirmation and offers backup download first
+    fireEvent.click(screen.getByRole('button', { name: /Reset Default Project/i }));
+    expect(
+      screen.getByRole('button', { name: /Confirm Reset Default Project/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: /Download Backup JSON/i }).length
+    ).toBeGreaterThanOrEqual(2);
+    expect(onResetData).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Reset Default Project/i }));
+    expect(onResetData).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(STORAGE_KEYS.PRO_PROJECT)).not.toBeNull();
+  });
+
+  it('requires two-step confirmation before clearing managed storage on Reset Studio Data and includes backup keys in diagnostics', () => {
+    localStorage.setItem(STORAGE_KEYS.PRO_PROJECT, JSON.stringify({ name: 'KeepMe' }));
+    localStorage.setItem(PRO_PROJECT_PRE_V1_BACKUP_KEY, JSON.stringify({ name: 'RawLegacy' }));
+    localStorage.setItem(`${PRO_PROJECT_CORRUPT_BACKUP_PREFIX}999`, '{corrupt');
+    const onResetData = vi.fn();
+
+    const report = JSON.parse(buildDiagnosticsReport({ moduleName: 'Test' }));
+    expect(report.storageBackup[PRO_PROJECT_PRE_V1_BACKUP_KEY]).toEqual({ name: 'RawLegacy' });
+    expect(report.storageBackup[`${PRO_PROJECT_CORRUPT_BACKUP_PREFIX}999`]).toBe('{corrupt');
 
     render(
       <ErrorBoundary moduleName="Floor Plan" onResetData={onResetData}>

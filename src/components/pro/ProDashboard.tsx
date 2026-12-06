@@ -15,8 +15,11 @@ import {
   ChevronRight,
   Edit2,
   Check,
+  RotateCcw,
 } from 'lucide-react';
 import { FormulaTooltip } from './FormulaTooltip';
+import { ProSaveStatusBadge } from './ProSaveStatusBadge';
+import type { ProSaveStatus } from '../../hooks/useProProjectState';
 import { ProModuleId, ProProjectState } from '../../types/pro';
 import { ThemeMode, UserProfile } from '../../types';
 import { AccentId, ACCENT_THEMES } from '../../utils/accentTheme';
@@ -40,6 +43,8 @@ interface ProDashboardProps {
   onBackToMainDashboard?: () => void;
   onBackToHome?: () => void;
   onOpenModule: (moduleId: ProModuleId) => void;
+  saveStatus?: ProSaveStatus;
+  onRequestReset?: () => void;
   onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
 
@@ -310,6 +315,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
   onBackToMainDashboard,
   onBackToHome,
   onOpenModule,
+  saveStatus = 'saved',
+  onRequestReset,
   onToast,
 }) => {
   const handleBack = onBackToMainDashboard || onBackToHome;
@@ -489,6 +496,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-hex)] font-cad-mono font-bold shrink-0">
                 PRO BUILDER
               </span>
+              <ProSaveStatusBadge saveStatus={saveStatus} isDark={isDark} />
             </div>
           </div>
         </div>
@@ -535,6 +543,20 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               />
             ))}
           </div>
+
+          {/* Reset Project Trigger */}
+          {onRequestReset && (
+            <button
+              type="button"
+              onClick={onRequestReset}
+              aria-label="Reset Pro project"
+              title="Backup and reset Pro project to defaults"
+              className="px-2.5 py-1 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:border-rose-500/40 shrink-0"
+            >
+              <RotateCcw className="w-3 h-3 text-rose-500" />
+              <span>Reset</span>
+            </button>
+          )}
 
           {/* Dark / Light Toggle */}
           <button
