@@ -6,6 +6,7 @@ import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { PRO_STARTER_PRESETS, ProPresetId, applyStarterPreset } from '../../utils/proPresets';
 import { formatLength, formatArea } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
+import { buildFloorPlanGeometry, buildWallSolidSpans } from '../../utils/floorPlanGeometry';
 import { StudioSkeleton } from '../StudioSkeleton';
 
 const FloorPlan3DCanvas = lazy(() =>
@@ -102,6 +103,12 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
   const selectedRoom = useMemo(
     () => project.rooms.find((r) => r.id === selectedRoomId) || project.rooms[0],
     [project.rooms, selectedRoomId]
+  );
+
+  const floorPlanGeometry = useMemo(
+    () =>
+      buildFloorPlanGeometry(project.rooms, project.buildingLevels.floorHeightMm || 3000),
+    [project.rooms, project.buildingLevels.floorHeightMm]
   );
 
   // Unified Carpet & Built-Up Areas + bounding coordinates (matches ProDashboard & BOQ)
@@ -351,9 +358,10 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                   ))}
                 </g>
 
-                {/* Rooms Rendering */}
+                {/* Rooms Floor Fills & Labels */}
                 {project.rooms.map((room) => {
                   const isSelected = room.id === selectedRoomId;
+                  const rm = floorPlanGeometry.roomMetricsById.get(room.id);
                   const extT = room.wallExtMm;
                   const intW = Math.max(100, room.width - 2 * extT);
                   const intD = Math.max(100, room.depth - 2 * extT);
@@ -363,6 +371,12 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                   );
                   const subFont = Math.min(150, Math.max(85, Math.round(titleFont * 0.72)));
                   const areaFont = Math.min(130, Math.max(80, Math.round(titleFont * 0.64)));
+                  const cx = rm ? rm.centroid.x : room.x + room.width / 2;
+                  const cy = rm ? rm.centroid.y : room.y + room.depth / 2;
+                  const roomCarpetSqM = rm ? rm.carpetAreaSqM : (intW * intD) / 1000000;
+                  const polyPoints = rm
+                    ? rm.polygon.map((p) => `${p.x},${p.y}`).join(' ')
+                    : `${room.x},${room.y} ${room.x + room.width},${room.y} ${room.x + room.width},${room.y + room.depth} ${room.x},${room.y + room.depth}`;
 
                   return (
                     <g
@@ -371,14 +385,11 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                       className="cursor-pointer"
                     >
                       {/* Room Floor Fill & Click Area */}
-                      <rect
-                        x={room.x}
-                        y={room.y}
-                        width={room.width}
-                        height={room.depth}
+                      <polygon
+                        points={polyPoints}
                         fill={isSelected ? 'var(--accent-soft)' : isDark ? '#18181b' : '#f8fafc'}
                         stroke={isSelected ? 'var(--accent-hex)' : isDark ? '#3f3f46' : '#cbd5e1'}
-                        strokeWidth="30"
+                        strokeWidth="25"
                         className="transition-colors"
                       />
 
@@ -392,128 +403,8 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                         isDark
                       )}
 
-                      {/* Exterior Wall Thickness Band */}
-                      {showWalls && (
-                        <path
-                          d={`M ${room.x} ${room.y} L ${room.x + room.width} ${room.y} L ${room.x + room.width} ${room.y + room.depth} L ${room.x} ${room.y + room.depth} Z M ${room.x + extT} ${room.y + extT} L ${room.x + extT} ${room.y + extT + intD} L ${room.x + extT + intW} ${room.y + extT + intD} L ${room.x + extT + intW} ${room.y + extT} Z`}
-                          fill="url(#brickHatch)"
-                          stroke={isDark ? '#e4e4e7' : '#0f172a'}
-                          strokeWidth="45"
-                          fillRule="evenodd"
-                        />
-                      )}
-
-                      {/* Doors */}
-                      {showDoors &&
-                        room.doors.map((door) => {
-                          let dx = room.x;
-                          let dy = room.y;
-                          let arcPath = '';
-                          if (door.wall === 'S') {
-                            dx = room.x + door.offset;
-                            dy = room.y;
-                            arcPath = `M ${dx} ${dy} L ${dx} ${dy + door.widthMm} A ${door.widthMm} ${door.widthMm} 0 0 0 ${dx + door.widthMm} ${dy}`;
-                          } else if (door.wall === 'N') {
-                            dx = room.x + door.offset;
-                            dy = room.y + room.depth;
-                            arcPath = `M ${dx} ${dy} L ${dx} ${dy - door.widthMm} A ${door.widthMm} ${door.widthMm} 0 0 1 ${dx + door.widthMm} ${dy}`;
-                          } else if (door.wall === 'W') {
-                            dx = room.x;
-                            dy = room.y + door.offset;
-                            arcPath = `M ${dx} ${dy} L ${dx + door.widthMm} ${dy} A ${door.widthMm} ${door.widthMm} 0 0 0 ${dx} ${dy + door.widthMm}`;
-                          } else {
-                            dx = room.x + room.width;
-                            dy = room.y + door.offset;
-                            arcPath = `M ${dx} ${dy} L ${dx - door.widthMm} ${dy} A ${door.widthMm} ${door.widthMm} 0 0 1 ${dx} ${dy + door.widthMm}`;
-                          }
-
-                          return (
-                            <g key={door.id}>
-                              {/* Clear wall opening */}
-                              <line
-                                x1={dx}
-                                y1={dy}
-                                x2={door.wall === 'E' || door.wall === 'W' ? dx : dx + door.widthMm}
-                                y2={door.wall === 'E' || door.wall === 'W' ? dy + door.widthMm : dy}
-                                stroke={isDark ? '#09090b' : '#ffffff'}
-                                strokeWidth="70"
-                              />
-                              {/* 90-degree swing arc */}
-                              <path
-                                d={arcPath}
-                                fill="none"
-                                stroke={doorStroke}
-                                strokeWidth="25"
-                                strokeDasharray="30 20"
-                              />
-                              <text
-                                x={dx + 50}
-                                y={dy + 50}
-                                fontSize="135"
-                                fill={doorStroke}
-                                fontWeight="bold"
-                              >
-                                {door.tag}
-                              </text>
-                            </g>
-                          );
-                        })}
-
-                      {/* Windows */}
-                      {showDoors &&
-                        room.windows.map((win) => {
-                          const wx =
-                            win.wall === 'E'
-                              ? room.x + room.width
-                              : win.wall === 'W'
-                                ? room.x
-                                : room.x + win.offset;
-                          const wy =
-                            win.wall === 'N'
-                              ? room.y + room.depth
-                              : win.wall === 'S'
-                                ? room.y
-                                : room.y + win.offset;
-                          const isHoriz = win.wall === 'N' || win.wall === 'S';
-
-                          return (
-                            <g key={win.id}>
-                              {/* Window sill frame */}
-                              <rect
-                                x={isHoriz ? wx : wx - extT / 2}
-                                y={isHoriz ? wy - extT / 2 : wy}
-                                width={isHoriz ? win.widthMm : extT}
-                                height={isHoriz ? extT : win.widthMm}
-                                fill={isDark ? '#1e293b' : '#e2e8f0'}
-                                stroke={winStroke}
-                                strokeWidth="25"
-                              />
-                              <line
-                                x1={wx}
-                                y1={wy}
-                                x2={isHoriz ? wx + win.widthMm : wx}
-                                y2={isHoriz ? wy : wy + win.widthMm}
-                                stroke={winStroke}
-                                strokeWidth="35"
-                              />
-                              <text
-                                x={wx + 30}
-                                y={wy - 45}
-                                fontSize="130"
-                                fill={winStroke}
-                                fontWeight="bold"
-                              >
-                                {win.tag}
-                              </text>
-                            </g>
-                          );
-                        })}
-
-                      {/* Room Label & Dimensions (Scaled to room size) */}
-                      <g
-                        transform={`translate(${room.x + room.width / 2}, ${room.y + room.depth / 2})`}
-                        textAnchor="middle"
-                      >
+                      {/* Room Label & Exact Carpet Area (Scaled to room size) */}
+                      <g transform={`translate(${cx}, ${cy})`} textAnchor="middle">
                         <text
                           y={-Math.round(subFont * 0.6)}
                           fontSize={titleFont}
@@ -529,8 +420,8 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                           opacity="0.65"
                           fill="currentColor"
                         >
-                          {formatLength(intW, project.unitSystem)} ×{' '}
-                          {formatLength(intD, project.unitSystem)}
+                          {formatLength(room.width, project.unitSystem)} ×{' '}
+                          {formatLength(room.depth, project.unitSystem)}
                         </text>
                         <text
                           y={Math.round(subFont * 2.1)}
@@ -538,7 +429,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                           fontWeight="600"
                           fill={accentHex}
                         >
-                          {formatArea((intW * intD) / 1000000, project.unitSystem)}
+                          {formatArea(roomCarpetSqM, project.unitSystem)}
                         </text>
                       </g>
 
@@ -588,6 +479,117 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                     </g>
                   );
                 })}
+
+                {/* Deduplicated Canonical Walls (Exterior + Shared Interior, broken at openings) */}
+                {showWalls && (
+                  <g pointerEvents="none">
+                    {floorPlanGeometry.walls.map((wall) =>
+                      buildWallSolidSpans(wall).map((span, sIdx) => {
+                        const x = wall.orientation === 'H' ? span.start : wall.x0;
+                        const y = wall.orientation === 'H' ? wall.y0 : span.start;
+                        const w =
+                          wall.orientation === 'H' ? span.end - span.start : wall.x1 - wall.x0;
+                        const h =
+                          wall.orientation === 'H' ? wall.y1 - wall.y0 : span.end - span.start;
+                        return (
+                          <rect
+                            key={`${wall.id}-s${sIdx}`}
+                            x={x}
+                            y={y}
+                            width={w}
+                            height={h}
+                            fill="url(#brickHatch)"
+                            stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                            strokeWidth={wall.kind === 'exterior' ? '40' : '28'}
+                          />
+                        );
+                      })
+                    )}
+                  </g>
+                )}
+
+                {/* Canonical Doors & Windows aligned to host wall thickness */}
+                {showDoors && (
+                  <g pointerEvents="none">
+                    {floorPlanGeometry.openings.map((op) => {
+                      if (op.kind === 'door') {
+                        let arcPath = '';
+                        let labelX = op.start + 50;
+                        let labelY = op.y1 + 140;
+                        if (op.wallSide === 'S') {
+                          arcPath = `M ${op.start} ${op.y1} L ${op.start} ${op.y1 + op.widthMm} A ${op.widthMm} ${op.widthMm} 0 0 0 ${op.end} ${op.y1}`;
+                          labelX = op.start + 60;
+                          labelY = op.y1 + 180;
+                        } else if (op.wallSide === 'N') {
+                          arcPath = `M ${op.start} ${op.y0} L ${op.start} ${op.y0 - op.widthMm} A ${op.widthMm} ${op.widthMm} 0 0 1 ${op.end} ${op.y0}`;
+                          labelX = op.start + 60;
+                          labelY = op.y0 - 90;
+                        } else if (op.wallSide === 'W') {
+                          arcPath = `M ${op.x1} ${op.start} L ${op.x1 + op.widthMm} ${op.start} A ${op.widthMm} ${op.widthMm} 0 0 0 ${op.x1} ${op.end}`;
+                          labelX = op.x1 + 80;
+                          labelY = op.start + 150;
+                        } else {
+                          arcPath = `M ${op.x0} ${op.start} L ${op.x0 - op.widthMm} ${op.start} A ${op.widthMm} ${op.widthMm} 0 0 1 ${op.x0} ${op.end}`;
+                          labelX = op.x0 - 260;
+                          labelY = op.start + 150;
+                        }
+                        return (
+                          <g key={op.id}>
+                            <path
+                              d={arcPath}
+                              fill="none"
+                              stroke={doorStroke}
+                              strokeWidth="25"
+                              strokeDasharray="30 20"
+                            />
+                            <text
+                              x={labelX}
+                              y={labelY}
+                              fontSize="135"
+                              fill={doorStroke}
+                              fontWeight="bold"
+                            >
+                              {op.tag}
+                            </text>
+                          </g>
+                        );
+                      }
+                      const isHoriz = op.orientation === 'H';
+                      const w = op.x1 - op.x0;
+                      const h = op.y1 - op.y0;
+                      return (
+                        <g key={op.id}>
+                          <rect
+                            x={op.x0}
+                            y={op.y0}
+                            width={w}
+                            height={h}
+                            fill={isDark ? '#1e293b' : '#e0f2fe'}
+                            stroke={winStroke}
+                            strokeWidth="25"
+                          />
+                          <line
+                            x1={isHoriz ? op.x0 : (op.x0 + op.x1) / 2}
+                            y1={isHoriz ? (op.y0 + op.y1) / 2 : op.y0}
+                            x2={isHoriz ? op.x1 : (op.x0 + op.x1) / 2}
+                            y2={isHoriz ? (op.y0 + op.y1) / 2 : op.y1}
+                            stroke={winStroke}
+                            strokeWidth="35"
+                          />
+                          <text
+                            x={op.x0 + 30}
+                            y={op.y0 - 45}
+                            fontSize="130"
+                            fill={winStroke}
+                            fontWeight="bold"
+                          >
+                            {op.tag}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </g>
+                )}
               </svg>
             </div>
           )}
@@ -603,7 +605,8 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                 maxX={maxX}
                 minY={minY}
                 maxY={maxY}
-                showWalls={activeLayers.includes('A-WALL')}
+                showWalls={showWalls}
+                showDoors={showDoors}
                 isSplit={viewMode === 'split'}
               />
             </Suspense>
