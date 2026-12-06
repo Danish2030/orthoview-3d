@@ -22,6 +22,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "verify:all": "node scripts/verify-all.mjs",
+    "verify:live": "node scripts/smoke-live.mjs",
     "prepare": "husky",
     "postinstall": "node patch-rollup.cjs"
   },
