@@ -11,22 +11,23 @@ interface ShortcutsModalProps {
 
 const SHORTCUT_GROUPS = [
   {
-    title: 'General & Navigation',
+    title: 'General & Command Palette',
     items: [
+      { keys: ['Ctrl', 'K'], desc: 'Open Quick Command Palette (Dashboards & Pro Studio)' },
+      { keys: ['Ctrl', ','], desc: 'Open Workspace Settings & Preferences (Pro)' },
       { keys: ['?'], desc: 'Open or close Keyboard Shortcuts' },
-      { keys: ['Esc'], desc: 'Close active modal, popover, or inspector drawer' },
-      { keys: ['Ctrl', 'K'], desc: 'Open Quick Command Palette (Main Dashboard)' },
+      { keys: ['Esc'], desc: 'Close active modal, command palette, or drawer' },
     ],
   },
   {
-    title: 'Professional Builders CAD',
+    title: 'Pro CAD Workstation Shell',
     items: [
       { keys: ['Ctrl', 'Z'], desc: 'Undo last Pro CAD change (40-step stack)' },
       { keys: ['Ctrl', 'Y'], desc: 'Redo undone change (or Ctrl + Shift + Z)' },
-      {
-        keys: ['Shift', 'Scroll'],
-        desc: 'Horizontal scroll across Pro module bar on compact screens',
-      },
+      { keys: ['G'], desc: 'Toggle drafting grid lines on/off' },
+      { keys: ['I'], desc: 'Collapse desktop inspector or toggle mobile sheet' },
+      { keys: ['1-7'], desc: 'Switch quickly between the 7 Pro engineering modules' },
+      { keys: ['+', '-', '0'], desc: 'Zoom in, zoom out, or reset zoom to fit sheet' },
     ],
   },
   {
