@@ -54,10 +54,16 @@ export default defineConfig(({ mode }) => {
             'render-core': [
               './src/render/core/index.ts',
               './src/render/lighting/StudioLighting.ts',
-              './src/render/materials/procedural/ProceduralMaterials.ts',
               './src/render/post/SafeGTAOPass.ts',
               './src/render/post/PostPipeline.ts',
               './src/render/scenes/buildingScene.ts',
+            ],
+            'render-pack': [
+              './src/render/materials/library.ts',
+              './src/render/materials/uv.ts',
+              './src/render/materials/procedural/ProceduralMaterials.ts',
+              './src/render/assets/manifest.ts',
+              './src/render/assets/textureLoader.ts',
             ],
           },
         },

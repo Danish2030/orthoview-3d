@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "proceduralOnly": true,
+  "totalBytes": 0,
+  "maxBytes": 3145728,
+  "cspWasmUnsafeEvalVerified": true,
+  "materials": [
+    {
+      "id": "brick-clay",
+      "files": {},
+      "tileSizeM": 0.6,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "plaster-warm",
+      "files": {},
+      "tileSizeM": 1.2,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "plaster-white",
+      "files": {},
+      "tileSizeM": 1,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "rcc-concrete",
+      "files": {},
+      "tileSizeM": 1.5,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "tile-porcelain",
+      "files": {},
+      "tileSizeM": 0.6,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "marble-granite",
+      "files": {},
+      "tileSizeM": 0.8,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "timber-floor",
+      "files": {},
+      "tileSizeM": 0.9,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "timber-door",
+      "files": {},
+      "tileSizeM": 0.5,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "glass-clear",
+      "files": {},
+      "tileSizeM": 1,
+      "colorSpace": "linear-mixed",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "brushed-steel",
+      "files": {},
+      "tileSizeM": 0.4,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "aluminium-frame",
+      "files": {},
+      "tileSizeM": 0.4,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "roof-tile",
+      "files": {},
+      "tileSizeM": 0.5,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "grass",
+      "files": {},
+      "tileSizeM": 2,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "asphalt",
+      "files": {},
+      "tileSizeM": 1.8,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    },
+    {
+      "id": "fabric",
+      "files": {},
+      "tileSizeM": 0.35,
+      "colorSpace": "srgb",
+      "bytes": 0,
+      "hash": "procedural",
+      "license": "Procedural (VectorDesk original)"
+    }
+  ]
+}

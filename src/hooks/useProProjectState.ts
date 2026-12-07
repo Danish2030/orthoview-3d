@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_PRO_PROJECT, ProProjectState } from '../types/pro';
-import { useHistory } from './useHistory';
+import { HistoryUpdateOptions, useHistory } from './useHistory';
 import { LocalStorageProjectStore } from '../services/providers';
 
 export type ProSaveStatus = 'saved' | 'saving' | 'error' | 'blocked' | 'paused';
@@ -172,8 +172,11 @@ export function useProProjectState(
   }, []);
 
   const updateProProject = useCallback(
-    (next: ProProjectState | ((curr: ProProjectState) => ProProjectState)) => {
-      proHistory.set(next);
+    (
+      next: ProProjectState | ((curr: ProProjectState) => ProProjectState),
+      options?: HistoryUpdateOptions
+    ) => {
+      proHistory.set(next, options);
       if (recoveryIssueRef.current === null) {
         setWriteStatus('saving');
       }
