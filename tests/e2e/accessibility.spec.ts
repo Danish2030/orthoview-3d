@@ -46,24 +46,24 @@ const VIEWPORTS = [
 ] as const;
 
 test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Scan', () => {
-  test.setTimeout(180_000);
+  test.setTimeout(120_000);
 
-  test('scans all pages across both themes, 2 accents, and 390/1280 viewports with zero new serious/critical violations', async ({
-    browser,
-  }) => {
-    const baseline = loadBaseline();
-    let totalSeriousOrCritical = 0;
-    let baselineMatched = 0;
-    const newViolations: Array<{
-      matrixKey: string;
-      id: string;
-      impact: string;
-      description: string;
-      nodes: string[];
-    }> = [];
+  for (const theme of THEMES) {
+    test(`scans all pages in ${theme} theme across 2 accents and 390/1280 viewports with zero new serious/critical violations`, async ({
+      browser,
+    }) => {
+      const baseline = loadBaseline();
+      let totalSeriousOrCritical = 0;
+      let baselineMatched = 0;
+      const newViolations: Array<{
+        matrixKey: string;
+        id: string;
+        impact: string;
+        description: string;
+        nodes: string[];
+      }> = [];
 
-    for (const vp of VIEWPORTS) {
-      for (const theme of THEMES) {
+      for (const vp of VIEWPORTS) {
         for (const accent of ACCENTS) {
           const context = await browser.newContext({
             viewport: { width: vp.width, height: vp.height },
@@ -160,14 +160,14 @@ test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Sc
           await context.close();
         }
       }
-    }
 
-    console.log(
-      `[A11Y SUMMARY] Scanned ${SURFACES.length * THEMES.length * ACCENTS.length * VIEWPORTS.length} view states: ` +
-        `totalSeriousOrCriticalNodes=${totalSeriousOrCritical}, baselineMatched=${baselineMatched}, newViolations=${newViolations.length}`
-    );
-    expect(newViolations, JSON.stringify(newViolations, null, 2)).toEqual([]);
-  });
+      console.log(
+        `[A11Y SUMMARY:${theme}] Scanned ${SURFACES.length * ACCENTS.length * VIEWPORTS.length} view states: ` +
+          `totalSeriousOrCriticalNodes=${totalSeriousOrCritical}, baselineMatched=${baselineMatched}, newViolations=${newViolations.length}`
+      );
+      expect(newViolations, JSON.stringify(newViolations, null, 2)).toEqual([]);
+    });
+  }
 
   test('verifies A5 interactive canvas invariants and keyboard camera toolbar controls', async ({
     browser,

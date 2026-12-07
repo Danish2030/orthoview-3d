@@ -10,8 +10,8 @@ const PRO_MODULE_ROUTES = [
   { hash: '#/pro/boq-schedule', label: 'BOQ & Schedules' },
 ];
 
-test.describe('Stage 2: Pro Workstation Shell, Command Palette, Settings, Gallery & Responsive', () => {
-  test('renders Pro shell chrome across all 7 modules with Technical-only switch (A3) and zero errors', async ({
+test.describe('Stage 2+ Pro Workstation Shell, Command Palette, Settings, Gallery & Responsive', () => {
+  test('renders Pro shell chrome across all 7 modules with Stage 3 render mode switch (Technical default) and zero errors', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -28,8 +28,8 @@ test.describe('Stage 2: Pro Workstation Shell, Command Palette, Settings, Galler
         'aria-checked',
         'true'
       );
-      await expect(renderSwitch.getByText(/Shaded/i)).toHaveCount(0);
-      await expect(renderSwitch.getByText(/Realistic/i)).toHaveCount(0);
+      await expect(renderSwitch.getByRole('radio', { name: 'Shaded' })).toBeVisible();
+      await expect(renderSwitch.getByRole('radio', { name: 'Realistic' })).toBeVisible();
 
       // Desktop right inspector <aside> visible by default
       await expect(page.locator('aside')).toBeVisible();
