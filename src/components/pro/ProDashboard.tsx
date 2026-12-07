@@ -725,14 +725,17 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           {/* Command Palette Trigger (Ctrl+K) */}
           <button
             type="button"
-            aria-label="Open Command Palette (Ctrl+K)"
             onClick={() => setIsCommandPaletteOpen(true)}
             title="Quick Command Palette (Ctrl+K)"
             className="px-2.5 py-1.5 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer hover:border-current/30 shrink-0 vd-focus-ring"
           >
-            <Search className="w-3.5 h-3.5" />
+            <Search aria-hidden="true" className="w-3.5 h-3.5" />
+            <span className="md:hidden sr-only">Commands</span>
             <span className="hidden md:inline">Commands</span>
-            <kbd className="hidden xl:inline px-1 py-0.5 text-[9px] font-mono rounded border border-current/20 opacity-65">
+            <kbd
+              aria-hidden="true"
+              className="hidden xl:inline px-1 py-0.5 text-[9px] font-mono rounded border border-current/20 opacity-65"
+            >
               ⌘K
             </kbd>
           </button>

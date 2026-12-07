@@ -407,7 +407,6 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
           {/* Command Palette Trigger (Ctrl/Cmd+K) */}
           <button
             type="button"
-            aria-label="Open Command Palette (Ctrl+K)"
             onClick={() => {
               setIsCommandPaletteOpen(true);
               setIsLayerMenuOpen(false);
@@ -418,9 +417,13 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               isDark ? 'border-white/10 hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
             }`}
           >
-            <Search className="w-3.5 h-3.5" />
+            <Search aria-hidden="true" className="w-3.5 h-3.5" />
+            <span className="lg:hidden sr-only">Commands</span>
             <span className="hidden lg:inline text-[11px] opacity-75">Commands</span>
-            <kbd className="hidden xl:inline-block px-1 py-0.5 text-[9px] font-mono rounded border border-current/20 opacity-65">
+            <kbd
+              aria-hidden="true"
+              className="hidden xl:inline-block px-1 py-0.5 text-[9px] font-mono rounded border border-current/20 opacity-65"
+            >
               ⌘K
             </kbd>
           </button>

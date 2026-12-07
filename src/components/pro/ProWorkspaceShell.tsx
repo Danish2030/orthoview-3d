@@ -565,7 +565,7 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
             className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--ink-primary)] hover:text-[var(--accent-ink)] cursor-pointer vd-focus-ring rounded px-1"
             title="Toggle drafting grid (G)"
           >
-            <span className="text-[var(--ink-muted)]">Grid</span>
+            <span className="text-[var(--ink-muted)]">Grid</span>{' '}
             <span className="font-semibold">{settings.gridVisible ? 'On' : 'Off'}</span>
           </button>
           <StatusBarDivider />
@@ -575,7 +575,7 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
             className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-[var(--ink-primary)] hover:text-[var(--accent-ink)] cursor-pointer vd-focus-ring rounded px-1"
             title="Click to cycle snap grid spacing"
           >
-            <span className="text-[var(--ink-muted)]">Snap</span>
+            <span className="text-[var(--ink-muted)]">Snap</span>{' '}
             <span className="font-semibold vd-num-tabular">{settings.snapMm} mm</span>
           </button>
           <span className="hidden sm:inline-flex">
@@ -595,7 +595,7 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
             className="hidden lg:inline-flex items-center gap-1 text-[11px] font-mono text-[var(--ink-primary)] hover:text-[var(--accent-ink)] cursor-pointer vd-focus-ring rounded px-1"
             title="Click to cycle default drawing scale"
           >
-            <span className="text-[var(--ink-muted)]">Scale</span>
+            <span className="text-[var(--ink-muted)]">Scale</span>{' '}
             <span className="font-semibold vd-num-tabular">{settings.drawingScale}</span>
           </button>
           {typeof zoom === 'number' && (
