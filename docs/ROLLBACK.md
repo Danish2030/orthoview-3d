@@ -79,3 +79,13 @@ if (parsed && parsed.__vdSchema === 1 && parsed.data) {
   - Unwrapped legacy JSON (`v4.1.4`, `v4.1.5`, `main@03aa5a2`) loads unchanged with `render` omitted (preserving `.backup-pre-v1` on first upgrade).
   - Earlier `__vdSchema = 1` builds (Stage 1–3) treat unknown top-level keys safely via `A10` `_preservedUnknown` round-tripping without triggering the "Future Schema" lock or discarding user geometry.
   - Invalid/corrupt `render` entries are pruned cleanly during `sanitizeProProject` without failing load or mutating valid room/site/BOQ fields.
+
+---
+
+## 5. Stage 5 Additive Schema Policy (`render.time` & `render.exterior`, `A10`)
+
+- Stage 5 extends `ProProjectState.render?: ProRenderConfig` with purely optional, additive `time?: ProSolarConfig` (manual `dateISO`, `minutes`, `latitude`, `longitude`, `preset`) and `exterior?: ProExteriorConfig` (`showSiteContext`, `roofType`, `showChajjas`, `showBalcony`, `showNeighbours`, `neighbourHeightMm`, `showTrees`, `treeSeed`).
+- Per Amendment **`A10`**, `__vdSchema` remains **`1`** (`CURRENT_STORAGE_SCHEMA_VERSION = 1`).
+- **Backwards & Rollback Compatibility:**
+  - All 3 committed legacy fixtures (`v4.1.4.json`, `v4.1.5.json`, `03aa5a2.json`) and Stage 1–4 projects load unchanged with Stage 5 defaults applied dynamically.
+  - Invalid solar/exterior fields (e.g., out-of-range latitudes, NaN minutes, or extreme neighbour heights) are safely clamped or dropped by `sanitizeProProject` without discarding user geometry or `_preservedUnknown`.

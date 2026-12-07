@@ -1,7 +1,13 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Box, ChevronLeft, ChevronRight, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
-import type { PbrMaterialId, ProRenderConfig, ProRoom } from '../../types/pro';
+import type {
+  ExteriorCameraPreset,
+  PbrMaterialId,
+  ProRenderConfig,
+  ProRoom,
+  SitePlotParams,
+} from '../../types/pro';
 import { useViewportKeyboard } from '../../hooks/useViewportKeyboard';
 import {
   createRenderHost,
@@ -10,7 +16,14 @@ import {
 } from '../../render/core/RenderHost';
 import { ResourceTracker } from '../../render/core/ResourceTracker';
 import { createStudioLighting } from '../../render/lighting/StudioLighting';
+import {
+  computeSolarLightingMood,
+  computeSolarPosition,
+  resolveSolarInput,
+} from '../../render/lighting/solar';
+import { createSunSkyRig } from '../../render/lighting/sunSky';
 import { buildBuildingScene } from '../../render/scenes/buildingScene';
+import { buildSiteScene } from '../../render/scenes/siteScene';
 import {
   loadMaterialsManifest,
   resolveExternalMaterialMaps,
@@ -38,8 +51,25 @@ export interface FloorPlan3DCanvasProps {
   mode?: ViewportRenderMode;
   qualityPref?: RenderQualityPref;
   renderConfig?: ProRenderConfig;
+  sitePlot?: SitePlotParams;
+  reducedMotion?: boolean;
+  cameraPresetRequest?: { preset: ExteriorCameraPreset; nonce: number } | null;
   onWebGLFallback?: (reason: string) => void;
   onTextureFallback?: (event: TextureFallbackEvent) => void;
+}
+
+interface CameraPose {
+  pos: [number, number, number];
+  target: [number, number, number];
+}
+
+interface CameraTweenState {
+  startMs: number;
+  durationMs: number;
+  fromPos: THREE.Vector3;
+  toPos: THREE.Vector3;
+  fromTarget: THREE.Vector3;
+  toTarget: THREE.Vector3;
 }
 
 const MODE_LABELS: Record<RenderMode, string> = {
@@ -62,6 +92,9 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   mode = 'technical',
   qualityPref = 'auto',
   renderConfig,
+  sitePlot,
+  reducedMotion = false,
+  cameraPresetRequest = null,
   onWebGLFallback,
   onTextureFallback,
 }) => {
@@ -69,10 +102,10 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   const container3dRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<RenderHostHandle | null>(null);
   const lastBoundsKeyRef = useRef<string | null>(null);
-  const homePoseRef = useRef<{
-    pos: [number, number, number];
-    target: [number, number, number];
-  } | null>(null);
+  const homePoseRef = useRef<CameraPose | null>(null);
+  const presetPosesRef = useRef<Record<ExteriorCameraPreset, CameraPose> | null>(null);
+  const activeTweenRef = useRef<CameraTweenState | null>(null);
+
   const onFallbackRef = useRef(onWebGLFallback);
   const onTextureFallbackRef = useRef(onTextureFallback);
   useEffect(() => {
@@ -103,7 +136,29 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       mode,
       fov: 40,
       near: 0.05,
-      far: 500,
+      far: 600,
+      onBeforeRender: (timeMs) => {
+        const tween = activeTweenRef.current;
+        if (!tween) return false;
+        const h = hostRef.current;
+        if (!h) {
+          activeTweenRef.current = null;
+          return false;
+        }
+        const elapsed = Math.max(0, timeMs - tween.startMs);
+        const rawT = Math.min(1, elapsed / tween.durationMs);
+        // Smooth cubic ease-out
+        const eased = 1 - Math.pow(1 - rawT, 3);
+        h.camera.position.lerpVectors(tween.fromPos, tween.toPos, eased);
+        h.controls.target.lerpVectors(tween.fromTarget, tween.toTarget, eased);
+        h.camera.lookAt(h.controls.target);
+        h.controls.update();
+        if (rawT >= 1) {
+          activeTweenRef.current = null;
+          return false;
+        }
+        return true;
+      },
       onContextLossChange: setContextLost,
       onWebGLFallback: (reason) => {
         setFallbackReason(reason);
@@ -112,7 +167,15 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     });
     hostRef.current = host;
 
+    // Cancel any active photo-spot camera tween immediately on user orbit/zoom interaction (`S5-04`)
+    const cancelTween = () => {
+      activeTweenRef.current = null;
+    };
+    host.controls.addEventListener('start', cancelTween);
+
     return () => {
+      activeTweenRef.current = null;
+      host.controls.removeEventListener('start', cancelTween);
       hostRef.current = null;
       lastBoundsKeyRef.current = null;
       externalTrackerRef.current?.disposeAll();
@@ -193,7 +256,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     };
   }, [mode, qualityPref, renderConfig?.materials]);
 
-  // Rebuild metre-scale scene geometry & lighting cleanly without leaking GPU objects (`S-5`, `S-7`, `A12`, `S4-02`)
+  // Rebuild metre-scale scene geometry, physical sky/sun & site context cleanly (`S-5`, `S-7`, `A12`, `S4`, `S5`)
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -201,6 +264,11 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     host.updateQualityAndMode(qualityPref, mode);
     host.rebuildScene(
       ({ scene, renderer, camera, controls, tracker, quality, mode: activeMode }) => {
+        const resolvedTier = quality.tier === 'technical-only' ? 'low' : quality.tier;
+        const solarResolved = resolveSolarInput(renderConfig?.time);
+        const solarPos = computeSolarPosition(solarResolved);
+        const solarMood = computeSolarLightingMood(solarPos.elevationDeg);
+
         const built = buildBuildingScene({
           scene,
           rooms,
@@ -210,45 +278,89 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
           showDoors,
           mode: activeMode,
           anisotropy: quality.textureAnisotropy,
-          tier: quality.tier === 'technical-only' ? 'low' : quality.tier,
+          tier: resolvedTier,
           renderMaterials: renderConfig?.materials,
           renderPaintColors: renderConfig?.paintColors,
           externalMapsByMaterial: externalMapsRef.current,
+          exteriorConfig: renderConfig?.exterior,
+          nightEmissiveFactor: activeMode === 'realistic' ? solarMood.nightEmissiveFactor : 0,
           tracker,
         });
 
-        createStudioLighting(scene, renderer, tracker, {
-          mode: activeMode,
-          isDark,
-          centerX: built.boundsM.centerXM,
-          centerZ: built.boundsM.centerYM,
-          spanMaxM: built.boundsM.spanMaxM,
-          heightM: built.wallHeightM,
-          shadowsEnabled: quality.shadowsEnabled,
-          shadowMapSize: quality.shadowMapSize,
-        });
+        let lightingSpanM = built.boundsM.spanMaxM;
 
-        const targetY = Math.max(0.4, built.wallHeightM * 0.25);
-        const homeTarget: [number, number, number] = [
-          built.boundsM.centerXM,
-          targetY,
-          built.boundsM.centerYM,
-        ];
-        const homePos: [number, number, number] = [
-          built.boundsM.centerXM + built.boundsM.spanMaxM * 0.95,
-          built.boundsM.spanMaxM * 1.05,
-          built.boundsM.centerYM + built.boundsM.spanMaxM * 1.25,
-        ];
-        homePoseRef.current = { pos: homePos, target: homeTarget };
+        if (activeMode === 'realistic') {
+          if (renderConfig?.exterior?.showSiteContext !== false) {
+            const siteBuilt = buildSiteScene({
+              scene,
+              boundsM: built.boundsM,
+              sitePlot,
+              tier: resolvedTier,
+              anisotropy: quality.textureAnisotropy,
+              tracker,
+              exteriorConfig: renderConfig?.exterior,
+              reducedMotion,
+            });
+            lightingSpanM = Math.max(lightingSpanM, siteBuilt.layout.siteSpanMaxM);
+          }
 
-        controls.minDistance = Math.max(0.8, built.boundsM.spanMaxM * 0.12);
-        controls.maxDistance = Math.max(30, built.boundsM.spanMaxM * 4.5);
+          createSunSkyRig(scene, renderer, tracker, {
+            centerX: built.boundsM.centerXM,
+            centerZ: built.boundsM.centerYM,
+            spanMaxM: lightingSpanM,
+            heightM: built.roofPeakHeightM,
+            tier: resolvedTier,
+            shadowsEnabled: quality.shadowsEnabled,
+            shadowMapSize: quality.shadowMapSize,
+            solarConfig: renderConfig?.time,
+          });
+        } else {
+          createStudioLighting(scene, renderer, tracker, {
+            mode: activeMode,
+            isDark,
+            centerX: built.boundsM.centerXM,
+            centerZ: built.boundsM.centerYM,
+            spanMaxM: built.boundsM.spanMaxM,
+            heightM: built.wallHeightM,
+            shadowsEnabled: quality.shadowsEnabled,
+            shadowMapSize: quality.shadowMapSize,
+          });
+        }
+
+        const cx = built.boundsM.centerXM;
+        const cz = built.boundsM.centerYM;
+        const span = built.boundsM.spanMaxM;
+        const targetY = Math.max(0.4, built.wallHeightM * 0.35);
+
+        const cornerPose: CameraPose = {
+          pos: [cx + span * 0.95, span * 1.05, cz + span * 1.25],
+          target: [cx, targetY, cz],
+        };
+        const frontPose: CameraPose = {
+          pos: [cx, Math.max(2.4, built.roofPeakHeightM * 0.85), cz + Math.max(12, span * 1.65)],
+          target: [cx, Math.max(1.2, built.wallHeightM * 0.52), cz],
+        };
+        const aerialPose: CameraPose = {
+          pos: [cx + span * 1.15, Math.max(14, span * 1.75), cz + span * 1.35],
+          target: [cx, 0.4, cz],
+        };
+
+        homePoseRef.current = cornerPose;
+        presetPosesRef.current = {
+          corner: cornerPose,
+          front: frontPose,
+          aerial: aerialPose,
+        };
+
+        controls.minDistance = Math.max(0.8, span * 0.12);
+        controls.maxDistance = Math.max(45, lightingSpanM * 3.8);
 
         const boundsKey = `${minX}:${maxX}:${minY}:${maxY}`;
         if (lastBoundsKeyRef.current !== boundsKey) {
           lastBoundsKeyRef.current = boundsKey;
-          camera.position.set(...homePos);
-          controls.target.set(...homeTarget);
+          activeTweenRef.current = null;
+          camera.position.set(...cornerPose.pos);
+          controls.target.set(...cornerPose.target);
           camera.lookAt(controls.target);
           controls.update();
         }
@@ -267,10 +379,43 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     mode,
     qualityPref,
     renderConfig,
+    sitePlot,
+    reducedMotion,
     externalMapsVersion,
   ]);
 
+  // Execute cancellable photo-spot camera preset transition (`S5-04`, reduced-motion safe)
+  useEffect(() => {
+    if (!cameraPresetRequest) return;
+    const host = hostRef.current;
+    const poses = presetPosesRef.current;
+    if (!host || !poses) return;
+    const dest = poses[cameraPresetRequest.preset];
+    if (!dest) return;
+
+    if (reducedMotion) {
+      activeTweenRef.current = null;
+      host.camera.position.set(...dest.pos);
+      host.controls.target.set(...dest.target);
+      host.camera.lookAt(host.controls.target);
+      host.controls.update();
+      host.invalidate(2);
+      return;
+    }
+
+    activeTweenRef.current = {
+      startMs: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+      durationMs: 420,
+      fromPos: host.camera.position.clone(),
+      toPos: new THREE.Vector3(...dest.pos),
+      fromTarget: host.controls.target.clone(),
+      toTarget: new THREE.Vector3(...dest.target),
+    };
+    host.invalidate(2);
+  }, [cameraPresetRequest, reducedMotion]);
+
   const orbitBy = (dTheta: number, dPhi: number) => {
+    activeTweenRef.current = null;
     const host = hostRef.current;
     if (!host) return;
     const { camera, controls } = host;
@@ -286,12 +431,13 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   };
 
   const zoomBy = (factor: number) => {
+    activeTweenRef.current = null;
     const host = hostRef.current;
     if (!host) return;
     const { camera, controls } = host;
     const offset = camera.position.clone().sub(controls.target);
     const minD = controls.minDistance || 0.8;
-    const maxD = controls.maxDistance || 60;
+    const maxD = controls.maxDistance || 80;
     const nextDist = Math.max(minD, Math.min(maxD, offset.length() * factor));
     offset.setLength(nextDist);
     camera.position.copy(controls.target).add(offset);
@@ -300,6 +446,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   };
 
   const resetView = () => {
+    activeTweenRef.current = null;
     const host = hostRef.current;
     const home = homePoseRef.current;
     if (!host || !home) return;
