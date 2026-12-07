@@ -10,21 +10,28 @@ import { computeBuildingMetrics } from '../../utils/proMetrics';
 import { buildFloorPlanGeometry, buildWallSolidSpans } from '../../utils/floorPlanGeometry';
 import { DEFAULT_WORKSPACE_SETTINGS, WorkspaceSettings } from '../../utils/workspaceSettings';
 import { ProCursorCoordMm, ProWorkspaceShell, getSvgCursorCoordMm } from './ProWorkspaceShell';
+import type { HistoryUpdateOptions } from '../../hooks/useHistory';
+import type { ToastItem } from '../ToastHost';
+import type { TextureFallbackEvent } from '../../render/assets/textureLoader';
 import { StudioSkeleton } from '../StudioSkeleton';
 
 const FloorPlan3DCanvas = lazy(() =>
   import('./FloorPlan3DCanvas').then((m) => ({ default: m.FloorPlan3DCanvas }))
 );
+const MaterialPicker = lazy(() =>
+  import('../render/MaterialPicker').then((m) => ({ default: m.MaterialPicker }))
+);
 
 interface FloorPlanStudioProps {
   project: ProProjectState;
-  onUpdateProject: (next: ProProjectState) => void;
+  onUpdateProject: (next: ProProjectState, options?: HistoryUpdateOptions) => void;
   theme: ThemeMode;
   accentId: AccentId;
   activeLayers: CadLayerId[];
   onToggleLayer?: (layerId: CadLayerId) => void;
   settings?: WorkspaceSettings;
   onUpdateSettings?: (updater: Partial<WorkspaceSettings>) => void;
+  onToast?: (toast: Omit<ToastItem, 'id'>) => void;
 }
 
 const renderRoomFurniture = (
@@ -101,11 +108,13 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
   onToggleLayer,
   settings = DEFAULT_WORKSPACE_SETTINGS,
   onUpdateSettings = () => undefined,
+  onToast,
 }) => {
   const isDark = theme === 'blueprint';
   const accentHex = getResolvedAccent(accentId, isDark).hex;
   const [activeFloorIdx, setActiveFloorIdx] = useState<number>(0);
   const [selectedRoomId, setSelectedRoomId] = useState<string>(project.rooms[0]?.id || '');
+  const [inspectorSection, setInspectorSection] = useState<'rooms' | 'materials'>('rooms');
   const [viewMode, setViewMode] = useState<'2d' | 'split' | '3d'>('split');
   const [webglFallbackReason, setWebglFallbackReason] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
@@ -770,7 +779,15 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             isSplit={viewMode === 'split'}
             mode={webglFallbackReason ? 'technical' : settings.renderMode}
             qualityPref={settings.renderQuality}
+            renderConfig={project.render}
             onWebGLFallback={setWebglFallbackReason}
+            onTextureFallback={(ev: TextureFallbackEvent) => {
+              onToast?.({
+                title: 'Offline procedural material active',
+                detail: `${ev.materialId === 'manifest' ? 'Render-pack manifest' : ev.materialId} unavailable — using seeded procedural PBR (${ev.reason}).`,
+                tone: 'warning',
+              });
+            }}
           />
         </Suspense>
       )}
@@ -779,343 +796,399 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
 
   const inspectorContent = (
     <div className="space-y-4">
-      {/* Upper-Floor Cutout Voids (Stairwell & Lift Shaft, floorIndex >= 1) */}
-      {safeFloorIdx >= 1 && (
-        <div className="p-3 rounded-2xl glass-card space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-[var(--accent-hex)]">
-              {activeFloorMetrics.label} Slab Voids
-            </span>
-            <span className="text-[10px] font-cad-mono opacity-70">
-              Net {formatArea(activeFloorMetrics.builtUpSqM, project.unitSystem)}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <label htmlFor="fp-stair-void" className="text-[11px] opacity-65">
-                Stair Void (m²)
-              </label>
-              <input
-                id="fp-stair-void"
-                type="number"
-                min={0}
-                step="0.5"
-                value={activeFloorMetrics.stairVoidSqM}
-                onChange={(e) => handleUpdateFloorVoid('stairVoidSqM', e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="fp-lift-void" className="text-[11px] opacity-65">
-                Lift Void (m²)
-              </label>
-              <input
-                id="fp-lift-void"
-                type="number"
-                min={0}
-                step="0.5"
-                value={activeFloorMetrics.liftVoidSqM}
-                onChange={(e) => handleUpdateFloorVoid('liftVoidSqM', e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
-              />
-            </div>
-          </div>
-          <p className="text-[10px] opacity-60 leading-snug">
-            Deducted from upper-floor built-up, FAR, slab concrete, ceiling plaster, and tiles
-            (never from Ground Coverage).
-          </p>
-        </div>
-      )}
-
-      {/* Active Floor Area Breakdown */}
-      <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="opacity-75 inline-flex items-center gap-1">
-            Net clear floor area
-            <FormulaTooltip
-              metric="Net clear floor area"
-              formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
-            />
-          </span>
-          <span className="font-cad-mono font-bold tabular-nums">
-            {formatArea(activeFloorMetrics.netClearFloorAreaSqM, project.unitSystem)}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="opacity-75 inline-flex items-center gap-1">
-            RERA-style carpet area (clear area + internal partition footprint)
-            <FormulaTooltip
-              metric="RERA-style carpet area"
-              formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
-            />
-          </span>
-          <span className="font-cad-mono font-bold tabular-nums shrink-0">
-            {formatArea(activeFloorMetrics.reraCarpetAreaSqM, project.unitSystem)}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="opacity-75 inline-flex items-center gap-1">
-            Built-up area ({activeFloorMetrics.label})
-            <FormulaTooltip
-              metric="Built-up area"
-              formula="Rectilinear room-union Shoelace area minus upper-floor stair/lift voids."
-            />
-          </span>
-          <span className="font-cad-mono font-bold tabular-nums">
-            {formatArea(activeFloorMetrics.builtUpSqM, project.unitSystem)}
-          </span>
-        </div>
-        <p className="text-[10px] opacity-60 leading-snug pt-0.5">
-          RERA-style carpet area is an estimate for non-apartment buildings.
-        </p>
-      </div>
-
-      {/* Room Picker Selector */}
-      <div className="space-y-1">
-        <label htmlFor="fp-active-room" className="text-[11px] font-medium opacity-60">
-          Select Active Room ({activeFloorMetrics.label})
-        </label>
-        <select
-          id="fp-active-room"
-          value={selectedRoom?.id || selectedRoomId}
-          onChange={(e) => setSelectedRoomId(e.target.value)}
-          className="w-full px-3 py-2 rounded-xl glass-input text-xs font-semibold cursor-pointer"
+      {/* Room Properties vs PBR Materials Inspector Section Tabs (`S4`) */}
+      <div
+        role="tablist"
+        aria-label="Floor Plan Inspector Sections"
+        className="grid grid-cols-2 gap-1 p-1 rounded-xl glass-pill text-[11px] font-semibold"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={inspectorSection === 'rooms'}
+          data-testid="inspector-tab-rooms"
+          onClick={() => setInspectorSection('rooms')}
+          className={`py-1.5 rounded-lg transition-colors cursor-pointer vd-focus-ring ${
+            inspectorSection === 'rooms' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+          }`}
         >
-          {activeRooms.map((r) => (
-            <option
-              key={r.id}
-              value={r.id}
-              className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
-            >
-              {r.name} ({formatLength(r.width, project.unitSystem)} ×{' '}
-              {formatLength(r.depth, project.unitSystem)})
-            </option>
-          ))}
-        </select>
+          Rooms
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={inspectorSection === 'materials'}
+          data-testid="inspector-tab-materials"
+          onClick={() => setInspectorSection('materials')}
+          className={`py-1.5 rounded-lg transition-colors cursor-pointer vd-focus-ring ${
+            inspectorSection === 'materials' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+          }`}
+        >
+          Materials
+        </button>
       </div>
 
-      {selectedRoom && (
-        <div className="space-y-4 text-xs">
-          {/* Room Name */}
-          <div className="space-y-1">
-            <label htmlFor="fp-room-name" className="text-[11px] opacity-60">
-              Room Label
-            </label>
-            <input
-              id="fp-room-name"
-              type="text"
-              value={selectedRoom.name}
-              onChange={(e) => handleUpdateRoom({ ...selectedRoom, name: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl glass-input font-medium"
-            />
-          </div>
-
-          {/* Width & Depth Inputs */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <label htmlFor="fp-room-w" className="text-[11px] opacity-60">
-                Width (X) mm
-              </label>
-              <input
-                id="fp-room-w"
-                type="number"
-                step="100"
-                value={selectedRoom.width}
-                onChange={(e) =>
-                  handleUpdateRoom({
-                    ...selectedRoom,
-                    width: Math.max(1000, Number(e.target.value) || 1000),
-                  })
-                }
-                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
-              />
-              <span className="text-[10px] opacity-55 font-cad-mono">
-                {formatLength(selectedRoom.width, project.unitSystem)}
-              </span>
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="fp-room-d" className="text-[11px] opacity-60">
-                Depth (Y) mm
-              </label>
-              <input
-                id="fp-room-d"
-                type="number"
-                step="100"
-                value={selectedRoom.depth}
-                onChange={(e) =>
-                  handleUpdateRoom({
-                    ...selectedRoom,
-                    depth: Math.max(1000, Number(e.target.value) || 1000),
-                  })
-                }
-                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
-              />
-              <span className="text-[10px] opacity-55 font-cad-mono">
-                {formatLength(selectedRoom.depth, project.unitSystem)}
-              </span>
-            </div>
-          </div>
-
-          {/* Position X & Y */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <label htmlFor="fp-room-x" className="text-[11px] opacity-60">
-                Offset X mm
-              </label>
-              <input
-                id="fp-room-x"
-                type="number"
-                step="100"
-                value={selectedRoom.x}
-                onChange={(e) =>
-                  handleUpdateRoom({ ...selectedRoom, x: Number(e.target.value) || 0 })
-                }
-                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="fp-room-y" className="text-[11px] opacity-60">
-                Offset Y mm
-              </label>
-              <input
-                id="fp-room-y"
-                type="number"
-                step="100"
-                value={selectedRoom.y}
-                onChange={(e) =>
-                  handleUpdateRoom({ ...selectedRoom, y: Number(e.target.value) || 0 })
-                }
-                className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
-              />
-            </div>
-          </div>
-
-          {/* Wall Thickness */}
-          <div className="space-y-1">
-            <span className="text-[11px] opacity-60 block">Wall Thickness</span>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleUpdateRoom({ ...selectedRoom, wallExtMm: 230 })}
-                className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
-                  selectedRoom.wallExtMm === 230
-                    ? 'glass-pill-active border-[var(--accent-hex)]'
-                    : 'border-current/15 opacity-65'
-                }`}
-              >
-                230 mm (9&quot; Ext)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleUpdateRoom({ ...selectedRoom, wallExtMm: 115 })}
-                className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
-                  selectedRoom.wallExtMm === 115
-                    ? 'glass-pill-active border-[var(--accent-hex)]'
-                    : 'border-current/15 opacity-65'
-                }`}
-              >
-                115 mm (4.5&quot; Part)
-              </button>
-            </div>
-          </div>
-
-          {/* Door Controls */}
-          <div className="pt-2 border-t border-current/10 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold flex items-center gap-1.5 text-xs">
-                <DoorOpen className="w-3.5 h-3.5 text-amber-500" />
-                Doors ({selectedRoom.doors.length})
-              </span>
-              <button
-                onClick={() => {
-                  const newDoor = {
-                    id: `d-${Date.now()}`,
-                    wall: 'S' as const,
-                    offset: 1000,
-                    widthMm: 900,
-                    tag: `D${selectedRoom.doors.length + 1}`,
-                  };
-                  handleUpdateRoom({ ...selectedRoom, doors: [...selectedRoom.doors, newDoor] });
-                }}
-                className="text-[10px] text-[var(--accent-hex)] underline font-medium cursor-pointer"
-              >
-                + Add Door
-              </button>
-            </div>
-
-            {selectedRoom.doors.map((door, idx) => (
-              <div
-                key={door.id}
-                className="p-2 rounded-xl bg-current/5 flex items-center justify-between gap-2 text-[11px]"
-              >
-                <span className="font-bold font-cad-mono">{door.tag}</span>
-                <select
-                  aria-label={`Door ${door.tag} host wall`}
-                  value={door.wall}
-                  onChange={(e) => {
-                    const nextDoors = [...selectedRoom.doors];
-                    nextDoors[idx] = { ...door, wall: e.target.value as 'N' | 'S' | 'E' | 'W' };
-                    handleUpdateRoom({ ...selectedRoom, doors: nextDoors });
-                  }}
-                  className="glass-input rounded-lg px-1.5 py-0.5 text-[10px]"
-                >
-                  <option
-                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
-                    value="N"
-                  >
-                    North Wall
-                  </option>
-                  <option
-                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
-                    value="S"
-                  >
-                    South Wall
-                  </option>
-                  <option
-                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
-                    value="W"
-                  >
-                    West Wall
-                  </option>
-                  <option
-                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
-                    value="E"
-                  >
-                    East Wall
-                  </option>
-                </select>
-                <span className="font-cad-mono tabular-nums">
-                  {formatLength(door.widthMm, project.unitSystem)}
+      {inspectorSection === 'materials' ? (
+        <Suspense fallback={<StudioSkeleton label="Loading PBR Material Library..." />}>
+          <MaterialPicker
+            renderConfig={project.render}
+            renderMode={webglFallbackReason ? 'technical' : settings.renderMode}
+            onUpdateRenderConfig={(nextRender, historyOpts) => {
+              const nextProj: ProProjectState = { ...project };
+              if (nextRender) {
+                nextProj.render = nextRender;
+              } else {
+                delete nextProj.render;
+              }
+              onUpdateProject(nextProj, historyOpts);
+            }}
+            onSwitchToRealistic={() => onUpdateSettings({ renderMode: 'realistic' })}
+          />
+        </Suspense>
+      ) : (
+        <>
+          {/* Upper-Floor Cutout Voids (Stairwell & Lift Shaft, floorIndex >= 1) */}
+          {safeFloorIdx >= 1 && (
+            <div className="p-3 rounded-2xl glass-card space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[var(--accent-hex)]">
+                  {activeFloorMetrics.label} Slab Voids
                 </span>
-                <button
-                  type="button"
-                  aria-label={`Delete door ${door.tag}`}
-                  onClick={() => {
-                    handleUpdateRoom({
-                      ...selectedRoom,
-                      doors: selectedRoom.doors.filter((d) => d.id !== door.id),
-                    });
-                  }}
-                  className="text-rose-500 hover:opacity-100 cursor-pointer p-0.5 vd-focus-ring"
-                  title="Delete Door"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
+                <span className="text-[10px] font-cad-mono opacity-70">
+                  Net {formatArea(activeFloorMetrics.builtUpSqM, project.unitSystem)}
+                </span>
               </div>
-            ))}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label htmlFor="fp-stair-void" className="text-[11px] opacity-65">
+                    Stair Void (m²)
+                  </label>
+                  <input
+                    id="fp-stair-void"
+                    type="number"
+                    min={0}
+                    step="0.5"
+                    value={activeFloorMetrics.stairVoidSqM}
+                    onChange={(e) => handleUpdateFloorVoid('stairVoidSqM', e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="fp-lift-void" className="text-[11px] opacity-65">
+                    Lift Void (m²)
+                  </label>
+                  <input
+                    id="fp-lift-void"
+                    type="number"
+                    min={0}
+                    step="0.5"
+                    value={activeFloorMetrics.liftVoidSqM}
+                    onChange={(e) => handleUpdateFloorVoid('liftVoidSqM', e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+                  />
+                </div>
+              </div>
+              <p className="text-[10px] opacity-60 leading-snug">
+                Deducted from upper-floor built-up, FAR, slab concrete, ceiling plaster, and tiles
+                (never from Ground Coverage).
+              </p>
+            </div>
+          )}
+
+          {/* Active Floor Area Breakdown */}
+          <div className="p-3 rounded-2xl glass-card space-y-1.5 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="opacity-75 inline-flex items-center gap-1">
+                Net clear floor area
+                <FormulaTooltip
+                  metric="Net clear floor area"
+                  formula="Built-Up Area minus exterior wall footprint, internal partition footprint, and upper-floor voids."
+                />
+              </span>
+              <span className="font-cad-mono font-bold tabular-nums">
+                {formatArea(activeFloorMetrics.netClearFloorAreaSqM, project.unitSystem)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="opacity-75 inline-flex items-center gap-1">
+                RERA-style carpet area (clear area + internal partition footprint)
+                <FormulaTooltip
+                  metric="RERA-style carpet area"
+                  formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
+                />
+              </span>
+              <span className="font-cad-mono font-bold tabular-nums shrink-0">
+                {formatArea(activeFloorMetrics.reraCarpetAreaSqM, project.unitSystem)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="opacity-75 inline-flex items-center gap-1">
+                Built-up area ({activeFloorMetrics.label})
+                <FormulaTooltip
+                  metric="Built-up area"
+                  formula="Rectilinear room-union Shoelace area minus upper-floor stair/lift voids."
+                />
+              </span>
+              <span className="font-cad-mono font-bold tabular-nums">
+                {formatArea(activeFloorMetrics.builtUpSqM, project.unitSystem)}
+              </span>
+            </div>
+            <p className="text-[10px] opacity-60 leading-snug pt-0.5">
+              RERA-style carpet area is an estimate for non-apartment buildings.
+            </p>
           </div>
 
-          {/* Delete Room */}
-          {activeRooms.length > 1 && (
-            <button
-              onClick={() => handleDeleteRoom(selectedRoom.id)}
-              className="w-full mt-4 py-2 rounded-xl text-rose-500 border border-rose-500/25 hover:bg-rose-500/10 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+          {/* Room Picker Selector */}
+          <div className="space-y-1">
+            <label htmlFor="fp-active-room" className="text-[11px] font-medium opacity-60">
+              Select Active Room ({activeFloorMetrics.label})
+            </label>
+            <select
+              id="fp-active-room"
+              value={selectedRoom?.id || selectedRoomId}
+              onChange={(e) => setSelectedRoomId(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl glass-input text-xs font-semibold cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Delete Room</span>
-            </button>
+              {activeRooms.map((r) => (
+                <option
+                  key={r.id}
+                  value={r.id}
+                  className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                >
+                  {r.name} ({formatLength(r.width, project.unitSystem)} ×{' '}
+                  {formatLength(r.depth, project.unitSystem)})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {selectedRoom && (
+            <div className="space-y-4 text-xs">
+              {/* Room Name */}
+              <div className="space-y-1">
+                <label htmlFor="fp-room-name" className="text-[11px] opacity-60">
+                  Room Label
+                </label>
+                <input
+                  id="fp-room-name"
+                  type="text"
+                  value={selectedRoom.name}
+                  onChange={(e) => handleUpdateRoom({ ...selectedRoom, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl glass-input font-medium"
+                />
+              </div>
+
+              {/* Width & Depth Inputs */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label htmlFor="fp-room-w" className="text-[11px] opacity-60">
+                    Width (X) mm
+                  </label>
+                  <input
+                    id="fp-room-w"
+                    type="number"
+                    step="100"
+                    value={selectedRoom.width}
+                    onChange={(e) =>
+                      handleUpdateRoom({
+                        ...selectedRoom,
+                        width: Math.max(1000, Number(e.target.value) || 1000),
+                      })
+                    }
+                    className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+                  />
+                  <span className="text-[10px] opacity-55 font-cad-mono">
+                    {formatLength(selectedRoom.width, project.unitSystem)}
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="fp-room-d" className="text-[11px] opacity-60">
+                    Depth (Y) mm
+                  </label>
+                  <input
+                    id="fp-room-d"
+                    type="number"
+                    step="100"
+                    value={selectedRoom.depth}
+                    onChange={(e) =>
+                      handleUpdateRoom({
+                        ...selectedRoom,
+                        depth: Math.max(1000, Number(e.target.value) || 1000),
+                      })
+                    }
+                    className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+                  />
+                  <span className="text-[10px] opacity-55 font-cad-mono">
+                    {formatLength(selectedRoom.depth, project.unitSystem)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Position X & Y */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label htmlFor="fp-room-x" className="text-[11px] opacity-60">
+                    Offset X mm
+                  </label>
+                  <input
+                    id="fp-room-x"
+                    type="number"
+                    step="100"
+                    value={selectedRoom.x}
+                    onChange={(e) =>
+                      handleUpdateRoom({ ...selectedRoom, x: Number(e.target.value) || 0 })
+                    }
+                    className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="fp-room-y" className="text-[11px] opacity-60">
+                    Offset Y mm
+                  </label>
+                  <input
+                    id="fp-room-y"
+                    type="number"
+                    step="100"
+                    value={selectedRoom.y}
+                    onChange={(e) =>
+                      handleUpdateRoom({ ...selectedRoom, y: Number(e.target.value) || 0 })
+                    }
+                    className="w-full px-3 py-1.5 rounded-xl glass-input tabular-nums font-cad-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Wall Thickness */}
+              <div className="space-y-1">
+                <span className="text-[11px] opacity-60 block">Wall Thickness</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateRoom({ ...selectedRoom, wallExtMm: 230 })}
+                    className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
+                      selectedRoom.wallExtMm === 230
+                        ? 'glass-pill-active border-[var(--accent-hex)]'
+                        : 'border-current/15 opacity-65'
+                    }`}
+                  >
+                    230 mm (9&quot; Ext)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateRoom({ ...selectedRoom, wallExtMm: 115 })}
+                    className={`py-1.5 rounded-xl border text-center font-semibold cursor-pointer ${
+                      selectedRoom.wallExtMm === 115
+                        ? 'glass-pill-active border-[var(--accent-hex)]'
+                        : 'border-current/15 opacity-65'
+                    }`}
+                  >
+                    115 mm (4.5&quot; Part)
+                  </button>
+                </div>
+              </div>
+
+              {/* Door Controls */}
+              <div className="pt-2 border-t border-current/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold flex items-center gap-1.5 text-xs">
+                    <DoorOpen className="w-3.5 h-3.5 text-amber-500" />
+                    Doors ({selectedRoom.doors.length})
+                  </span>
+                  <button
+                    onClick={() => {
+                      const newDoor = {
+                        id: `d-${Date.now()}`,
+                        wall: 'S' as const,
+                        offset: 1000,
+                        widthMm: 900,
+                        tag: `D${selectedRoom.doors.length + 1}`,
+                      };
+                      handleUpdateRoom({
+                        ...selectedRoom,
+                        doors: [...selectedRoom.doors, newDoor],
+                      });
+                    }}
+                    className="text-[10px] text-[var(--accent-hex)] underline font-medium cursor-pointer"
+                  >
+                    + Add Door
+                  </button>
+                </div>
+
+                {selectedRoom.doors.map((door, idx) => (
+                  <div
+                    key={door.id}
+                    className="p-2 rounded-xl bg-current/5 flex items-center justify-between gap-2 text-[11px]"
+                  >
+                    <span className="font-bold font-cad-mono">{door.tag}</span>
+                    <select
+                      aria-label={`Door ${door.tag} host wall`}
+                      value={door.wall}
+                      onChange={(e) => {
+                        const nextDoors = [...selectedRoom.doors];
+                        nextDoors[idx] = { ...door, wall: e.target.value as 'N' | 'S' | 'E' | 'W' };
+                        handleUpdateRoom({ ...selectedRoom, doors: nextDoors });
+                      }}
+                      className="glass-input rounded-lg px-1.5 py-0.5 text-[10px]"
+                    >
+                      <option
+                        className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                        value="N"
+                      >
+                        North Wall
+                      </option>
+                      <option
+                        className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                        value="S"
+                      >
+                        South Wall
+                      </option>
+                      <option
+                        className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                        value="W"
+                      >
+                        West Wall
+                      </option>
+                      <option
+                        className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
+                        value="E"
+                      >
+                        East Wall
+                      </option>
+                    </select>
+                    <span className="font-cad-mono tabular-nums">
+                      {formatLength(door.widthMm, project.unitSystem)}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Delete door ${door.tag}`}
+                      onClick={() => {
+                        handleUpdateRoom({
+                          ...selectedRoom,
+                          doors: selectedRoom.doors.filter((d) => d.id !== door.id),
+                        });
+                      }}
+                      className="text-rose-500 hover:opacity-100 cursor-pointer p-0.5 vd-focus-ring"
+                      title="Delete Door"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Delete Room */}
+              {activeRooms.length > 1 && (
+                <button
+                  onClick={() => handleDeleteRoom(selectedRoom.id)}
+                  className="w-full mt-4 py-2 rounded-xl text-rose-500 border border-rose-500/25 hover:bg-rose-500/10 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Room</span>
+                </button>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );
