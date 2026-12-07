@@ -239,6 +239,8 @@ export interface ProProjectState {
   mepNodes: MepNode[];
   gfcMeta: GfcSheetMeta;
   boqSettings: BoqSettings;
+  /** Opaque, size-limited bag of unrecognized root fields preserved across round-trips. Never read or rendered by UI or exports. */
+  readonly _preservedUnknown?: Record<string, unknown>;
 }
 
 export const DEFAULT_PRO_PROJECT: ProProjectState = {
@@ -911,11 +913,120 @@ function sanitizeRoomsList(rawRooms: unknown, fallbackRooms: ProRoom[]): ProRoom
   });
 }
 
+export const MAX_PRESERVED_UNKNOWN_BYTES = 16 * 1024;
+export const MAX_PRESERVED_UNKNOWN_KEYS = 32;
+export const MAX_PRESERVED_UNKNOWN_DEPTH = 4;
+
+const FORBIDDEN_BAG_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const KNOWN_PRO_PROJECT_KEYS = new Set([
+  'id',
+  'name',
+  'unitSystem',
+  'activeLayerIds',
+  'layers',
+  'rooms',
+  'floorPlans',
+  'buildingLevels',
+  'columnGrid',
+  'staircase',
+  'sitePlot',
+  'mepNodes',
+  'gfcMeta',
+  'boqSettings',
+  '_preservedUnknown',
+]);
+
+function cloneBoundedJsonValue(val: unknown, depth: number): unknown {
+  if (val === null) return null;
+  if (typeof val === 'boolean' || typeof val === 'string') return val;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : undefined;
+  if (depth >= MAX_PRESERVED_UNKNOWN_DEPTH) return undefined;
+
+  if (Array.isArray(val)) {
+    const out: unknown[] = [];
+    for (let i = 0; i < val.length; i += 1) {
+      const cleaned = cloneBoundedJsonValue(val[i], depth + 1);
+      if (cleaned !== undefined) {
+        out.push(cleaned);
+      }
+    }
+    return out;
+  }
+
+  if (typeof val === 'object') {
+    const src = val as Record<string, unknown>;
+    const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    const normalized: Record<string, unknown> = {};
+    for (const key of Object.keys(src)) {
+      if (FORBIDDEN_BAG_KEYS.has(key)) continue;
+      const cleaned = cloneBoundedJsonValue(src[key], depth + 1);
+      if (cleaned !== undefined) {
+        out[key] = cleaned;
+        normalized[key] = cleaned;
+      }
+    }
+    return normalized;
+  }
+
+  return undefined;
+}
+
+function extractPreservedUnknownBag(
+  rawObj: Record<string, unknown>
+): Record<string, unknown> | undefined {
+  const candidates: Array<[string, unknown]> = [];
+  const existingBag = rawObj._preservedUnknown;
+  if (existingBag && typeof existingBag === 'object' && !Array.isArray(existingBag)) {
+    for (const [key, value] of Object.entries(existingBag as Record<string, unknown>)) {
+      if (!FORBIDDEN_BAG_KEYS.has(key) && !KNOWN_PRO_PROJECT_KEYS.has(key)) {
+        candidates.push([key, value]);
+      }
+    }
+  }
+  for (const [key, value] of Object.entries(rawObj)) {
+    if (!FORBIDDEN_BAG_KEYS.has(key) && !KNOWN_PRO_PROJECT_KEYS.has(key)) {
+      candidates.push([key, value]);
+    }
+  }
+  if (candidates.length === 0) return undefined;
+
+  const bag: Record<string, unknown> = {};
+  for (const [key, rawVal] of candidates) {
+    const isExisting = Object.prototype.hasOwnProperty.call(bag, key);
+    if (!isExisting && Object.keys(bag).length >= MAX_PRESERVED_UNKNOWN_KEYS) continue;
+
+    const cleaned = cloneBoundedJsonValue(rawVal, 0);
+    if (cleaned === undefined) continue;
+
+    const prevHadKey = isExisting;
+    const prevValue = bag[key];
+    bag[key] = cleaned;
+    try {
+      if (JSON.stringify(bag).length > MAX_PRESERVED_UNKNOWN_BYTES) {
+        if (prevHadKey) {
+          bag[key] = prevValue;
+        } else {
+          delete bag[key];
+        }
+      }
+    } catch {
+      if (prevHadKey) {
+        bag[key] = prevValue;
+      } else {
+        delete bag[key];
+      }
+    }
+  }
+
+  return Object.keys(bag).length > 0 ? bag : undefined;
+}
+
 export function sanitizeProProject(raw: unknown): ProProjectState {
   if (!raw || typeof raw !== 'object') {
     return DEFAULT_PRO_PROJECT;
   }
-  const obj = raw as Partial<ProProjectState>;
+  const obj = raw as Partial<ProProjectState> & Record<string, unknown>;
+  const preservedUnknown = extractPreservedUnknownBag(obj);
   const unitSystem: UnitSystem = obj.unitSystem === 'imperial' ? 'imperial' : 'metric';
   const validLayerIds = new Set<CadLayerId>(DEFAULT_CAD_LAYERS.map((l) => l.id));
 
@@ -1223,5 +1334,6 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
     mepNodes,
     gfcMeta,
     boqSettings,
+    ...(preservedUnknown ? { _preservedUnknown: preservedUnknown } : {}),
   };
 }
