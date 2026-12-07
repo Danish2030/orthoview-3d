@@ -742,7 +742,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               <div>
                 <h3 className="text-base font-semibold">GFC Sheet &amp; Title Block Setup</h3>
                 <p className="text-xs opacity-60">
-                  Parameters displayed on official drawing title blocks and revision tables
+                  Parameters displayed on drawing title blocks and revision tables
                 </p>
               </div>
               <button

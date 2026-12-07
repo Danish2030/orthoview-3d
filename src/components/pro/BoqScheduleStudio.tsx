@@ -621,7 +621,7 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
             <span className="font-semibold text-sm">Rate Analysis</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] opacity-60 font-cad-mono">DSR 2026</span>
+            <span className="text-[10px] text-[var(--ink-muted)] font-cad-mono">Estimate Only</span>
             <button
               type="button"
               onClick={() => setIsInspectorOpen(false)}

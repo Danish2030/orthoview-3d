@@ -729,7 +729,7 @@ export const ElevationSectionStudio: React.FC<ElevationSectionStudioProps> = ({
             <span className="font-semibold text-sm">Level Heights</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] opacity-60 font-cad-mono">IS 962 CAD</span>
+            <span className="text-[10px] text-[var(--ink-muted)] font-cad-mono">2D CAD Sheet</span>
             <button
               type="button"
               onClick={() => setIsInspectorOpen(false)}

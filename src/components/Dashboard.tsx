@@ -536,7 +536,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 }`}
               >
                 <BookOpen className="w-4 h-4 shrink-0" />
-                <span className="truncate">ISO Theory</span>
+                <span className="truncate">Theory Guide</span>
               </button>
               <button
                 onClick={onOpenQuiz}
@@ -799,7 +799,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <span>Recent Projection Sessions</span>
                     </div>
                     <span className="text-[11px] px-2.5 py-1 rounded-full border border-current/15 opacity-70">
-                      1st Angle ISO
+                      First Angle
                     </span>
                   </div>
 
