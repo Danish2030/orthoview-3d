@@ -3,14 +3,22 @@ import { DEFAULT_PRO_PROJECT, ProProjectState } from '../types/pro';
 import { useHistory } from './useHistory';
 import { LocalStorageProjectStore } from '../services/providers';
 
-export type ProSaveStatus = 'saved' | 'saving' | 'error' | 'blocked';
+export type ProSaveStatus = 'saved' | 'saving' | 'error' | 'blocked' | 'paused';
 
 export type ProStorageRecoveryIssue =
   { kind: 'future'; schemaVersion: number } | { kind: 'corrupt' };
 
 export const PRO_AUTOSAVE_DEBOUNCE_MS = 300;
 
-export function useProProjectState(onQuotaExceeded?: (key: string) => void) {
+export interface UseProProjectStateOptions {
+  autosaveEnabled?: boolean;
+}
+
+export function useProProjectState(
+  onQuotaExceeded?: (key: string) => void,
+  options?: UseProProjectStateOptions
+) {
+  const autosaveEnabled = options?.autosaveEnabled ?? true;
   const store = useMemo(() => new LocalStorageProjectStore({ onQuotaExceeded }), [onQuotaExceeded]);
 
   const [storageRecoveryIssue, setStorageRecoveryIssue] = useState<ProStorageRecoveryIssue | null>(
@@ -38,7 +46,12 @@ export function useProProjectState(onQuotaExceeded?: (key: string) => void) {
 
   const [writeStatus, setWriteStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
-  const saveStatus: ProSaveStatus = storageRecoveryIssue !== null ? 'blocked' : writeStatus;
+  const saveStatus: ProSaveStatus =
+    storageRecoveryIssue !== null
+      ? 'blocked'
+      : !autosaveEnabled && writeStatus === 'saving'
+        ? 'paused'
+        : writeStatus;
 
   const recoveryIssueRef = useRef<ProStorageRecoveryIssue | null>(storageRecoveryIssue);
   const lastCommittedProjectRef = useRef<ProProjectState>(proProject);
@@ -85,10 +98,20 @@ export function useProProjectState(onQuotaExceeded?: (key: string) => void) {
     }
 
     if (proProject === lastCommittedProjectRef.current) {
+      if (autosaveEnabled && pendingProjectRef.current !== null && saveTimerRef.current === null) {
+        saveTimerRef.current = setTimeout(() => {
+          saveTimerRef.current = null;
+          flushSave();
+        }, PRO_AUTOSAVE_DEBOUNCE_MS);
+      }
       return;
     }
     lastCommittedProjectRef.current = proProject;
     pendingProjectRef.current = proProject;
+
+    if (!autosaveEnabled) {
+      return;
+    }
 
     if (saveTimerRef.current !== null) {
       clearTimeout(saveTimerRef.current);
@@ -97,14 +120,25 @@ export function useProProjectState(onQuotaExceeded?: (key: string) => void) {
       saveTimerRef.current = null;
       flushSave();
     }, PRO_AUTOSAVE_DEBOUNCE_MS);
-  }, [proProject, storageRecoveryIssue, flushSave]);
+  }, [proProject, storageRecoveryIssue, autosaveEnabled, flushSave]);
+
+  const autosaveEnabledRef = useRef<boolean>(autosaveEnabled);
+  useEffect(() => {
+    autosaveEnabledRef.current = autosaveEnabled;
+  }, [autosaveEnabled]);
 
   useEffect(() => {
     const handlePageHide = () => {
-      flushSave();
+      if (autosaveEnabledRef.current) {
+        flushSave();
+      }
     };
     const handleVisibilityChange = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'hidden' &&
+        autosaveEnabledRef.current
+      ) {
         flushSave();
       }
     };

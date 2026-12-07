@@ -23,6 +23,10 @@ const SAVE_STATUS_LABELS: Record<ProSaveStatus, { label: string; title: string }
     label: 'Recovery mode',
     title: 'Autosave paused to protect existing stored data until you act',
   },
+  paused: {
+    label: 'Manual save',
+    title: 'Autosave disabled in Settings — click Save Now or re-enable Autosave',
+  },
 };
 
 export const ProSaveStatusBadge: React.FC<ProSaveStatusBadgeProps> = ({
