@@ -1,232 +1,243 @@
-# VectorDesk — AAA Experience & Realism Program Plan (Stage 0)
+# VectorDesk — AAA Experience & Realism Program Plan (Stage 0, v1.1 Amended)
 
 **Branch:** `phase-cd-experience` (branched from `main` @ `59f304c1029837875c8c64510879818115d603db`)  
 **Brief:** [`docs/AAA-EXPERIENCE-AND-REALISM-BRIEF.md`](AAA-EXPERIENCE-AND-REALISM-BRIEF.md)  
+**Amendments v1.1:** [`docs/AAA-PROGRAM-AMENDMENTS.md`](AAA-PROGRAM-AMENDMENTS.md)  
 **Architecture Decision Record:** [`docs/adr/0001-render-architecture.md`](adr/0001-render-architecture.md)  
+**Risk Register:** [`docs/RISK-REGISTER.md`](RISK-REGISTER.md)  
 **Out-of-Scope Register:** [`docs/BACKLOG.md`](BACKLOG.md)  
-**Scope of Stage 0 PR:** Docs-only architecture plan, ADR, baseline screenshot & WebGL/bundle measurements, compatibility audit, CC0 asset manifest (`assets-src/`), and 13-stage execution roadmap. **Zero application code is modified in Stage 0.**
+**PR Draft:** [`docs/pr/STAGE-00.md`](pr/STAGE-00.md)
 
 ---
 
-## 1. Baseline Measurements Captured on `main@59f304c`
+## 1. Stage 0 Baseline Measurements & Probe Method (`main@59f304c`)
 
-All baseline numbers below were **directly measured** against `main` (`59f304c1029837875c8c64510879818115d603db`) cleanly without altering repository source code (WebGL telemetry collected via an uncommitted scratch Playwright probe under headless Edge + SwiftShader software GL, cleanly labelled as proxy where frame timings depend on GPU/CPU).
+### 1.1 Throwaway Probe Methodology (`A2`)
 
-### 1.1 Production Bundle & Landing Transfer Sizes (`npm run build`, Measured)
+All 3D scene metrics below were collected against an unmodified production `vite preview` build of `main` (`59f304c`) via an uncommitted Playwright instrumentation script (`probe-render-baseline.mjs` in local scratch storage; **not committed** to the repo):
 
-| Asset / Chunk                                                        | Raw Bytes        | Gzip Bytes                    | Load Timing                                |
-| -------------------------------------------------------------------- | ---------------- | ----------------------------- | ------------------------------------------ |
-| `dist/index.html`                                                    | `1,724 B`        | `869 B`                       | Initial Landing load                       |
-| `index-BU-I7EX-.css`                                                 | `69,512 B`       | `12,443 B`                    | Initial Landing load                       |
-| `index-BU6vXX_T.js`                                                  | `117,077 B`      | `35,879 B`                    | Initial Landing load                       |
-| `vendor-react-BiL2Fpg5.js`                                           | `133,934 B`      | `43,128 B`                    | Initial Landing load                       |
-| `vendor-icons-C8lnRY8E.js`                                           | `44,915 B`       | `10,146 B`                    | Initial Landing load (`LandingPage` icons) |
-| **Core Landing (`HTML + JS + CSS`, excl. `vendor-icons`)**           | `322,247 B`      | **`92,319 B` (`92.32 kB`)**   | Initial Landing core                       |
-| **Full Landing App Shell (incl. `vendor-icons`)**                    | `367,162 B`      | **`102,465 B` (`102.47 kB`)** | Initial Landing total local payload        |
-| External Google Fonts observed (`fonts.googleapis.com` + 3 `.woff2`) | _(external CDN)_ | _(removed in Stage 1)_        | Initial Landing (`index.html`)             |
-| `vendor-three-DzWQwEfh.js` + `OrbitControls`                         | `582,493 B`      | **`155,387 B` (`155.39 kB`)** | Lazy-loaded on studio open                 |
+- **How it works:** Before page scripts run (`page.addInitScript`), the probe wraps `HTMLCanvasElement.prototype.getContext` on `webgl`/`webgl2` contexts to count buffer/texture/program/framebuffer allocations plus `gl.drawElements`/`gl.drawArrays` draw calls and primitives (`TRIANGLES`, `LINES`), and wraps `window.requestAnimationFrame` to time JS frame duration and count frames fired during idle windows (`2,000 ms` pre-drag after load settle, and `2,000 ms` measured `3,500 ms` after a synthetic mouse orbit drag). CDP `Performance.getMetrics` captures `JSHeapUsedSize` and DOM `Nodes`.
+- **Proxy disclosure (`1.3`):** Executed on Windows desktop Chromium/Edge headless with SwiftShader (`--use-gl=angle --use-angle=swiftshader`); frame timings are software-GL proxies rather than discrete GPU or mobile measurements.
 
-### 1.2 Baseline 3D Scene Telemetry (`1440×900`, Chromium Headless + SwiftShader Proxy)
+### 1.2 Production Bundle & Landing Transfer Sizes (`npm run build`, Measured)
 
-| Surface Measured                                 | Active Canvases / WebGL2 Contexts          | Draw Calls / Frame | Triangles / Frame | Line Segments / Frame | JS Frame Time Proxy (`p50 / p95`) | Idle Renders (`2s` before drag) | Idle Renders (`2s` measured `4.5s` after drag) | JS Heap Used |
-| ------------------------------------------------ | ------------------------------------------ | ------------------ | ----------------- | --------------------- | --------------------------------- | ------------------------------- | ---------------------------------------------- | ------------ |
-| Landing (`#/`)                                   | `1` (2D Canvas) / `0`                      | N/A                | N/A               | N/A                   | N/A                               | N/A                             | N/A                                            | `2.83 MB`    |
-| **Academic Studio (`#/studio`)**                 | **`5` / `5`**                              | `13..13`           | `231`             | `164`                 | `1.3 / 1.9 ms`                    | `0`                             | **`23` (bug found)**                           | `8.36 MB`    |
-| **Pro Floor Plan `2BHK`** (`#/pro/floor-plan`)   | `1` / `6` total (`478` buffers created)    | **`120..120`**     | `1,428`           | `62`                  | `1.2 / 1.6 ms`                    | `0`                             | **`47` (bug found)**                           | `8.61 MB`    |
-| **Pro Floor Plan `3BHK/Duplex`**                 | `1` / `6` total (`976` buffers cumulative) | **`124..125`**     | `1,488`           | `62`                  | `1.2 / 1.7 ms`                    | `0`                             | **`45` (bug found)**                           | `8.74 MB`    |
-| **Pro Staircase `3D Model`** (`#/pro/staircase`) | `1` / `7` total (`194` new buffers)        | `49..49`           | `780`             | `50`                  | `0.6 / 1.2 ms`                    | `0`                             | **`50` (bug found)**                           | `8.26 MB`    |
+| Asset / Chunk                                                        | Raw Bytes        | Gzip Bytes                    | Notes                                                  |
+| -------------------------------------------------------------------- | ---------------- | ----------------------------- | ------------------------------------------------------ |
+| `dist/index.html`                                                    | `1,724 B`        | `869 B`                       | Initial Landing HTML                                   |
+| `index-BU-I7EX-.css`                                                 | `69,512 B`       | `12,443 B`                    | Tailwind CSS (`fonts` excluded)                        |
+| `index-BU6vXX_T.js`                                                  | `117,077 B`      | `35,879 B`                    | App shell + Landing                                    |
+| `vendor-react-BiL2Fpg5.js`                                           | `133,934 B`      | `43,128 B`                    | React 18 runtime                                       |
+| `vendor-icons-C8lnRY8E.js`                                           | `44,915 B`       | `10,146 B`                    | `lucide-react` icons                                   |
+| **Core Landing (`HTML + JS + CSS`, excl. `vendor-icons`)**           | `322,247 B`      | **`92,319 B` (`92.32 kB`)**   | Initial JS+CSS+HTML core                               |
+| **Full Landing App Shell (incl. `vendor-icons`)**                    | `367,162 B`      | **`102,465 B` (`102.47 kB`)** | Initial Landing total local JS+CSS+HTML                |
+| External Google Fonts observed (`fonts.googleapis.com` + 3 `.woff2`) | _(external CDN)_ | _(removed in Stage 1)_        | Replaced in Stage 1 by `<= 60 kB` self-hosted `.woff2` |
+| `vendor-three-DzWQwEfh.js` + `OrbitControls`                         | `582,493 B`      | **`155,387 B` (`155.39 kB`)** | Lazy-loaded only after leaving Landing                 |
 
-### Key Stage 0 Telemetry Bugs Uncovered by Real Measurement
+### 1.3 Baseline 3D Scene Telemetry (`1440×900`, Chromium Headless + SwiftShader Proxy)
 
-1. **Unmerged `FloorPlan3DCanvas` Draw Calls (`120–125` draw calls for only `1,428` triangles):** Every wall sub-segment and opening box (`FloorPlan3DCanvas.tsx:138-149`) renders as an individual `THREE.Mesh`, already exceeding the `80` Low-tier draw-call budget before adding textures, foliage, or furniture. Static merging per material (`BufferGeometryUtils.mergeGeometries`) in Stage 3/5 is essential.
-2. **Damping Settle Tail Leak (`23`–`50` frames in `2s` even `4.5s` after mouse release):** While initial load pauses cleanly at `0` idle frames, dragging any scene triggers `threeLifecycle.ts:135-137` (`prevCamPos.distanceToSquared(camera.position) > 1e-7`) + `invalidate(45)` on `'end'`. In millimeter-scale Pro scenes (`camera ~ 10,000 mm`) and damped `OrbitControls` (`dampingFactor = 0.05`), sub-millimeter damping residuals exceed `1e-7 mm²` for many seconds, preventing demand rendering from sleeping cleanly. Stage 3 `RenderLoop` must normalize damping convergence to relative/angular deltas and cap settle duration cleanly.
-3. **5-Context WebGL Allocation on `#/studio` (`Viewport3D` + `4 × ViewCanvas2D`) + Context Rebuild Churn:** Presets rebuild `WebGLRenderer` on parameter edits (`976` cumulative buffers on preset toggle). Stage 3/8 consolidates scenes onto a persistent `RenderHost` (`<= 2` active contexts total).
+| Surface Measured                                 | Canvases / WebGL2 Contexts                 | Draw Calls / Frame     | Triangles / Frame | Lines / Frame | JS Frame Time Proxy (`p50 / p95`) | Idle Renders (`2s` before drag) | Idle Renders (`2s` measured `4.5s` after drag) | JS Heap Used |
+| ------------------------------------------------ | ------------------------------------------ | ---------------------- | ----------------- | ------------- | --------------------------------- | ------------------------------- | ---------------------------------------------- | ------------ |
+| Landing (`#/`)                                   | `1` (2D Canvas) / `0`                      | N/A                    | N/A               | N/A           | N/A                               | N/A                             | N/A                                            | `2.83 MB`    |
+| **Academic Studio (`#/studio`)**                 | **`5` / `5`** (`S-3`)                      | `13..13`               | `231`             | `164`         | `1.3 / 1.9 ms`                    | `0`                             | **`23` (`S-4`)**                               | `8.36 MB`    |
+| **Pro Floor Plan `2BHK`** (`#/pro/floor-plan`)   | `1` / `6` total (`478` buffers created)    | **`120..120`** (`S-5`) | `1,428`           | `62`          | `1.2 / 1.6 ms`                    | `0`                             | **`47` (`S-4`)**                               | `8.61 MB`    |
+| **Pro Floor Plan `3BHK/Duplex`**                 | `1` / `6` total (`976` buffers cumulative) | **`124..125`** (`S-5`) | `1,488`           | `62`          | `1.2 / 1.7 ms`                    | `0`                             | **`45` (`S-4`)**                               | `8.74 MB`    |
+| **Pro Staircase `3D Model`** (`#/pro/staircase`) | `1` / `7` total (`194` new buffers)        | `49..49`               | `780`             | `50`          | `0.6 / 1.2 ms`                    | `0`                             | **`50` (`S-4`)**                               | `8.26 MB`    |
 
-### 1.3 Screenshot Matrix Captured (gitignored under `reports/screenshots/`)
+### 1.4 Baseline Visual Matrix & Code Findings (`66` Real Screenshots Captured)
 
-- `node scripts/screenshot-pack.mjs`: **`44` PNGs** (`1440×900` desktop + `390×844` mobile × `11` surfaces × `blueprint` & `paper`), `0` console/page errors (`reports/screenshots/images/`).
-- Tablet `768×1024` sweep: **`22` PNGs** (`11` surfaces × `blueprint` & `paper`) (`reports/screenshots/tablet-768/`).
-- **Total baseline PNG captures:** **`66` real screenshots**.
-
----
-
-## 2. Real Screenshot & UI/UX Audit (`390 px`, `768 px`, `1440 px` × Both Themes)
-
-| Severity     | Screenshot Evidence                                                                                                                                                                       | Observed Visual / UX Defect                                                                                                                                                                                                                                                                                                                                                  | Root Cause in Code                                                                                                             | Planned Stage                                               |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| **Critical** | `mobile-390__paper__landing.png`                                                                                                                                                          | Hero stage badges (`Slotted Cylinder`, `Hex Prism`, `X-Ray Loupe`, `Unfold VP/HP Projection Planes`, `38%`) render near-invisible white text on pale background in `paper` theme.                                                                                                                                                                                            | `HeroProjectionStage.tsx` hardcodes `bg-white/[0.04]` and `text-white/70` / `text-white/80` regardless of `theme === 'paper'`. | **Stage 1**                                                 |
-| **High**     | `desktop-1440__paper__academic-dashboard.png`                                                                                                                                             | Light `paper` Academic Dashboard mixes light cards with two full-dark slate cards (`Interactive 360° CAD Sphere`, `Ask an Engineering Graphics Question`).                                                                                                                                                                                                                   | `Dashboard.tsx` embeds hardcoded dark surfaces instead of semantic surface tokens.                                             | **Stage 1**                                                 |
-| **Critical** | `desktop-1440__blueprint__academic-studio.png`, `tablet-768__blueprint__academic-studio.png`, `mobile-390__blueprint__academic-studio.png`                                                | `QUADRANT 1` / `QUADRANT 2` headers collide with centered `X₁` badge (`1440`/`768`); at `390px`, view headers truncate (`FRONT VIE...`, `LEFT SIDE VI...`, `TOP VIEW (T...`), `ISOMETRIC VIEW` icon overlaps pointer, and `TitleBlock` overflows bottom border (`ROLL NO / DATE / VALUED BY` clipped).                                                                       | `OrthographicSheet.tsx` & `TitleBlock.tsx` fixed cell heights and unguarded absolute badges in narrow containers.              | **Stage 10** (mobile shell polish **Stage 1/12**)           |
-| **High**     | `academic-studio` (`390`, `768`, `1440`)                                                                                                                                                  | `Viewport3D` stacks 3–4 translucent pills + `ViewCube` (`FV`/`TV`/`LSV` abbreviation vs aria-label mismatch). `Header.tsx` hides button labels via `hidden sm:inline` at `390px`/`768px` without fallback `aria-label`s.                                                                                                                                                     | `Viewport3D.tsx`, `ViewCube.tsx`, `Header.tsx`.                                                                                | **Stage 1 / 8 / 12**                                        |
-| **High**     | `desktop-1440__paper__pro-dashboard.png`, `tablet-768__paper__pro-dashboard.png`, `mobile-390__paper__pro-dashboard.png`                                                                  | KPI Card 2 wraps `59.05` / `m²` awkwardly; at `768px` KPI units break onto new lines (`67.62\nm²`, `22.9\nm³`, `R2\n(GFC)`); 7 studio cards leave an orphan row at `1440px` & `768px`; back button collapses label at `390px` without `aria-label`.                                                                                                                          | `ProDashboard.tsx` cramped 5-column KPI strip at `md`, missing `whitespace-nowrap`, odd 7-card grid.                           | **Stage 2**                                                 |
-| **High**     | `mobile-390__blueprint__pro-floor-plan.png`, `tablet-768__paper__pro-site-far.png`, `mobile-390__paper__pro-boq-schedule.png`                                                             | `390px` Pro module bar clips `5. MEP` mid-chip; floor-plan area strip disappears on mobile; `768px` header truncates title and drops `Inspector` to a 3rd row; BOQ chart truncates labels (`Earthwork excav...`, `Cement plasteri...`) and table lacks keyboard-focusable scroll region.                                                                                     | `ProWorkspace.tsx`, `FloorPlanStudio.tsx`, `BoqScheduleStudio.tsx`.                                                            | **Stage 2 / 12**                                            |
-| **High**     | `desktop-1440__blueprint__pro-mep-overlay.png`, `tablet-768__paper__pro-site-far.png`, `desktop-1440__blueprint__pro-elevation-section.png`, `tablet-768__blueprint__pro-column-grid.png` | `MepOverlayStudio` (`IS 732 / NBC` at `:625`) overlaps dense labels (`GT-1`, `SINK-1`, `SLOPE`); `SitePlanFarStudio` renders an empty `MAX BUILDABLE ENVELOPE` rect instead of plotted drawn rooms inside setbacks; `ElevationSectionStudio` (`IS 962 CAD` at `:732`) displays a standard claim badge inconsistent with disclaimers & draws schematic un-hatched elevations. | `MepOverlayStudio.tsx`, `SitePlanFarStudio.tsx`, `ElevationSectionStudio.tsx`, `ColumnGridStudio.tsx`.                         | **Stage 2** (notices) & **Stage 7** (3D + 2D overlay fixes) |
-
-### Accessibility Baseline Elimination Plan (`tests/a11y-baseline.json`)
-
-- Current allowlist holds **10 critical/serious exceptions** (`landing`: `label`; `academic-dashboard`: `color-contrast`; `academic-studio`: `label`, `button-name`, `color-contrast`, `label-content-name-mismatch`; `pro-dashboard`: `button-name`, `color-contrast`; `pro-floor-plan`: `button-name`, `select-name`; `pro-column-grid`..`pro-boq-schedule`: `button-name`, `scrollable-region-focusable`).
-- **Rule:** Baseline count may **only shrink**, never grow. **Stage 1** eliminates `color-contrast` & primitive `label`/`button-name` exceptions; **Stage 2** clears Pro shell `button-name`/`select-name`; **Stage 12** reaches **`0` allowed exceptions**.
+- `node scripts/screenshot-pack.mjs`: `44` PNGs (`1440×900` & `390×844` × `11` surfaces × `blueprint` & `paper`), `0` errors.
+- Tablet `768×1024` sweep: `22` PNGs across all `11` surfaces × both themes.
+- **Confirmed Baseline Defects & Stage Assignments (`S-1`..`S-7`, `A10`):**
+  1. **Standards wording (`S-1`):** `ElevationSectionStudio.tsx:732` still shows `IS 962 CAD`; `MepOverlayStudio.tsx:625` still shows `IS 732 / NBC`. Full scan also found `TheoryModal.tsx:53` (`ISO 128 / BIS SP:46`), `dailyChallenges.ts:13` (`ISO 128`), and `proExport.ts:190,206` (`IS 1200`, `IS 1786`). Stage 1 removes `IS 962 CAD` and `IS 732 / NBC` and audits every string across UI & exports cleanly.
+  2. **Font bloat (`S-2`):** `index.html` + `src/index.css` + `LineSolverStudio.tsx:346` + `PlanometricStudio.tsx:312` load `Plus Jakarta Sans` + `Inter` + `JetBrains Mono` from Google CDN. Stage 1 consolidates on at most **two self-hosted families (`Inter` variable + `JetBrains Mono` Latin `.woff2`)**, `font-display: swap`, critical font preload, separate **`<= 60 kB` `.woff2` budget** (dropping `Plus Jakarta Sans` unless proven within budget).
+  3. **Sanitizer stripping unknown fields (`A10`):** Verified `sanitizeProProject` (`src/types/pro.ts:1211-1226`) rebuilds a new object literal and strips unknown keys! Fix in Stage 1/2 to preserve unknown fields on round-trip with dedicated unit test.
+  4. **Paper-mode UI bugs:** `HeroProjectionStage.tsx` white-on-light invisible badges (`mobile-390__paper__landing.png`), `Dashboard.tsx` mixed full-dark cards (`desktop-1440__paper__academic-dashboard.png`), `ProDashboard.tsx` KPI wrapping (`59.05 m²`, `67.62 / m²`) & 7-card orphan row, `ProWorkspace.tsx` clipped `5. MEP` tab (`mobile-390`), `BoqScheduleStudio.tsx` truncated breakdown labels & unfocusable table overflow, `SitePlanFarStudio.tsx` empty `MAX BUILDABLE ENVELOPE` rect missing plotted rooms, `OrthographicSheet.tsx` `QUADRANT 1/2` vs `X₁` overlap & `390px` `TitleBlock` bottom overflow.
+  5. **Axe baseline (`tests/a11y-baseline.json`):** `10` allowlisted exceptions (`182` nodes across `88` states). Must **only shrink** (`Stage 1` targets `color-contrast`/`label`/`button-name` reductions; `Stage 12` hits **`0`**).
 
 ---
 
-## 3. Current 3D & Scene Implementation Inventory
+## 2. Target Architecture, Browser Matrix & Screenshot Contract
 
-| Component                                                                                                                      | Renderer & Loop                                                                                                          | Lighting & Tone Mapping                                                                                               | Geometry, Materials & Picking/Highlighting                                                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Viewport3D.tsx`                                                                                                               | `WebGLRenderer`, `createOnDemandLoop`, rebuilds on dimension/option deps (`disposes scene` preserving passed `geometry`) | `ACESFilmicToneMapping`, 4 `DirectionalLight` + `AmbientLight`, procedural contact shadow `CanvasTexture`, no `PMREM` | Procedural `MeshStandardMaterial` / `MeshPhysicalMaterial`, glass HP/VP/PP (`transmission: 0.85`), 1 clipping plane + quad/hatch lines (un-capped). Supports 2D<->3D hover highlighting via `highlightGroupRef` (`ArrowHelper`/`THREE.Line`), no 3D raycast picking. |
-| `ViewCanvas2D.tsx` & `ViewCube.tsx`                                                                                            | **4 separate `WebGLRenderer` instances** inside `OrthographicSheet` + CSS 3D `matrix3d` `ViewCube`                       | Ambient + directional                                                                                                 | Flat edges/faces rasterized with `preserveDrawingBuffer: true` for PNG/Sheet capture.                                                                                                                                                                                |
-| `FloorPlan3DCanvas.tsx`                                                                                                        | `WebGLRenderer` + `createOnDemandLoop`, **no `toneMapping`**, recreates context/buffers per prop update                  | `AmbientLight` + 1 `DirectionalLight` (`1024px` PCFSoft)                                                              | `buildWall3DSegments()` (`floorPlanGeometry.ts:374`) creates un-merged boxes (`120` draw calls) + flat `MeshStandardMaterial` (`0x27272a` dark walls merge into `0x1e293b` slab) + translucent `0x38bdf8` glass. **No** 3D picking/highlighting.                     |
-| `Staircase3DCanvas.tsx`                                                                                                        | `WebGLRenderer` + `createOnDemandLoop`, **no `toneMapping`**, recreates context per param change                         | `AmbientLight` + key `DirectionalLight` + blue fill + `GridHelper`                                                    | Flat `BoxGeometry`/`CylinderGeometry` steps/rails with un-textured `MeshStandardMaterial`. **No** 3D picking/highlighting.                                                                                                                                           |
-| `ColumnGridStudio.tsx`, `MepOverlayStudio.tsx`, `SitePlanFarStudio.tsx`, `ElevationSectionStudio.tsx`, `PlanometricStudio.tsx` | **100% 2D SVG only** (zero WebGL scenes today)                                                                           | Painter's depth fill only in `PlanometricStudio`                                                                      | Schematic SVGs; zero 3D X-ray rebar, 3D MEP runs, 3D site sun/massing, rendered cutaway sections, or textured planometric rooms.                                                                                                                                     |
-| `HeroProjectionStage.tsx` & `InteractiveOrb.tsx`                                                                               | Canvas 2D                                                                                                                | Software wireframe projection                                                                                         | Hardcoded dark pill cards; Stage 11 upgrades Landing showcase with real captured renders & loops.                                                                                                                                                                    |
+Full technical architecture, upstream `three@0.160.0` `GTAOPass.js` fixes (`S-6`), unit conversion boundary (`A12`/`S-7`), and CSP (`A13`) are detailed in [`docs/adr/0001-render-architecture.md`](adr/0001-render-architecture.md).
 
----
+### Quality Tiers Table (`A4`, `A7`, `A8`, `A9` Amended)
 
-## 4. Target `src/render/` Architecture & `three@0.160.0` Decisions
+| Tier       | DPR Cap | Shadows                         | AA                        | AO                                     | Bloom (`A9`)                                                              | Glass                                            | Texture Cap | Aniso | Foliage / Furniture            |
+| ---------- | ------- | ------------------------------- | ------------------------- | -------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ | ----------- | ----- | ------------------------------ |
+| **Low**    | `1.0`   | Off (contact plane / 1024 PCF)  | FXAA / direct MSAA (`A8`) | Off                                    | Off                                                                       | Transparent                                      | `512 px`    | `1`   | Few / simple (`InstancedMesh`) |
+| **Medium** | `1.5`   | `2048 px` PCFSoft (`m` frustum) | `SMAAPass` (`A8`)         | Off                                    | Off                                                                       | Transparent + PMREM + Fresnel                    | `1024 px`   | `4`   | Normal (`InstancedMesh`)       |
+| **High**   | `2.0`   | `4096 px` PCFSoft (`m` frustum) | `SMAAPass` (`A8`)         | Wrapped `GTAOPass` (`S-6`) or deferred | HDR threshold `> 1.0` only if daylight sunlit walls do not glow; else off | Physical `transmission` (if frame budget passes) | `1024 px`   | `8`   | Full (`InstancedMesh`)         |
 
-(Full architectural rationale and trade-offs documented in [`docs/adr/0001-render-architecture.md`](adr/0001-render-architecture.md).)
+_(Note per **`A4`**: Path-traced **Ultra** mode is out of scope on `three` r160 and moved to [`docs/BACKLOG.md`](BACKLOG.md). Stage 9 delivers **4x tiled High-quality hardware stills** cleanly instead.)_
 
-```text
-src/render/
-  core/        RenderHost, RenderLoop, QualityManager, ResourceTracker, ContextLoss, ColorManagement
-  lighting/    environment (procedural PMREM RoomEnvironment), sunSky (Sky + sun), solar (NOAA math), shadows (fitted frustum + bias)
-  materials/   library (14 PBR presets), procedural (zero-asset CanvasTexture/DataTexture fallbacks), manifest loader, uv (world-space meter box projection), glass
-  post/        EffectComposer pipeline (patched GTAOPass / SSAO, selective HDR Bloom >= 1.05, SMAA / FXAA, OutputPass; DOF in Photo mode; Stage 9 PathTracerHost evaluation)
-  assets/      GLTF/texture loaders, validated JSON manifest + hash/size bounds, lazy chunk boundaries (`render-core` vs `render-pack`)
-  scenes/      buildingScene, siteScene, interiorScene, solidsScene, stair/column/mep/planometric builders (seeded PRNG mulberry32)
-  export/      tiledRender (1x/2x/4x/custom <= maxTextureSize), transparentPng, turntable (MediaRecorder), gallery (IndexedDB)
-src/components/render/
-  RenderPanel, MaterialPicker, QualityPicker, TimeOfDayControl, CameraBookmarks
-```
+### Browser Matrix & Per-Browser Fallbacks (`A15`)
 
-### Verified Three.js r160 Findings (`node_modules/three`)
+- **Supported Browsers:** Current **Chrome**, **Edge**, **Firefox**, and **Safari / iOS `16.4+`**.
+- **Required Fallbacks (`Stage 3 / 9 / 12`):**
+  - **WebGL Context Loss:** `webglcontextlost` pauses demand loop cleanly and shows non-blocking banner; `webglcontextrestored` rebuilds `RenderHost` & scenes deterministically from project state.
+  - **WebGL2 / Float Render Target Unsupported (e.g., strict mobile Safari GPU caps):** Probe `EXT_color_buffer_float` & `HalfFloatType` FBO status cleanly; degrade composer to `UnsignedByteType` LDR target (skip HDR bloom cleanly) or drop directly to full-feature `Technical` mode if WebGL2 fails.
+  - **`MediaRecorder` Video Turntable (`Stage 9`):** Probe `MediaRecorder.isTypeSupported` (`video/webm;codecs=vp9` -> `vp8` -> `video/mp4` where supported on Safari); if unsupported, show honest unavailable notice cleanly rather than crashing.
 
-- **Present in r160:** `THREE.ACESFilmicToneMapping` (`4`), `THREE.AgXToneMapping` (`6`), `THREE.SRGBColorSpace`, `THREE.NoColorSpace`, `RoomEnvironment`, `Sky`, `CSM`, `Line2`/`LineMaterial`, `BufferGeometryUtils.mergeGeometries`, `PointerLockControls`, `EffectComposer`, `RenderPass`, `GTAOPass`, `SSAOPass`, `SAOPass`, `UnrealBloomPass`, `SMAAPass`, `OutputPass` (explicitly handles `AgX` and `ACESFilmic`).
-- **Two upstream bugs found in `three@0.160.0` `GTAOPass.js`:**
-  1. Line `64`: typo `this.gtaoMaterial.definesPERSPECTIVE_CAMERA = ...` leaves `PERSPECTIVE_CAMERA` unset; Stage 3 sets `pass.gtaoMaterial.defines.PERSPECTIVE_CAMERA` explicitly + `needsUpdate = true`.
-  2. Lines `150–163`: `dispose()` leaks `gtaoMaterial`, `blendMaterial`, and internally created `depthTexture`; Stage 3 `ResourceTracker` disposes all three explicitly.
-- **External deps:** No silent Three.js upgrade. Built-in JSM passes cover Stages 3–8 cleanly under `MIT` with zero bundle/CSP bloat. Latest `three-gpu-pathtracer@0.0.30` requires `three >= 0.187.0` + `react ^19.0.0` (incompatible with `three@0.160.0` + `react@^18.3.1`), so Stage 9 evaluates `three-gpu-pathtracer@0.0.20` (`MIT`) in an isolated lazy chunk behind a desktop toggle — falling back honestly to documented multi-tile hardware stills if blocked by WASM/CSP/memory.
+### Screenshot Determinism Contract (`A11`)
+
+- Every Playwright visual comparison test configures: fixed viewport (`360/390/768/1024/1440`), `deviceScaleFactor: 1` (`DPR = 1`), `await page.evaluate(() => document.fonts.ready)`, fixed deterministic time of day (`ISO date + solar minutes`), reduced motion / animations disabled, seeded PRNG (`mulberry32`), and SMAA temporal jitter off.
+- **Canonical CI baselines are generated on Linux CI**, never Windows (avoiding DirectWrite vs FreeType subpixel drift), compared with `maxDiffPixelRatio` tolerance, with every expected pixel diff explicitly documented per Stage PR.
+
+### Budgets (`A12`, `S-2`, `S-4`, `S-5`, Performance)
+
+- **Landing Shell (`HTML+JS+CSS`, gzip):** `<= 112.7 kB` gz (`+ <= 10%` above measured `102.47 kB` gz full shell).
+- **Fonts (`S-2`, tracked separately):** **`<= 60 kB` `.woff2` transferred on first load** (`Inter` variable + `JetBrains Mono` Latin subset, `font-display: swap`, preloaded).
+- **Lazy Render Pack (`<= 10.0 MB` total):** `materials <= 3.0 MB`, `exterior <= 2.5 MB`, `interior/furniture <= 3.5 MB`, `HDRI <= 1.0 MB` (via [`docs/experience-and-render-plan.md#5-exact-cc0-asset-download-checklist`](experience-and-render-plan.md) into `assets-src/`).
+- **Draw calls:** `Floor Plan Low <= 80` (`S-5` gate before new materials!), `Medium <= 150`, `High <= 250`; Triangles `<= 150k / 500k / 1.5M`; Est. Texture Memory `<= 48 / 128 / 256 MB`; Settle idle renders `0` in `1s` post-damping (`S-4`).
+- **Frame time targets:** Desktop `High`/`Medium` `p95 <= 16.7 ms`, mobile proxy `Low p95 <= 33 ms`; `QualityManager` auto steps down when 90-frame `p95 > 24 ms`. Headless Playwright runs with 4x/6x CPU throttle + SwiftShader are reported explicitly as proxies; physical devices marked "needs a human".
 
 ---
 
-## 5. Quality Tiers, Budgets & Verification Metrics
+## 3. Staged Acceptance Requirements (`S0-01` .. `S13-04`, `A16`) & Regression Controls
 
-### Validated Quality Tier Table
+Every stage (`0..13`) maps these requirement IDs to automated checks in [`docs/AAA-QA-MATRIX.md`](AAA-QA-MATRIX.md), creates `docs/pr/STAGE-NN.md` (`A1`), pushes without merging, and **stops for user approval**.
 
-| Tier       | DPR Cap | Shadows                                                                                                  | AA          | AO                  | Bloom                            | Glass                                            | Texture Cap             | Aniso  | Foliage / Furniture                |
-| ---------- | ------- | -------------------------------------------------------------------------------------------------------- | ----------- | ------------------- | -------------------------------- | ------------------------------------------------ | ----------------------- | ------ | ---------------------------------- |
-| **Low**    | `1.0`   | Off (contact plane / 1024 PCF)                                                                           | FXAA / none | Off                 | Off                              | Transparent                                      | `512 px` (mip / subset) | `1`    | Minimal / simple (`InstancedMesh`) |
-| **Medium** | `1.5`   | `2048 px` PCFSoft (fitted frustum)                                                                       | SMAA        | Off                 | Off                              | Transparent + `PMREM` env + Fresnel              | `1024 px`               | `4`    | Standard (`InstancedMesh`)         |
-| **High**   | `2.0`   | `4096 px` PCFSoft (fitted frustum)                                                                       | SMAA / MSAA | On (`GTAO` patched) | Subtle HDR (`threshold >= 1.05`) | Physical `transmission` (if frame budget passes) | `1024 px`               | `8`    | Full (`InstancedMesh`)             |
-| **Ultra**  | `2.0+`  | Desktop-only opt-in path-traced still (or 4x supersampled fallback if gated out in Stage 9), cancellable | On demand   | Progressive / Full  | Subtle HDR                       | Physical                                         | `1024 px+`              | `8–16` | Full                               |
+### Stage 0 — Plan, ADR, Measurements (Current — Docs Only)
 
-- **Auto-tier decision logic:** `QualityManager` starts via hardware probe (`WebGL2`, `MAX_TEXTURE_SIZE`, `hardwareConcurrency`, `deviceMemory`, `(pointer: coarse)` mobile defaults to `Low`/`Medium`). Over a 90-frame post-interaction window, if **p95 > `24 ms`** auto steps down 1 tier; stepping back up uses hysteresis + user confirmation; manual override persists. Tested via pure unit function `(samples, currentTier) -> nextTier`.
-- **Fallback & Motion:** Missing WebGL2 falls back directly to fully functional `Technical` 2D/SVG mode with a clear non-blocking message. Zero idle rAF loops. `prefers-reduced-motion` disables auto-spin, wind sway, projector dash pulse, and animated camera tweens cleanly.
+- **S0-01:** Capture baseline screenshots at `390`, `768`, and `1440` across both themes (`66` real PNGs).
+- **S0-02:** Measure and report baseline bundle + Landing gzip (`92.32 kB` / `102.47 kB`), `5`-context WebGL count, draw calls (`120–125` Floor Plan), and `2s` idle post-drag leak (`23–50` frames) via uncommitted probe (`A2`).
+- **S0-03:** Author [`experience-and-render-plan.md`](experience-and-render-plan.md), [`adr/0001-render-architecture.md`](adr/0001-render-architecture.md), [`BACKLOG.md`](BACKLOG.md), and [`RISK-REGISTER.md`](RISK-REGISTER.md).
+- **S0-04:** Curate verified CC0 download manifest (`assets-src/` paths + license URLs) + procedural fallback coverage.
+- **S0-05:** Publish [`docs/pr/STAGE-00.md`](pr/STAGE-00.md) (`A1`) and pass `verify:all --skip-legacy-build` with zero app code changes.
 
-### Performance & Transfer Budgets (With Exact Measurement Methods)
+### Stage 1 — Design System, Self-Hosted Fonts, Standards & A11y Baseline Reduction
 
-| Budget                                                         | Baseline (`main@59f304c`)                          | Program Target                                                                                                                    | Exact Measurement Method                                                                                            |
-| -------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Landing initial load (`HTML + JS + CSS + initial fonts`, gzip) | `92.32 kB` core / `102.47 kB` incl. `vendor-icons` | **`<= baseline + 10%`** (`<= 112.7 kB` gz full shell)                                                                             | `vite build` gzip byte measurement + Playwright response size check                                                 |
-| Lazy Render Pack total                                         | `0 B`                                              | **`<= 10.0 MB` total** (`materials <= 3.0 MB`, `exterior <= 2.5 MB`, `interior/furniture <= 3.5 MB`, HDRI `<= 1.0 MB` compressed) | Manifest byte check script (`scripts/optimize-textures` / build check)                                              |
-| Draw calls per scene                                           | `13` (Academic), `120–125` (Pro Floor Plan)        | **`<= 250` (`High`) / `<= 150` (`Medium`) / `<= 80` (`Low`)**                                                                     | `VITE_E2E`-only `renderer.info.render.calls` probe + Playwright check                                               |
-| Scene triangles                                                | `231`–`1,488`                                      | **`<= 1.5M` (`High`) / `<= 500k` (`Medium`) / `<= 150k` (`Low`)**                                                                 | `renderer.info.render.triangles` telemetry probe                                                                    |
-| Estimated GPU texture memory (`sum w*h*4*1.33`)                | `< 4 MB`                                           | **`<= 256 MB` (`High`) / `<= 128 MB` (`Medium`) / `<= 48 MB` (`Low`)**                                                            | `ResourceTracker` + `AssetLoader` texture byte estimator                                                            |
-| Frame time p95                                                 | `1.2–1.9 ms` JS proxy (SwiftShader)                | `<= 16.7 ms` desktop (`High`/`Medium`), `<= 33 ms` mobile (`Low`)                                                                 | Reported clearly as Playwright **4x/6x CPU throttle + SwiftShader proxy**; real hardware marked **"needs a human"** |
-| Resource leaks                                                 | Untracked `buffersCreated` growth (`478 -> 976`)   | **`0` surviving geometries, materials, textures, or renderTargets after 20 mode/scene switches**                                  | `VITE_E2E` `ResourceTracker` + `renderer.info.memory` E2E & Vitest suite                                            |
+- **Files:** `docs/AAA-DESIGN-SYSTEM.md`, `package.json`, `index.html`, `vercel.json`, `src/index.css`, `src/components/ui/*`, `src/components/{HeroProjectionStage,Dashboard,LineSolverStudio,PlanometricStudio,TheoryModal}.tsx`, `src/components/pro/{ElevationSectionStudio,MepOverlayStudio}.tsx`, `src/utils/proExport.ts`, `src/types/pro.ts`, `tests/`.
+- **S1-01:** Define CSS tokens + build `ui/` primitives (`Button`, `IconButton`, `Input`, `NumericInput` with feet-inches parser + visible validation, `Select`, `Slider`, `Tabs`, `Modal`, `Drawer`/`BottomSheet`, `Dropdown`, `Tooltip`, `Popover`, `Panel`, `Toolbar`, `StatusBar`, `CommandPalette`, `Toast`, `Skeleton`, `EmptyState`, `Badge`, `KeyboardShortcutHint`).
+- **S1-02 (`S-2`):** Self-host at most 2 families (`Inter` variable + `JetBrains Mono` Latin `.woff2`), `font-display: swap`, preloaded critical fonts, **`<= 60 kB` `.woff2` first-load budget**; strip Google Fonts from `index.html` & `vercel.json` CSP (`font-src 'self' data:`); keep Landing JS+CSS gzip `<= +10%`.
+- **S1-03 (`S-1`):** Remove `"IS 962 CAD"` (`ElevationSectionStudio:732`) & `"IS 732 / NBC"` (`MepOverlayStudio:625`), and audit/reword unverified standards wording across UI and exports cleanly.
+- **S1-04 (`A5`):** Interactive canvases expose `aria-label` + static `aria-describedby` + real keyboard camera controls (no `role="img"` or untested `role="application"`); `role="img"` only on static previews.
+- **S1-05 (`A10`):** Fix `sanitizeProProject` to preserve unknown fields on round-trip + add unit test.
+- **S1-06:** Fix `HeroProjectionStage` `paper` contrast & `Dashboard` mixed dark cards cleanly across both themes × 4 accents.
+- **S1-07:** Shrink `tests/a11y-baseline.json` (eliminate `color-contrast` + header/input baseline violations) with zero regressions.
+
+### Stage 2 — Pro Workspace Shell & Productivity (`A3` Technical Only)
+
+- **Files:** `src/components/pro/{ProWorkspace,ProDashboard}.tsx`, `src/components/ShortcutsModal.tsx`, `src/components/ExportModal.tsx`, `src/utils/projectThumbnails.ts`, `tests/`.
+- **S2-01:** Implement workstation layout across all 7 Pro modules (`top bar` project/saved/undo/redo/export/settings, `left palette slot` reserved for future drafting, `right inspector/layers`, `bottom status bar` coords/grid/snap/units/scale/zoom).
+- **S2-02 (`A3`):** Show **`Technical` mode cleanly with NO Shaded/Realistic switch yet** (mode switch waits for Stage 3).
+- **S2-03:** Ship `Ctrl/Cmd+K` Command Palette (`Academic` & `Pro`), `"?"` Shortcut Sheet, Settings modal (units, theme/accent, grid, autosave, reduced motion, reset/backup), Project Gallery with real offscreen geometry thumbnails (`role="img"`).
+- **S2-04:** Fix `ProDashboard` KPI wrapping & odd 7-card grid at `390/768/1440`, zero horizontal overflow, clean `ExportModal` preview `<img>`.
+- **S2-05:** Maintain Axe shrink & keep undo/redo/autosave/DXF/CSV/SVG golden outputs unchanged.
+
+### Stage 3 — Render Foundation (`S-3` .. `S-7`, `A3`, `A7` .. `A9`, `A12`, `A15`)
+
+- **Files:** `src/render/{core,lighting,post,materials/procedural,scenes}/*`, `src/components/render/*`, `src/utils/threeLifecycle.ts`, `src/components/pro/FloorPlan3DCanvas.tsx`, `src/components/{Viewport3D,ViewCanvas2D}.tsx`, `vite.config.ts`, `tests/`.
+- **S3-01 (`S-7`, `A12`):** Implement `src/render/` (`RenderHost`, `RenderLoop`, `QualityManager`, `ResourceTracker`, `ContextLoss`, `ColorManagement`) with single-boundary **`mm -> metres` (`0.001`) scene conversion** & conversion tests.
+- **S3-02 (`S-3`):** Consolidate Academic Studio's `5` WebGL2 contexts to a single shared renderer (`setViewport`/`setScissor` or offscreen snapshot) + test `WEBGL_lose_context` recovery.
+- **S3-03 (`S-4`):** Replace `1e-7` settle check cleanly; gate **`0` idle renders during the `1 s` after last control change + damping settle** in every scene.
+- **S3-04 (`S-5`):** Merge static walls/openings per material (`mergeGeometries`); gate **`Floor Plan <= 80` draw calls on `Low`** before PBR textures.
+- **S3-05 (`S-6`):** Wrap r160 `GTAOPass` (`PERSPECTIVE_CAMERA` define + `dispose()` fix) or defer AO; pass 20-switch `ResourceTracker` & `renderer.info.memory` leak test (`VITE_E2E` build flag only).
+- **S3-06 (`A3`, `A7`, `A8`, `A9`):** Expose `Technical | Shaded | Realistic` switch (`Shaded` = `RoomEnvironment` neutral PMREM + shadows; `Realistic` = procedural maps initially). Use `ACESFilmicToneMapping` default (capture side-by-side `AgX` comparison before any switch), `SMAAPass` inside composer (`MSAA` direct-to-screen only), HDR bloom (`> 1.0`) only if sunlit surfaces stay un-glowed.
+- **S3-07 (`A15`):** Probe `EXT_color_buffer_float` / WebGL2 cleanly with `UnsignedByteType` & `Technical` fallback; lazy-split `render-core` chunk cleanly (`Landing <= +10%`).
+- **S3-08:** `Technical` visual parity (`maxDiffPixelRatio`) + Linux CI deterministic baseline snapshots generated (`A11`).
+
+### Stage 4 — Materials & Texture Pipeline (`A10`, `A13`)
+
+- **Files:** `scripts/optimize-textures.mjs`, `public/render-pack/*`, `src/render/{materials,assets}/*`, `src/types/pro.ts`, `src/utils/storage.ts`, `docs/{ASSET-LICENSES,ROLLBACK}.md`, `tests/`.
+- **S4-01:** `scripts/optimize-textures.mjs` compresses `assets-src/` (`<= 1024 px`, WebP color + PNG data + manifest `{ id, files, tileSizeM, colorSpace, bytes, hash, license }`, optional `meshopt` under `'wasm-unsafe-eval'` CSP check per `A13`). Total materials chunk `<= 3.0 MB`.
+- **S4-02:** World-space UV projection (`tileSizeM` in metres) unit-tested for scale constancy & zero seams across adjacent piers/lintels.
+- **S4-03:** Offline procedural fallbacks (`CanvasTexture`/`DataTexture`) + non-blocking toast on asset fetch error; verify GPU memory disposal.
+- **S4-04 (`A10`):** Add optional validated `render.materials` persisted cleanly via `useHistory`; `__vdSchema` remains `1` if purely additive or bumps to `2` with `.backup-pre-v2` + `docs/ROLLBACK.md` + legacy fixture tests (`v4.1.4`/`v4.1.5`/`03aa5a2`).
+
+### Stage 5 — Exterior Realism (`S5-01` .. `S5-05`)
+
+- **Files:** `src/render/scenes/{siteScene,buildingScene}.ts`, `src/render/lighting/{solar,sunSky}.ts`, `tests/unit/solarRig.test.ts`.
+- **S5-01:** Pure NOAA-style solar engine (date/time/lat/lon; manual entry default, no unrequested geolocation); unit-tested within `1°` across `3+` locations + NaN-free polar bounds.
+- **S5-02:** Sky (`Sky` + fitted `PCFSoftShadowMap` frustum/bias in metres) + presets (`Day`, `Golden Hour`, `Dusk`, `Night` with emissive windows).
+- **S5-03 (`A9`):** Capture Golden Hour / Dusk / Night / Noon screenshots; confirm zero shadow acne/peter-panning and prove sunlit plaster/concrete surfaces do not bloom.
+- **S5-04:** Plot terrain, compound wall & gate, abutting road, driveway, configurable neighbour massing, roofs (`flat/mono/gable`), chajjas, balcony railings, and `InstancedMesh` trees (`mulberry32` seeded; `prefers-reduced-motion` stops wind sway).
+- **S5-05:** Exterior pack `<= 2.5 MB`, total draw calls `<= 250` (`High`), tier fallbacks verified.
+
+### Stage 6 — Interior Realism (`S6-01` .. `S6-05`, `A13`)
+
+- **Files:** `src/render/scenes/interiorScene.ts`, `src/render/assets/gltfCatalog.ts`, `tests/unit/furniturePlacement.test.ts`.
+- **S6-01:** Room-type finishes (floor, walls, ceiling, skirting) + real doors/windows (frames, leaves, handles, glass) using `buildWall3DSegments` cutouts only.
+- **S6-02:** Compressed CC0 furniture catalog (`<= 3.5 MB`) + procedural fallback; snap-to-wall & AABB wall/furniture collision helpers (minimum-size warning, never crash).
+- **S6-03:** Capped shadowless interior point lights (`<= 4` per view) + emissive luminaires + `GTAO`.
+- **S6-04 (`A5`):** First-person walkthrough (`1.6 m` eye height, capsule wall collision, doorway passage, `WASD`/mouse lock w/ `Esc`, touch controls, keyboard stepper alternative, reduced-motion instant transitions).
+- **S6-05:** Budgets & CSP checks pass (`<= 3.5 MB` pack, zero CSP violations).
+
+### Stage 7 — Other Pro Modules in 3D & Rendered 2D (`S7-01` .. `S7-05`)
+
+- **S7-01:** Staircase 3D upgraded materials, balusters/handrail continuity & shadows.
+- **S7-02:** Column Grid 3D RCC + X-ray concrete revealing Fe500 rebar & stirrups matching exact `ColumnGridStudio` bar counts/cover (unit-tested).
+- **S7-03:** MEP colored 3D tube/conduit/duct runs visible cleanly through translucent walls (`depthWrite`/sorting flicker-free in screenshots) + decluttered 2D labels.
+- **S7-04:** Site Plan 3D translucent setback volume + building mass + sun shadows + plotted drawn room footprint on 2D SVG (parity with `proMetrics.ts`).
+- **S7-05:** Rendered Elevations & Stencil-Capped Hatched Sections (world-space UVs; line drawings remain export default).
+
+### Stage 8 — B.Tech & Planning Realism + Learning UX (`S8-01` .. `S8-06`)
+
+- **S8-01:** Solids studio rig (`Technical Clay`, `Brushed Metal`, `Transparent Acrylic`, `Blueprint`), `Line2` silhouettes + dashed hidden edges, stencil-capped hatched cut with keyboard plane handle, translucent `HP`/`VP`/`PP` planes + projector lines (reduced-motion safe) in both themes.
+- **S8-02:** Planometric 3D textured rooms diorama + presentation mode.
+- **S8-03:** Optional Lambert flat-shaded 2D orthographic preview; exam exports untouched.
+- **S8-04:** Data-driven `ConstructionStep` engine with `aria-live` step narration, hint/final-answer modes & full keyboard solvability.
+- **S8-05:** Question parser `"What I Understood"` editable parameters + `30+` unit tests; practice & mock-test UI with SVG badges.
+- **S8-06:** Exam export DXF/SVG golden snapshots unchanged (`S-3` shared renderer verified).
+
+### Stage 9 — Render Export & Photo Mode (`A4`, `A14`, `A15`, `S9-01` .. `S9-05`)
+
+- **S9-01 (`A4`, `A14`):** Tiled High stills (`1x`/`2x`/`4x`/custom `<= 64 MP`, `setViewOffset` `<= min(maxTextureSize, 4096)`) with **tile overlap padding (`borderPadPx`) or disabled screen-space passes** so seams never appear; parity check vs live view tone mapping. _(Ultra path tracing deferred to `BACKLOG.md`.)_
+- **S9-02 (`A14`):** Transparent PNG export via explicit alpha path (`clearAlpha(0)`, `alpha: true`, premultiplied edge check).
+- **S9-03 (`A15`):** Turntable `MediaRecorder` export (`isTypeSupported` VP9/VP8/MP4 fallback + clear unsupported notice on iOS/browsers cleanly).
+- **S9-04:** IndexedDB render gallery (`navigator.storage.estimate()` quota meter, export-all, backup metadata, `QuotaExceededError` tested).
+- **S9-05:** Photo Mode panel (exposure, FOV, optional DOF, bookmarks, reset).
+
+### Stage 10 — Drawing & Sheet Graphics (`S10-01` .. `S10-04`)
+
+- **S10-01:** Fix `OrthographicSheet` `QUADRANT 1/2` vs `X₁` collision + `390px` `TitleBlock` mobile clipping; A3/A4 editable sheet fields + first/third-angle symbol.
+- **S10-02:** Dimension styles, north arrow, scale bar, leaders, room tags, level markers, revision table, layer legend, reusable SVG hatches + matching DXF (`dxf-parser` validated).
+- **S10-03:** True-scale print verification (`1 m = 10 mm @ 1:100` unit/E2E assertion).
+- **S10-04:** Zero unverified ISO/BIS compliance claims (`S-1`); document any intentional golden diff cleanly.
+
+### Stage 11 — Brand, Landing & SEO (`S11-01` .. `S11-04`)
+
+- **S11-01:** Present **3 original SVG logo concepts** for user choice + favicon/app icons.
+- **S11-02:** Replace hero/showcase filler with real captured renders & optimized Playwright clips (`paused` when off-screen / hidden / `prefers-reduced-motion`).
+- **S11-03:** Open Graph/Twitter preview image, JSON-LD `SoftwareApplication`, `sitemap.xml`, `robots.txt`, per-route `<title>`, guided tour & example projects.
+- **S11-04:** Landing shell `<= baseline + 10%` (`<= 112.7 kB` gz), `.woff2 <= 60 kB`, report real Lighthouse mobile + desktop scores honestly.
+
+### Stage 12 — Mobile, Touch, Empty/Error States (`S12-01` .. `S12-04`)
+
+- **S12-01:** Pointer events & pinch/two-finger gestures across canvases, mobile `2D/3D` tab view, bottom-sheet Inspectors, `>= 44 px` touch targets, `0` horizontal overflow down to `360 px`, mobile defaults `Low/Medium`.
+- **S12-02:** Original SVG empty/error states (no projects, WebGL unsupported, context lost, storage full/corrupt, offline, invalid input) + `Toast` feedback.
+- **S12-03 (`A5`):** Full keyboard + screen-reader verification on interactive 3D toolbar controls + updated manual screen-reader notes.
+- **S12-04:** Reduce `tests/a11y-baseline.json` allowlist cleanly to **`0` remaining violations**.
+
+### Stage 13 — Final QA, Benchmarks & Release Notes Draft (`S13-01` .. `S13-04`)
+
+- **S13-01:** Full screenshot review (`360/390/768/1024/1440` × both themes × 2 accents) with Linux CI baseline parity.
+- **S13-02:** Full tier performance measurements (draw calls, triangles, tex memory, 4x/6x CPU-throttled SwiftShader p50/p95 proxies) + Lighthouse report.
+- **S13-03:** Complete `README.md` with real renders, honest capabilities, `docs/ASSET-LICENSES.md`, `docs/BACKLOG.md`, `docs/AUTOMATED-CHECKS.md`, `docs/RISK-REGISTER.md`.
+- **S13-04:** Release notes DRAFT (`do NOT publish/tag/deploy`).
 
 ---
 
-## 6. Versioned Schema & Storage Migration Plan
+## 4. Exact CC0 Asset Download Checklist (`assets-src/` Workflow)
 
-- Preserve all 8 `localStorage` keys, dual themes, 4 accents, `.backup-pre-v1`, `.backup-corrupt-*` (max 3), and `tests/fixtures/legacy/*.json` unmodified loading.
-- Add optional validated `render?` settings inside `ProProjectState`:
-  `{ mode: 'technical' | 'shaded' | 'realistic', quality: 'auto' | 'low' | 'medium' | 'high' | 'ultra', exposure, time: { dateISO, minutes, latitude, longitude, preset }, materials, furniture, site, cameraBookmarks }`.
-- Clamp all numeric ranges, default cleanly, integrate `materials`/`furniture`/`site` mutations with `useHistory` (coalesced), keep transient drawers/sliders out of storage, retain `__vdSchema = 1` for additive defaults (Stages 2–3), and bump to `__vdSchema = 2` alongside immutable `vectordesk-pro-project.backup-pre-v2` + updated `docs/ROLLBACK.md` + `legacyFixtures.test.ts` / `legacy-migration.spec.ts` when persisted materials/furniture formats stabilize (Stage 4).
+Download curated CC0 source files into gitignored **`assets-src/`** ahead of **Stage 4** (`scripts/optimize-textures.mjs` builds `<= 10.0 MB` lazy `public/render-pack/` + `docs/ASSET-LICENSES.md`). Until assets exist in `assets-src/`, procedural `CanvasTexture`/`DataTexture` fallbacks run offline cleanly.
 
----
-
-## 7. Unified Test Strategy (Cross-Cutting Across Stages 1–13)
-
-- **Unit (`Vitest`):** NOAA solar position (validated within `1 deg` against published NOAA values across `3+` latitudes/times + polar edge cases returning zero `NaN`s); world-space UV box projection (`tileSizeM` scale constancy + seam continuity); `QualityManager` pure hysteresis decision; `ResourceTracker` disposal accounting; `render` schema validation + `v4.1.4`/`v4.1.5` migrations; furniture AABB wall-snap/collision; `mulberry32` deterministic scatter; construction `ConstructionStep` sequence integrity; `30+` question parser cases; cancellable tween cleanup; tiled `setViewOffset` math; asset manifest Zod/schema check.
-- **Integration (`Vitest + jsdom`):** Theme/accent contrast token checks, settings persistence + undo/redo coalescing, material assignment flows, IndexedDB gallery backup metadata & `QuotaExceededError` handling.
-- **E2E (`Playwright`, Chromium + SwiftShader):** `Technical | Shaded | Realistic` switching; forced `WEBGL_lose_context` loss/recovery; `20`-switch `ResourceTracker` zero-leak probe (`VITE_E2E` build flag only); `0` idle render ticks over `2s` after damping settle; extended `vercel.json` CSP checks (`blob:` captures, MediaRecorder, workers, self-hosted fonts, any WASM decoder); command palette & keyboard-only navigation; `prefers-reduced-motion` emulation; deterministic screenshot regression checks (`360/390/768/1024/1440 × both themes × 2 accents`, `maxDiffPixelRatio ~0.01–0.02`, fixed camera/sun/PRNG).
-- **Performance & Accessibility:** `verify:all` + 88+-state `@axe-core/playwright` (strictly shrinking `tests/a11y-baseline.json`) + `4x/6x` CPU-throttled WebGL telemetry probes (`draw calls`, `triangles`, `texMemoryMB`, `p50`/`p95`) explicitly labeled as headless proxies.
-
----
-
-## 8. 14-Stage Implementation Roadmap, Files & Regression Risks
-
-Each stage lands via its own stacked/target PR with `npm run verify:all`, real before/after screenshots, updated docs (`AAA-PROGRESS`, `AAA-QA-MATRIX`, `BACKLOG`, `ASSET-LICENSES`, `ROLLBACK` / `AAA-DESIGN-SYSTEM` as relevant), manual checklist, and an explicit approval stop.
-
-| Stage         | Deliverables                                                                                                                                                                                                                                                                                                                                                                                                                   | Primary Files                                                                                                                                                                                                                               | Main Regression Risks & Mitigation                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0** _(Now)_ | Plan, ADR, `BACKLOG.md`, baseline screenshots & telemetry probes                                                                                                                                                                                                                                                                                                                                                               | `docs/experience-and-render-plan.md`, `docs/adr/0001-render-architecture.md`, `docs/BACKLOG.md`, `docs/AAA-{EXPERIENCE-AND-REALISM-BRIEF,PROGRESS,QA-MATRIX}.md`                                                                            | Docs-only PR; `0` app code changes.                                                                                                                                               |
-| **1**         | Design System tokens + `ui/` primitives (`Button`, `NumericInput` w/ feet-inches & visible validation, `Modal`, `Drawer`/`BottomSheet`, `CommandPalette`, etc.), self-hosted `@fontsource/*`, strip Google Fonts from `index.html` & `vercel.json`, fix `HeroProjectionStage` `paper` contrast & `Dashboard` mixed dark cards, reduce `tests/a11y-baseline.json`                                                               | `docs/AAA-DESIGN-SYSTEM.md`, `package.json`, `index.html`, `vercel.json`, `src/index.css`, `src/components/ui/*`, `src/components/{HeroProjectionStage,Dashboard}.tsx`, `tests/unit/securityHeaders.test.ts`, `tests/a11y-baseline.json`    | **Risk:** Landing `+ >10%` or CSP font failure. **Mitigation:** Subset Latin weights only, verify `<= 112.7 kB` gz, run `smoke.spec.ts` CSP check & Axe shrink assert.            |
-| **2**         | Unified Pro Workstation shell (`ProWorkspace` top bar, saved pill, undo/redo, preview export dialog, left drafting palette reservation, centered `Technical / Shaded / Realistic` switch, right Inspector/Layers/Materials panel, bottom status bar), `ProDashboard` KPI wrapping & balanced grid, settings panel, shortcut sheet (`?`), formula tooltips, fix `IS 962 CAD` / `IS 732 / NBC` labels                            | `src/components/pro/{ProWorkspace,ProDashboard,ElevationSectionStudio,MepOverlayStudio,SitePlanFarStudio,BoqScheduleStudio}.tsx`, `src/components/ShortcutsModal.tsx`, `src/types/pro.ts`, `tests/e2e/floor-site-boq.spec.ts`               | **Risk:** `390px` horizontal overflow or Playwright selector breakage. **Mitigation:** Test `390/768/1440` layouts + preserve semantic roles/labels.                              |
-| **3**         | `src/render/core/`, `lighting/`, `post/`, `RenderHost` + fixed `RenderLoop` (`0` idle frames post-drag!) + `QualityManager` + `ResourceTracker` (`GTAOPass` dispose wrapper) + `ContextLoss`, migrate `FloorPlan3DCanvas` & `Viewport3D`, working `Shaded` & procedural `Realistic` modes, `VITE_E2E` probe                                                                                                                    | `src/render/{core,lighting,post}/*`, `src/utils/threeLifecycle.ts`, `src/components/pro/FloorPlan3DCanvas.tsx`, `src/components/Viewport3D.tsx`, `vite.config.ts`, `tests/unit/renderLifecycle.test.ts`                                     | **Risk:** Context loss crash, r160 `GTAOPass` leaks, Landing bloat. **Mitigation:** Force `WEBGL_lose_context` E2E test, 20-switch zero-leak test, `manualChunks` isolation.      |
-| **4**         | `scripts/optimize-textures.mjs`, lazy `render-pack` (`<= 3 MB` materials initially), `WorldSpaceUV`, 14 PBR presets + offline procedural fallbacks, MaterialPicker UI + `useHistory` persistence + `__vdSchema` v2 migration & `.backup-pre-v2` + `docs/ASSET-LICENSES.md` + `docs/ROLLBACK.md`                                                                                                                                | `scripts/optimize-textures.mjs`, `public/render-pack/*`, `src/render/{materials,assets}/*`, `src/utils/storage.ts`, `docs/ROLLBACK.md`, `docs/ASSET-LICENSES.md`, `tests/unit/legacyFixtures.test.ts`, `tests/e2e/legacy-migration.spec.ts` | **Risk:** UV seams on wall piers/lintels or broken legacy upgrades. **Mitigation:** Pure UV seam tests + full `v4.1.4`/`v4.1.5`/`03aa5a2` fixture regression tests.               |
-| **5**         | Exterior Realism: NOAA solar engine, Dawn..Night presets & night emissives, terrain/boundary/gate/road/driveway, neighbour massing, `InstancedMesh` trees (`mulberry32`), roof types, chajjas, balconies & camera presets                                                                                                                                                                                                      | `src/render/scenes/{siteScene,buildingScene}.ts`, `src/render/lighting/solar.ts`, `tests/unit/solarRig.test.ts`                                                                                                                             | **Risk:** Draw-call spike or shadow acne. **Mitigation:** Merged static exteriors + instanced trees (`<= 250` calls High), fitted shadow frustum + bias tests.                    |
-| **6**         | Interior Realism: room finishes (floor/wall/ceiling/skirting), recessed real door/window frames from `buildWall3DSegments`, GLTF/procedural furniture catalog (`<= 3.5 MB`), wall-snap/AABB collision helpers, clamped lights (`<= 4`), first-person walkthrough (WASD + pointer lock/Esc + capsule wall collision + keyboard stepper)                                                                                         | `src/render/scenes/interiorScene.ts`, `src/render/assets/gltfCatalog.ts`, `tests/unit/furniturePlacement.test.ts`                                                                                                                           | **Risk:** Furniture clipping walls or frame drop from indoor point lights. **Mitigation:** Room inner clearance asserts + shadowless capped point lights.                         |
-| **7**         | Other Pro Modules: Staircase PBR/railings/shadows, Column Grid 3D RCC + X-ray rebar & stirrups matching schedule, MEP 3D translucent-safe runs, Site Plan 3D setback volume + shadow + drawn rooms on 2D SVG, Rendered Elevations & Stencil-Capped Hatched Sections (line defaults untouched)                                                                                                                                  | `src/render/scenes/proModules3d.ts`, `src/components/pro/{Staircase3DCanvas,ColumnGridStudio,MepOverlayStudio,SitePlanFarStudio,ElevationSectionStudio}.tsx`                                                                                | **Risk:** Rebar schedule mismatch or transparent sorting flicker. **Mitigation:** Unit-test rebar counts vs `ColumnGridStudio` math + explicit depth/renderOrder E2E screenshots. |
-| **8**         | B.Tech & Planning: Studio rig (`Technical Clay`, `Brushed Metal`, `Acrylic`, `Blueprint`), `Line2` crisp edges, stencil-capped section cut w/ keyboard plane handle, glowing HP/VP/PP panes, shared-renderer `ViewCanvas2D` consolidation, `PlanometricStudio` 3D textured rooms, shaded 2D orthographic option, data-driven `ConstructionStep` engine, `"What I Understood"` parser card (`30+` tests), practice/mock-test UI | `src/render/scenes/{solidsScene,planometricScene}.ts`, `src/components/{Viewport3D,ViewCanvas2D,PlanometricStudio,QuestionSolverModal,TheoryModal,QuizModal}.tsx`, `tests/unit/questionParser.test.ts`                                      | **Risk:** Breaking A3 DXF/SVG golden outputs or keyboard solvability. **Mitigation:** Keep `exportDrawingSheet.ts` vector path intact + keyboard-only E2E exam solve test.        |
-| **9**         | Render Panel & Photo Mode: `TiledCapture` (`setViewOffset` <= `4096` / `maxTextureSize`, `<= 64 MP`), alpha PNG, `TurntableRecorder` (`MediaRecorder` feature detect + crisp fallback), IndexedDB `gallery` + quota meter, **Stage 9 isolated `three-gpu-pathtracer@0.0.20` evaluation** (`Ultra` toggle or documented skip in `docs/render-architecture.md`)                                                                  | `src/render/export/*`, `src/render/post/PathTracerHost.ts`, `src/components/ExportModal.tsx`, `tests/e2e/smoke.spec.ts`                                                                                                                     | **Risk:** `4x` OOM, tone mismatch vs live canvas, CSP `blob:`/WASM violation. **Mitigation:** Parity test vs live canvas, CSP E2E test, GPU buffer cleanup check.                 |
-| **10**        | Drawing & Sheet Graphics: fix `OrthographicSheet` `QUADRANT 1/2` vs `X₁` overlap & `TitleBlock` mobile clipping, reusable SVG hatches + matching DXF where safe, A3/A4 editable blocks, first/third-angle symbol, north arrow, scale bar, **true-scale print test (`1 m = 10 mm @ 1:100`)**                                                                                                                                    | `src/components/{OrthographicSheet,TitleBlock}.tsx`, `src/utils/{exportDrawingSheet,proExport}.ts`, `tests/e2e/export-validation.spec.ts`                                                                                                   | **Risk:** Unintended golden snapshot drift. **Mitigation:** Validate every DXF with `dxf-parser` + SVG `DOMParser` + document any intentional golden update.                      |
-| **11**        | Brand, Landing & SEO: **3 original SVG logo concepts** for user choice, real app renders & optimized capture clips on Landing, OG/Twitter preview image, JSON-LD, `sitemap.xml`/`robots.txt`, guided tour, curated examples                                                                                                                                                                                                    | `src/components/{LandingPage,BrandLogo}.tsx`, `index.html`, `public/{og-preview.png,sitemap.xml,robots.txt}`, `src/data/exampleProjects.ts`                                                                                                 | **Risk:** Landing payload exceeding `<= +10%` (`112.7 kB` gz). **Mitigation:** Poster stills + intersect-gated video load + Lighthouse report (`desktop+mobile`).                 |
-| **12**        | Mobile & Empty/Error States: Pointer Events + pinch/two-finger pan + touch walkthrough joystick, mobile `2D/3D` tabs, BottomSheet Inspector (`>= 44 px` targets), `360 px` zero-overflow check, empty/error SVG illustrations, **`tests/a11y-baseline.json` -> `0` items**                                                                                                                                                     | `src/components/ui/BottomSheet.tsx`, responsive passes across all views, `tests/a11y-baseline.json`                                                                                                                                         | **Risk:** Touch regression on desktop orbit or leftover Axe items. **Mitigation:** `360×844` & `390×844` touch Playwright checks + strict `0`-exception Axe pass.                 |
-| **13**        | Final QA & Release Docs: full `verify:all`, `360/390/768/1024/1440` screenshot sweep, per-tier CPU-throttled proxy measurements, Lighthouse, updated `README` w/ real renders, `docs/ASSET-LICENSES.md`, `docs/BACKLOG.md`, release notes draft                                                                                                                                                                                | `README.md`, `docs/{AAA-PROGRESS,AAA-QA-MATRIX,ASSET-LICENSES,BACKLOG,AUTOMATED-CHECKS,render-architecture}.md`                                                                                                                             | **Risk:** Unverified claims. **Mitigation:** Report only real tool output; list hardware checks under "needs a human".                                                            |
-
----
-
-## 9. Exact CC0 Asset Download Checklist (`assets-src/` Workflow)
-
-Since this planning stage runs without populating raw external archives into the repo, place manually verified CC0 downloads in **`assets-src/`** (gitignored working folder) ahead of **Stage 4**, where `scripts/optimize-textures.mjs` resizes (`<= 1024 px`), builds WebP/PNG + GLTF/GLB optimized subsets into lazy `public/render-pack/` (`<= 10.0 MB`), and records checksums/sizes into `docs/ASSET-LICENSES.md`. Until then, **Stage 3/4 procedural `CanvasTexture` generators run cleanly offline with zero downloaded files**.
-
-### A. Environment HDRI (`Poly Haven` — License: [`https://polyhaven.com/license`](https://polyhaven.com/license), `CC0 1.0`)
-
-- `assets-src/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr` (~`1.5 MB` source -> compressed `<= 1.0 MB` EXR/HDR or prefiltered cube for exteriors):
-  - Page: [`https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky`](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)
-  - File: [`https://dl.polyhaven.com/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr`](https://dl.polyhaven.com/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr)
-- _(B.Tech & interior reflections use procedural `THREE.RoomEnvironment` at zero download cost, optionally tested against `studio_small_09` [`https://polyhaven.com/a/studio_small_09`](https://polyhaven.com/a/studio_small_09) in Stage 8 if still within the 1 MB HDRI budget.)_
-
-### B. 11 Core PBR Materials (`ambientCG` — License: [`https://docs.ambientcg.com/`](https://docs.ambientcg.com/), `CC0 1.0`, Download `1K-JPG` ZIPs -> `assets-src/textures/`)
-
-| Target Material ID             | ambientCG Asset ID                          | Verified Asset Page                                                          | Direct `1K-JPG` Download                                    | Target Subfolder in `assets-src/textures/` |
-| ------------------------------ | ------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------ |
-| `brick`                        | `Bricks059`                                 | [`ambientcg.com/a/Bricks059`](https://ambientcg.com/a/Bricks059)             | `https://ambientcg.com/get?file=Bricks059_1K-JPG.zip`       | `assets-src/textures/brick/`               |
-| `rcc_concrete`                 | `Concrete034`                               | [`ambientcg.com/a/Concrete034`](https://ambientcg.com/a/Concrete034)         | `https://ambientcg.com/get?file=Concrete034_1K-JPG.zip`     | `assets-src/textures/rcc_concrete/`        |
-| `plaster`                      | `Plaster003` (or `Plaster001`)              | [`ambientcg.com/a/Plaster003`](https://ambientcg.com/a/Plaster003)           | `https://ambientcg.com/get?file=Plaster003_1K-JPG.zip`      | `assets-src/textures/plaster/`             |
-| `floor_tile`                   | `Tiles074`                                  | [`ambientcg.com/a/Tiles074`](https://ambientcg.com/a/Tiles074)               | `https://ambientcg.com/get?file=Tiles074_1K-JPG.zip`        | `assets-src/textures/floor_tile/`          |
-| `timber_floor` & `timber_door` | `WoodFloor041` (+ `oak_veneer_01` optional) | [`ambientcg.com/a/WoodFloor041`](https://ambientcg.com/a/WoodFloor041)       | `https://ambientcg.com/get?file=WoodFloor041_1K-JPG.zip`    | `assets-src/textures/timber/`              |
-| `marble_granite`               | `Marble012` / `Marble006`                   | [`ambientcg.com/a/Marble012`](https://ambientcg.com/a/Marble012)             | `https://ambientcg.com/get?file=Marble012_1K-JPG.zip`       | `assets-src/textures/marble_granite/`      |
-| `roof_tile`                    | `RoofingTiles010` / `RoofingTiles002`       | [`ambientcg.com/a/RoofingTiles010`](https://ambientcg.com/a/RoofingTiles010) | `https://ambientcg.com/get?file=RoofingTiles010_1K-JPG.zip` | `assets-src/textures/roof_tile/`           |
-| `grass`                        | `Grass004`                                  | [`ambientcg.com/a/Grass004`](https://ambientcg.com/a/Grass004)               | `https://ambientcg.com/get?file=Grass004_1K-JPG.zip`        | `assets-src/textures/grass/`               |
-| `asphalt`                      | `Asphalt023` / `Asphalt012`                 | [`ambientcg.com/a/Asphalt023`](https://ambientcg.com/a/Asphalt023)           | `https://ambientcg.com/get?file=Asphalt023_1K-JPG.zip`      | `assets-src/textures/asphalt/`             |
-| `brushed_steel`                | `Metal049A` / `Metal032`                    | [`ambientcg.com/view?id=Metal049A`](https://ambientcg.com/view?id=Metal049A) | `https://ambientcg.com/get?file=Metal049A_1K-JPG.zip`       | `assets-src/textures/brushed_steel/`       |
-| `fabric`                       | `Fabric030`                                 | [`ambientcg.com/a/Fabric030`](https://ambientcg.com/a/Fabric030)             | `https://ambientcg.com/get?file=Fabric030_1K-JPG.zip`       | `assets-src/textures/fabric/`              |
-
-### C. 3D Furniture & Tree Kits (`CC0 1.0` -> `assets-src/models/`)
-
-- **Kenney Furniture Kit** ([`https://kenney.nl/assets/furniture-kit`](https://kenney.nl/assets/furniture-kit), `CC0 1.0`) -> `assets-src/models/kenney-furniture/`: extract `10–15` `.glb` items (`bedDouble`, `bedSingle`, `loungeSofa`, `coffeeTable`, `tableCloth`/`diningTable`, `chair`, `kitchenCabinet`, `kitchenStove`, `kitchenSink`, `toiletSquare`, `bathroomSink`, `cabinet`/`wardrobe`, `desk`).
-- **Quaternius Ultimate Nature Pack** ([`https://quaternius.com/packs/ultimatenature.html`](https://quaternius.com/packs/ultimatenature.html), `CC0 1.0`) -> `assets-src/models/quaternius-nature/`: extract `3` `.glb`/`.gltf` foliage assets (`CommonTree_1`, `PineTree_1`, `Bush_1`) for `InstancedMesh` site planting.
-- _(Optional supplement: Quaternius Ultimate Home Interior [`https://quaternius.com/packs/ultimatehomeinterior.html`](https://quaternius.com/packs/ultimatehomeinterior.html), `CC0 1.0`, for shop shelves/TV unit if budget allows under `<= 3.5 MB`.)_
-
-### D. Self-Hosted Fonts (`npm`, `SIL OFL 1.1` — Stage 1)
-
-`@fontsource/plus-jakarta-sans`, `@fontsource/inter`, `@fontsource/jetbrains-mono` (`npm install`, no manual download needed).
-
-### E. Procedural-Only (Zero Downloads Needed)
-
-1. `glass` & `aluminium` mullions (`MeshPhysicalMaterial` / anodized metal shader).
-2. `Fe500` rebar + stirrups + `MEP` color-coded conduits/pipes/ducts.
-3. Academic `Technical Clay`, `Transparent Acrylic`, `Blueprint`, stencil section hatch overlay, glowing projector dashed lines.
-4. Procedural `CanvasTexture`/`DataTexture` offline fallbacks for all 14 material presets.
-
-### F. Sub-Budget Summary (`<= 10.0 MB` Strict Lazy Cap)
-
-| Category                                                                  | Sub-Budget       | Estimated Compressed Output                           |
-| ------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------- |
-| Materials (11 ambientCG compressed WebP/PNG + procedural glass/aluminium) | `<= 3.0 MB`      | `~2.6 MB` (`512 px`/`1K` quantized maps)              |
-| Exterior HDRI + 3 instanced tree GLBs + road/grass                        | `<= 2.5 MB`      | `~1.6 MB` (`~1.0 MB` compressed HDRI + `0.6 MB` GLBs) |
-| Interior furniture & fixtures (12–15 GLBs)                                | `<= 3.5 MB`      | `~1.8 MB`                                             |
-| **Total Lazy Render Pack (`render-pack`)**                                | **`<= 10.0 MB`** | **`~6.0 MB` (`4.0 MB` headroom)**                     |
+1. **Environment HDRI (`Poly Haven` — License: [`https://polyhaven.com/license`](https://polyhaven.com/license), `CC0 1.0`) -> `assets-src/hdri/`:**
+   - `kloofendal_48d_partly_cloudy_puresky_1k.hdr`: [`polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky`](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) · [`direct 1K HDR`](https://dl.polyhaven.com/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr)
+2. **11 Core PBR Sets (`ambientCG` — License: [`https://docs.ambientcg.com/`](https://docs.ambientcg.com/), `CC0 1.0`, `1K-JPG` ZIPs -> `assets-src/textures/<id>/`):**
+   - `brick`: [`Bricks059`](https://ambientcg.com/a/Bricks059) (`Bricks059_1K-JPG.zip`)
+   - `rcc_concrete`: [`Concrete034`](https://ambientcg.com/a/Concrete034) (`Concrete034_1K-JPG.zip`)
+   - `plaster`: [`Plaster003`](https://ambientcg.com/a/Plaster003) (`Plaster003_1K-JPG.zip`)
+   - `floor_tile`: [`Tiles074`](https://ambientcg.com/a/Tiles074) (`Tiles074_1K-JPG.zip`)
+   - `timber`: [`WoodFloor041`](https://ambientcg.com/a/WoodFloor041) (`WoodFloor041_1K-JPG.zip`)
+   - `marble_granite`: [`Marble012`](https://ambientcg.com/a/Marble012) (`Marble012_1K-JPG.zip`)
+   - `roof_tile`: [`RoofingTiles010`](https://ambientcg.com/a/RoofingTiles010) (`RoofingTiles010_1K-JPG.zip`)
+   - `grass`: [`Grass004`](https://ambientcg.com/a/Grass004) (`Grass004_1K-JPG.zip`)
+   - `asphalt`: [`Asphalt023`](https://ambientcg.com/a/Asphalt023) (`Asphalt023_1K-JPG.zip`)
+   - `brushed_steel`: [`Metal049A`](https://ambientcg.com/view?id=Metal049A) (`Metal049A_1K-JPG.zip`)
+   - `fabric`: [`Fabric030`](https://ambientcg.com/a/Fabric030) (`Fabric030_1K-JPG.zip`)
+3. **3D Furniture & Tree Kits (`CC0 1.0` -> `assets-src/models/`):**
+   - **Kenney Furniture Kit:** [`https://kenney.nl/assets/furniture-kit`](https://kenney.nl/assets/furniture-kit) -> extract `10–15` `.glb` props into `assets-src/models/kenney-furniture/`.
+   - **Quaternius Ultimate Nature Pack:** [`https://quaternius.com/packs/ultimatenature.html`](https://quaternius.com/packs/ultimatenature.html) -> extract `3` tree/bush models into `assets-src/models/quaternius-nature/`.
+4. **Procedural-Only (No downloads needed):** `glass`, `aluminium`, `Fe500` rebar & stirrups, `MEP` pipes/ducts, B.Tech `Technical Clay`/`Acrylic`/`Blueprint` + offline procedural PBR maps.
+5. **Self-Hosted Fonts (`npm`, `SIL OFL 1.1` — Stage 1):** `@fontsource-variable/inter` + `@fontsource/jetbrains-mono` (`<= 60 kB` Latin `.woff2` ceiling).

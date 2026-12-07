@@ -1,82 +1,60 @@
 # ADR-0001: Shared Three.js WebGL2 Render Architecture (`src/render/`)
 
-**Status:** Proposed (Stage 0 Plan — awaiting user approval)  
+**Status:** Proposed (Stage 0 Plan v1.1 — awaiting user approval)  
 **Date:** 2026-12-07  
 **Branch:** `phase-cd-experience` (`main@59f304c`)  
 **Target Stack:** React `^18.3.1`, TypeScript `^5.3.3`, Vite `^5.1.4`, Three.js `^0.160.0` (verified `REVISION: '160'`)
 
 ---
 
-## 1. Context & Verified Technical Constraints
+## 1. Context & Measured Technical Constraints (`main@59f304c`)
 
-VectorDesk currently mounts multiple standalone Three.js scenes directly inside React components (`Viewport3D.tsx`, `ViewCanvas2D.tsx`, `FloorPlan3DCanvas.tsx`, `Staircase3DCanvas.tsx`), each creating its own `WebGLRenderer`, lights, `ResizeObserver`, and `dispose()` cleanup:
+Real telemetry and inspection of installed `three@0.160.0` revealed five concrete architectural constraints:
 
-- **Context duplication & rebuild churn:** Editing a room in `FloorPlan3DCanvas.tsx:38-183` or staircase parameter in `Staircase3DCanvas.tsx:50-340` unmounts and reconstructs an entire `WebGLRenderer` context instead of updating scene geometry inside a persistent `RenderHost`. Mounting Academic `Viewport3D` alongside `OrthographicSheet` (`4 × ViewCanvas2D`) simultaneously opens **5 concurrent `webgl2` contexts**.
-- **Un-merged baseline draw calls:** Even with flat boxes, Pro `2BHK` creates individual `BoxGeometry` + `Mesh` instances per wall segment/opening span (`120` draw calls for `1,428` triangles on baseline measurement).
-- **Missing tone mapping & IBL in Pro scenes:** `FloorPlan3DCanvas` and `Staircase3DCanvas` omit `toneMapping`, `outputColorSpace` normalization, and `PMREMGenerator` environment lighting (`RoomEnvironment`), while `Blueprint` dark walls (`0x27272a`) blend into the slab (`0x1e293b`).
-- **Installed Three.js r160 API verification (`node_modules/three`):**
-  - `THREE.ACESFilmicToneMapping` (`4`), `THREE.AgXToneMapping` (`6`), `THREE.SRGBColorSpace` (`'srgb'`), `THREE.NoColorSpace` (`''`) are present.
-  - `three/examples/jsm/` includes `RoomEnvironment`, `Sky`, `CSM`, `Line2`/`LineMaterial`, `BufferGeometryUtils.mergeGeometries`, `PointerLockControls`, `EffectComposer`, `RenderPass`, `GTAOPass`, `SSAOPass`, `SAOPass`, `UnrealBloomPass`, `SMAAPass`, and `OutputPass` (supports `AgXToneMapping` and `ACESFilmicToneMapping`).
-  - **Two upstream r160 `GTAOPass.js` defects identified by direct source inspection:**
-    1. `GTAOPass.js:64` assigns `this.gtaoMaterial.definesPERSPECTIVE_CAMERA = ...` (missing `.` in `defines.PERSPECTIVE_CAMERA`), silently leaving `PERSPECTIVE_CAMERA` undefined unless corrected on instantiation.
-    2. `GTAOPass.js:150-163` `dispose()` omits `this.gtaoMaterial.dispose()`, `this.blendMaterial.dispose()`, and internally created `this.depthTexture?.dispose()`.
-  - **External ecosystem compatibility with `three@0.160.0` + `react@^18.3.1`:**
-    - Latest `pmndrs/postprocessing@6.39.6` requires `three >= 0.168.0` (only legacy `6.36.0` supports `0.157.0..0.167.x`).
-    - Latest `three-gpu-pathtracer@0.0.30` requires `three >= 0.187.0` and `react ^19.0.0`; only legacy `0.0.20` (`MIT`) supports `three >= 0.151.0` alongside `three-mesh-bvh >= 0.7.0` and `xatlas-web ^0.1.0`.
-
----
-
-## 2. Architecture Decision
-
-### Decision 1 — Consolidated `src/render/` Layer Owned via `RenderHost`
-
-Centralize renderer lifecycle, demand-based scheduling, color management, resource tracking, quality scaling, and context recovery in `src/render/`:
-
-- **`core/`:**
-  - `RenderHost`: owns `THREE.WebGLRenderer` + canvas binding, keeps renderer alive across project edits (`scene` swaps without recreating WebGL context), and consolidates `ViewCanvas2D` offscreen captures.
-  - `RenderLoop`: built on `createOnDemandLoop` (`threeLifecycle.ts`) with world-unit-aware damping convergence checks (`distanceToSquared` scaled appropriately for millimeter Pro scenes vs centimeter Academic scenes), `IntersectionObserver`, `visibilitychange`, zero idle rAF ticks, and instant snap under `prefers-reduced-motion`.
-  - `QualityManager`: probes WebGL2 capability, `maxTextureSize`, `hardwareConcurrency`, `deviceMemory`, and `(pointer: coarse)` mobile hint; runs pure tier transition `(samples, currentTier) -> nextTier` (auto-downgrade when 90-frame p95 exceeds `24 ms`, manual override persisted).
-  - `ResourceTracker`: tracks every `BufferGeometry`, `Material`, `Texture`, `WebGLRenderTarget`, `EffectComposer`, `PMREMGenerator`, and JSM pass — including an explicit wrapper disposing `GTAOPass`'s leaked `gtaoMaterial`, `blendMaterial`, and `depthTexture`. Dev/E2E introspection (`renderer.info.memory/render` + tracker counts) exposed **only** under `import.meta.env.VITE_E2E === 'true'`.
-  - `ContextLoss`: intercepts `webglcontextlost` (`preventDefault()`) / `webglcontextrestored` with clean user notice and deterministic rebuild from project state.
-  - `ColorManagement`: enforces `outputColorSpace = SRGBColorSpace`, linear `NoColorSpace` on data maps (normal, roughness, metalness, AO), `SRGBColorSpace` on color/emissive maps, and single-pass `OutputPass` tone mapping (`ACESFilmicToneMapping` default; `AgXToneMapping` option evaluated alongside UI contrast).
-
-### Decision 2 — Built-in `three/examples/jsm` Post-Processing Stack
-
-- **Choice:** Use built-in `three/examples/jsm/postprocessing/` (`EffectComposer` with `HalfFloatType` target, `RenderPass`, patched r160 `GTAOPass` or `SSAOPass`, HDR-thresholded `UnrealBloomPass` `>= 1.05`, `SMAAPass`, `OutputPass`) rather than adding external `postprocessing` or silently upgrading `three`.
-- **Rationale:** Zero external npm dependency, `MIT` license alignment, zero CSP/worker impact, and verified support for `AgX` & `ACESFilmic` inside r160 `OutputPass`.
-- **Low-tier bypass:** `Low` renders directly to the screen framebuffer (zero composer overhead) and preserves crisp `Technical` line mode completely untouched by AO/Bloom.
-
-### Decision 3 — Asset Pipeline, Procedural Fallbacks & Chunk Splitting
-
-- **No runtime hotlinking / offline guarantee:** Procedural `CanvasTexture` + `DataTexture` generators (`materials/procedural.ts`) synthesize albedo, roughness, and normal detail for all 14 core surface types so `Realistic` renders cleanly with **zero downloaded files**.
-- **Texture compression (`scripts/optimize-textures.mjs`):** Author WebP (`albedo`/`emissive`, compact `<= 1024 px` + `512 px` Low cap) and lossless PNG (`NoColorSpace` normal/roughness/AO) plus validated `manifest.json` (`{ id, files, tileSizeM, colorSpace, bytes, hash, license }`). Avoid runtime Basis/KTX2 WASM decoders unless self-hosted transcoders prove faster loading under strict `vercel.json` CSP cleanly inside Stage 4.
-- **Lazy bundle separation:** Isolate `vendor-three`, `render-core` (`Technical` + `Shaded` baseline), and `render-pack` (dynamic `import()` loaded only on first `Shaded`/`Realistic` opt-in) via `vite.config.ts` `manualChunks` so the Landing payload grows by at most `+10%`.
-- **Determinism:** Use seeded PRNG (`mulberry32`) for foliage scatter, surface noise seeds, and layout variation so automated screenshot regression tests remain deterministic.
-
-### Decision 4 — Stage 9 Opt-In Path-Tracing Evaluation Gate
-
-- **Do NOT install `three-gpu-pathtracer` in Stages 0–8.**
-- **Stage 9 Spike:** Evaluate `three-gpu-pathtracer@0.0.20` (`MIT`) in an isolated desktop-only lazy chunk behind an opt-in toggle (`Ultra` mode), testing WebGL2 float targets, BVH build memory, `xatlas-web` WASM CSP behavior (`'wasm-unsafe-eval'`), cancel/abort, and zero-leak cleanup.
-- **Fallback if unviable:** Document exact blockers in `docs/render-architecture.md` and skip path tracing cleanly rather than upgrading `three` unexpectedly or shipping unstable experimental GPU code. `"Ultra"` UI copy must honestly match what is actually implemented.
-
-### Decision 5 — Optional Schema Evolution (`__vdSchema`)
-
-- Add optional `render?: { mode, quality, exposure, time, materials, furniture, site, cameraBookmarks }` inside `ProProjectState`, clamped and defaulted on read (`mode: 'technical'`, `quality: 'auto'`) so all `tests/fixtures/legacy/*.json` payloads upgrade seamlessly.
-- Preserve `__vdSchema = 1` while `render` properties remain purely additive/optional; increment to `__vdSchema = 2` alongside immutable `vectordesk-pro-project.backup-pre-v2` safeguards and updated `docs/ROLLBACK.md` only if/when incompatible storage shapes arrive.
+1. **Multi-Context Explosion (`S-3`):** Mounting Academic `Viewport3D` alongside `OrthographicSheet` (`4 × ViewCanvas2D`) opens **5 concurrent `webgl2` contexts** (`1` main + `4` sheet canvases). Editing parameters in `FloorPlan3DCanvas.tsx` or `Staircase3DCanvas.tsx` destroys and reallocates an entire `WebGLRenderer` context instead of reusing a persistent host (`478 -> 976` cumulative WebGL buffers across preset switches).
+2. **Un-merged Baseline Geometry (`S-5`):** Pro `FloorPlan3DCanvas.tsx:138-149` instantiates separate `BoxGeometry` + `Mesh` objects per wall segment/opening span, producing **`120–125` draw calls per frame** for only `1,428–1,488` triangles — already breaking the `<= 80` Low-tier draw-call ceiling before adding realism.
+3. **Millimetre Camera Coordinates & Damping Tail (`S-4`, `S-7`, `A12`):** Existing Pro 3D canvases work directly in millimetres (`camera ~ 10,000 mm`) while `threeLifecycle.ts:135-137` uses a fixed world-space convergence check (`prevCamPos.distanceToSquared(camera.position) > 1e-7`). Because `OrbitControls` exponential damping tails exceed `1e-7 mm²` for seconds after drag release, every tested scene (`Academic`, `Floor Plan`, `Staircase`) recorded **`23–50` idle render frames over `2s` even `4.5s` after mouseup**.
+4. **Installed Three r160 Upstream APIs & `GTAOPass.js` Bugs (`S-6`):**
+   - Verified present in `node_modules/three`: `ACESFilmicToneMapping` (`4`), `AgXToneMapping` (`6`), `SRGBColorSpace`, `NoColorSpace`, `RoomEnvironment`, `Sky`, `CSM`, `Line2`/`LineMaterial`, `BufferGeometryUtils.mergeGeometries`, `PointerLockControls`, `EffectComposer`, `RenderPass`, `GTAOPass`, `SSAOPass`, `SAOPass`, `UnrealBloomPass`, `SMAAPass`, and `OutputPass`.
+   - **Verified `three@0.160.0/examples/jsm/postprocessing/GTAOPass.js` bugs:**
+     - Line `64`: typo `this.gtaoMaterial.definesPERSPECTIVE_CAMERA = ...` leaves `PERSPECTIVE_CAMERA` unset.
+     - Lines `150–163`: `dispose()` omits `this.gtaoMaterial.dispose()`, `this.blendMaterial.dispose()`, and internally created `this.depthTexture?.dispose()`.
+5. **External Library Compatibility (`A4`, `A13`):**
+   - `three-gpu-pathtracer@0.0.30` requires `three >= 0.187.0` and `react ^19.0.0`, incompatible with VectorDesk's `three@^0.160.0` + `react@^18.3.1`.
+   - `pmndrs/postprocessing@6.39.6` requires `three >= 0.168.0`.
 
 ---
 
-## 3. Alternatives Considered & Trade-offs
+## 2. Architecture Decisions (Amended by v1.1 `A1`–`A17`)
 
-| Option                                                                                              | Pros                                                         | Cons                                                                                                       | Decision                                                  |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Upgrade `three` to `0.17x+` + latest `pmndrs/postprocessing` + `three-gpu-pathtracer@0.0.30`        | Newer built-in pathtracer/GTAO fixes                         | Breaks `react@^18.3.1` peer constraint (`pathtracer@0.0.30` wants React 19), widens bundle/regression risk | **Rejected** without explicit upgrade ADR & user sign-off |
-| `three@0.160.0` JSM `EffectComposer` + patched `GTAOPass` wrapper + isolated Stage 9 evaluation     | Zero new runtime dependencies, `MIT` clean, tiny CSP surface | Requires 5-line r160 `GTAOPass` define & disposal wrapper                                                  | **Adopted**                                               |
-| Single `WebGLRenderer` per React component (`Viewport3D`, `ViewCanvas2D`, `FloorPlan`, `Staircase`) | Simpler local React `useEffect`                              | Exhausts browser WebGL context caps (`5+` concurrent), destroys GPU buffers on minor state edits           | **Replaced** by `RenderHost` in Stages 3 & 8              |
+### Decision 1 — Single Shared Renderer (`RenderHost`) & Scene-Boundary Metre Conversion (`S-3`, `S-4`, `S-7`, `A12`)
 
----
+- **Shared `RenderHost` (`src/render/core/RenderHost.ts`):** Owns a persistent `THREE.WebGLRenderer`, handles `webglcontextlost`/`webglcontextrestored` (`ContextLoss.ts`), and migrates `FloorPlan3DCanvas`, `Staircase3DCanvas`, and `Viewport3D`.
+- **Consolidate Academic 5-Context Sheet (`S-3`):** Replace the `4` separate `WebGLRenderer` instances in `ViewCanvas2D.tsx` with a single shared renderer using **`renderer.setViewport` / `renderer.setScissor`** (or blitted offscreen captures onto `2D` canvases from one shared offscreen renderer), capping concurrent `webgl2` contexts in `#/studio` at **`<= 2`** (ideally `1` when single-host captured) — verified under forced `WEBGL_lose_context`.
+- **Strict Unit Boundary (`A12` / `S-7`):** Keep all CAD/project state (`rooms`, `buildingLevels`, `columnGrid`, `staircase`, `sitePlot`, `mepNodes`, metrics, DXF/SVG exporters, legacy fixtures) cleanly in **millimetres (`mm`)**. Convert **once at the `src/render/scenes/` boundary (`MM_TO_M = 0.001`)** so camera `near`/`far` (e.g. `0.1 m`–`500 m`), shadow frustums, `shadow.bias`/`normalBias`, `tileSizeM`, and OrbitControls scale cleanly in real **metres**. Add unit tests verifying pure conversion math.
+- **Scale-Independent `RenderLoop` (`S-4`):** Replace hardcoded `1e-7` world-distance check with normalized angular + metre-scaled convergence threshold and damped-tail termination. **Acceptance Gate:** `0` rendered frames in the `1 s` window after the last control change + damping settle across all scenes.
+- **Static Mesh Merging (`S-5`):** Merge static wall, slab, and opening frame spans per material via `BufferGeometryUtils.mergeGeometries` inside `buildingScene.ts` while preserving picking metadata for interactive highlights cleanly via material groups/overlay highlights. **Gate:** `Floor Plan <= 80` draw calls on `Low` tier before any new PBR materials.
 
-## 4. Verification & Reversibility
+### Decision 2 — Tone Mapping, Composer AA, Wrapped GTAO & Strict Bloom (`S-6`, `A7`, `A8`, `A9`, `A15`)
 
-- Every incremental stage migrating off legacy component renderers passes `npm run verify:all`, WebGL `WEBGL_lose_context` recovery tests, 20-switch `ResourceTracker` baseline return assertions (`VITE_E2E` only), zero-idle-rAF assertions, and perceptual visual checks.
-- Reversible cleanly per stage via additive `Technical | Shaded | Realistic` routing (`Technical` remains unaltered default throughout).
+- **Tone Mapping (`A7`):** `ACESFilmicToneMapping` (`exposure = 1.0`, clamped `[0.25, 2.5]`) is the default. Evaluate `AgXToneMapping` (`6`) only after capturing a **side-by-side comparison** in Stage 3; apply tone mapping once in `OutputPass` (or direct renderer on `Low`).
+- **Anti-Aliasing (`A8`):** Enable **`SMAAPass`** inside `EffectComposer` on `Medium`/`High` (with SMAA jitter off during deterministic captures per `A11`); enable hardware **`MSAA`** only when bypassing the composer (direct-to-screen tiers).
+- **AO (`S-6`):** Wrap r160 `GTAOPass` in Stage 3 (`pass.gtaoMaterial.defines.PERSPECTIVE_CAMERA = camera.isPerspectiveCamera ? 1 : 0; pass.gtaoMaterial.needsUpdate = true;`) and dispose `gtaoMaterial`, `blendMaterial`, and internal `depthTexture` explicitly inside `ResourceTracker` — validated by a 20-switch GPU memory & program leak test — or keep AO disabled on `Low`/`Medium` and enabled on `High` only with clean leak verification.
+- **Bloom (`A9`):** Use HDR-thresholded `UnrealBloomPass` (`threshold > 1.0`) **strictly** on emissive night luminaires/projectors. Only ship enabled if real daylight exterior screenshots prove sunlit walls/surfaces have zero bloom glow; otherwise disable bloom completely.
+- **Float Target Browser Fallback (`A15`):** Probe `EXT_color_buffer_float` / `HalfFloatType` FBO completeness cleanly for Chrome, Edge, Firefox, and Safari/iOS `16.4+`; fall back cleanly to `UnsignedByteType` LDR pipeline when float targets are unsupported.
+
+### Decision 3 — Path Tracing Deferred (`A4`) & Stage 9 Tiled Stills (`A14`)
+
+- **Ultra Path Tracing Out of Scope on r160 (`A4`):** `three-gpu-pathtracer` is moved cleanly to [`docs/BACKLOG.md`](../BACKLOG.md) as **"requires a separate Three.js upgrade ADR"** (`three@^0.160.0` + `react@^18.3.1` conflict with latest pathtracer).
+- **Stage 9 Stills (`A14`):** Deliver `1x`/`2x`/`4x` tiled hardware renders via `camera.setViewOffset` clamped `<= min(maxTextureSize, 4096)` per tile and `<= 64 MP` total, either **padding tiles cleanly (`borderPadPx`)** or **disabling screen-space passes (`GTAO`, `SMAA`)** during multi-tile captures so zero tile seams appear. Transparent PNG stills route through an explicit alpha path (`alpha: true`, `setClearAlpha(0)`, sky/backdrop hidden, premultiplied alpha edges verified).
+
+### Decision 4 — Interactive Canvas Accessibility (`A5`)
+
+- Never assign `role="img"` or `role="application"` (unless tested) to an interactive WebGL `<canvas>`.
+- Attach `aria-label` + static `aria-describedby` textual building/solid summary to interactive canvases, expose keyboard camera control through **real toolbar buttons** (`orbit`, `zoom`, `reset`) plus key handlers on a focusable container, throttle any `aria-live` updates, reserve `role="img"` strictly for static `<img>`/thumbnail previews, verify with Axe, and record manual screen-reader test tasks.
+
+### Decision 5 — CSP, WASM Decoders & Self-Hosted Fonts (`A13`, `S-2`)
+
+- **CSP (`A13`):** Existing [vercel.json](../../vercel.json) already permits `script-src 'self' 'wasm-unsafe-eval'`. **`'unsafe-eval'` MUST NEVER be added.** Self-hosted `meshopt` WASM/JS decoders (Stage 4/6) are allowed only insofar as `'wasm-unsafe-eval'` satisfies Chromium, Firefox, and Safari/iOS `16.4+` with zero CSP violation events in Playwright (`smoke.spec.ts`).
+- **Fonts (`S-2`):** Stage 1 replaces Google Fonts `<link>` tags with self-hosted Latin `.woff2` files for **at most two font families** (`Inter` variable + `JetBrains Mono`), `font-display: swap`, and `<link rel="preload" as="font" crossorigin>`, within a strict **separate `<= 60 kB` first-load `.woff2` budget** (dropping unused `Plus Jakarta Sans` unless proven under budget).
+- **Schema Preservation (`A10`):** Fix `sanitizeProProject` (`src/types/pro.ts:1211-1226`) so unknown fields survive load/sanitize/save round-trips unchanged (with dedicated unit test). Additive `render?: ...` properties retain `__vdSchema = 1`; non-additive schema changes bump `__vdSchema`, create `vectordesk-pro-project.backup-pre-v<N>`, and update `docs/ROLLBACK.md`.
