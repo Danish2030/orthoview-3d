@@ -68,3 +68,14 @@ if (parsed && parsed.__vdSchema === 1 && parsed.data) {
   location.reload();
 }
 ```
+
+---
+
+## 4. Stage 4 Additive Schema Policy (`render?: { materials, paintColors }`, `A10`)
+
+- Stage 4 adds an **optional, strictly additive** `render?: ProRenderConfig` field on `ProProjectState` (`materials?: Partial<Record<SurfaceId, PbrMaterialId>>`, `paintColors?: Partial<Record<SurfaceId, string>>`).
+- Per Amendment **`A10`**, `__vdSchema` remains **`1`** (`CURRENT_STORAGE_SCHEMA_VERSION = 1`).
+- **Backwards & Rollback Compatibility:**
+  - Unwrapped legacy JSON (`v4.1.4`, `v4.1.5`, `main@03aa5a2`) loads unchanged with `render` omitted (preserving `.backup-pre-v1` on first upgrade).
+  - Earlier `__vdSchema = 1` builds (Stage 1–3) treat unknown top-level keys safely via `A10` `_preservedUnknown` round-tripping without triggering the "Future Schema" lock or discarding user geometry.
+  - Invalid/corrupt `render` entries are pruned cleanly during `sanitizeProProject` without failing load or mutating valid room/site/BOQ fields.

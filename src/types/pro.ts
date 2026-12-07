@@ -1,3 +1,61 @@
+export const SURFACE_IDS = [
+  'exterior-wall',
+  'interior-wall',
+  'floor-slab',
+  'opening-frame',
+  'opening-glass',
+  'plinth',
+] as const;
+
+export type SurfaceId = (typeof SURFACE_IDS)[number];
+
+export const PBR_MATERIAL_IDS = [
+  'brick-clay',
+  'plaster-warm',
+  'plaster-white',
+  'rcc-concrete',
+  'tile-porcelain',
+  'marble-granite',
+  'timber-floor',
+  'timber-door',
+  'glass-clear',
+  'brushed-steel',
+  'aluminium-frame',
+  'roof-tile',
+  'grass',
+  'asphalt',
+  'fabric',
+] as const;
+
+export type PbrMaterialId = (typeof PBR_MATERIAL_IDS)[number];
+
+export const DEFAULT_SURFACE_MATERIALS: Record<SurfaceId, PbrMaterialId> = {
+  'exterior-wall': 'plaster-warm',
+  'interior-wall': 'plaster-white',
+  'floor-slab': 'tile-porcelain',
+  'opening-frame': 'timber-door',
+  'opening-glass': 'glass-clear',
+  plinth: 'rcc-concrete',
+};
+
+const SURFACE_SET = new Set<string>(SURFACE_IDS);
+const MATERIAL_SET = new Set<string>(PBR_MATERIAL_IDS);
+
+export function isSurfaceId(val: unknown): val is SurfaceId {
+  return typeof val === 'string' && SURFACE_SET.has(val);
+}
+
+export function isPbrMaterialId(val: unknown): val is PbrMaterialId {
+  return typeof val === 'string' && MATERIAL_SET.has(val);
+}
+
+export function normalizePaintHex(val: unknown): string | undefined {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(trimmed)) return undefined;
+  return trimmed.toLowerCase();
+}
+
 export type UnitSystem = 'metric' | 'imperial';
 
 export type ProModuleId =
@@ -222,6 +280,11 @@ export interface FloorPlanLevel {
   liftVoidSqM?: number;
 }
 
+export interface ProRenderConfig {
+  materials?: Partial<Record<SurfaceId, PbrMaterialId>>;
+  paintColors?: Partial<Record<SurfaceId, string>>;
+}
+
 export interface ProProjectState {
   id: string;
   name: string;
@@ -239,6 +302,8 @@ export interface ProProjectState {
   mepNodes: MepNode[];
   gfcMeta: GfcSheetMeta;
   boqSettings: BoqSettings;
+  /** Optional additive PBR surface material & tint assignments (Stage 4; __vdSchema remains 1 per A10). */
+  render?: ProRenderConfig;
   /** Opaque, size-limited bag of unrecognized root fields preserved across round-trips. Never read or rendered by UI or exports. */
   readonly _preservedUnknown?: Record<string, unknown>;
 }
@@ -933,8 +998,55 @@ const KNOWN_PRO_PROJECT_KEYS = new Set([
   'mepNodes',
   'gfcMeta',
   'boqSettings',
+  'render',
   '_preservedUnknown',
 ]);
+
+function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefined {
+  if (!rawRender || typeof rawRender !== 'object' || Array.isArray(rawRender)) {
+    return undefined;
+  }
+  const rec = rawRender as Record<string, unknown>;
+
+  let cleanMaterials: Partial<Record<SurfaceId, PbrMaterialId>> | undefined;
+  if (rec.materials && typeof rec.materials === 'object' && !Array.isArray(rec.materials)) {
+    const rawMats = rec.materials as Record<string, unknown>;
+    const matOut: Partial<Record<SurfaceId, PbrMaterialId>> = {};
+    for (const surfaceId of SURFACE_IDS) {
+      const candidate = rawMats[surfaceId];
+      if (isPbrMaterialId(candidate)) {
+        matOut[surfaceId] = candidate;
+      }
+    }
+    if (Object.keys(matOut).length > 0) {
+      cleanMaterials = matOut;
+    }
+  }
+
+  let cleanPaintColors: Partial<Record<SurfaceId, string>> | undefined;
+  if (rec.paintColors && typeof rec.paintColors === 'object' && !Array.isArray(rec.paintColors)) {
+    const rawColors = rec.paintColors as Record<string, unknown>;
+    const colorOut: Partial<Record<SurfaceId, string>> = {};
+    for (const [k, v] of Object.entries(rawColors)) {
+      if (!isSurfaceId(k)) continue;
+      const hex = normalizePaintHex(v);
+      if (hex) {
+        colorOut[k] = hex;
+      }
+    }
+    if (Object.keys(colorOut).length > 0) {
+      cleanPaintColors = colorOut;
+    }
+  }
+
+  if (!cleanMaterials && !cleanPaintColors) {
+    return undefined;
+  }
+  return {
+    ...(cleanMaterials ? { materials: cleanMaterials } : {}),
+    ...(cleanPaintColors ? { paintColors: cleanPaintColors } : {}),
+  };
+}
 
 function cloneBoundedJsonValue(val: unknown, depth: number): unknown {
   if (val === null) return null;
@@ -1027,6 +1139,7 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
   }
   const obj = raw as Partial<ProProjectState> & Record<string, unknown>;
   const preservedUnknown = extractPreservedUnknownBag(obj);
+  const render = sanitizeProRenderConfig(obj.render);
   const unitSystem: UnitSystem = obj.unitSystem === 'imperial' ? 'imperial' : 'metric';
   const validLayerIds = new Set<CadLayerId>(DEFAULT_CAD_LAYERS.map((l) => l.id));
 
@@ -1334,6 +1447,7 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
     mepNodes,
     gfcMeta,
     boqSettings,
+    ...(render ? { render } : {}),
     ...(preservedUnknown ? { _preservedUnknown: preservedUnknown } : {}),
   };
 }

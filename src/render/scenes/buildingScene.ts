@@ -1,10 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { ProRoom } from '../../types/pro';
+import type { PbrMaterialId, ProRoom, SurfaceId } from '../../types/pro';
 import { buildFloorPlanGeometry, buildWall3DSegments } from '../../utils/floorPlanGeometry';
+import type { ResolvedQualityTier } from '../core/QualityManager';
 import type { ResourceTracker } from '../core/ResourceTracker';
 import { mmBoundsToM, mmToM, type MetreBounds2D } from '../core/units';
-import { createArchitecturalMaterials } from '../materials/procedural/ProceduralMaterials';
+import {
+  createArchitecturalMaterials,
+  type MaterialExternalMaps,
+} from '../materials/procedural/ProceduralMaterials';
+import { applyWorldSpaceBoxUVs } from '../materials/uv';
 
 export type BuildingRenderMode = 'technical' | 'shaded' | 'realistic';
 
@@ -24,37 +29,9 @@ export interface BuiltBuildingSceneResult {
   mergedPartCount: number;
 }
 
-/**
- * Projects world-space metre triplanar UVs onto a translated `BoxGeometry` so procedural
- * PBR textures tile seamlessly across adjoining merged wall piers without UV stretching.
- */
-function applyWorldMetreTriplanarUVs(geom: THREE.BufferGeometry): void {
-  const pos = geom.getAttribute('position');
-  const norm = geom.getAttribute('normal');
-  const uv = geom.getAttribute('uv');
-  if (!pos || !norm || !uv) return;
-
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const nx = Math.abs(norm.getX(i));
-    const ny = Math.abs(norm.getY(i));
-    const nz = Math.abs(norm.getZ(i));
-
-    if (ny >= nx && ny >= nz) {
-      uv.setXY(i, x, z);
-    } else if (nx >= nz) {
-      uv.setXY(i, z, y);
-    } else {
-      uv.setXY(i, x, y);
-    }
-  }
-  uv.needsUpdate = true;
-}
-
 function buildMergedBoxGeometry(
   specs: readonly BoxSpecM[],
+  tileSizeM: number,
   tracker: ResourceTracker
 ): THREE.BufferGeometry | null {
   if (specs.length === 0) return null;
@@ -64,7 +41,7 @@ function buildMergedBoxGeometry(
     if (s.sx <= 1e-4 || s.sy <= 1e-4 || s.sz <= 1e-4) continue;
     const g = new THREE.BoxGeometry(s.sx, s.sy, s.sz);
     g.translate(s.cx, s.cy, s.cz);
-    applyWorldMetreTriplanarUVs(g);
+    applyWorldSpaceBoxUVs(g, tileSizeM);
     parts.push(g);
   }
 
@@ -83,10 +60,9 @@ function buildMergedBoxGeometry(
 }
 
 /**
- * Builds the Stage 3 Floor Plan 3D scene strictly in metres (`MM_TO_M = 0.001`) using
- * `mergeGeometries` per material bucket (`S-5`, `S-7`, `A12`).
- *
- * Guarantees Low-tier draw calls stay dramatically below `<= 80` (`~5–10` draw calls total).
+ * Builds the Pro Floor Plan 3D scene strictly in metres (`MM_TO_M = 0.001`) using
+ * `mergeGeometries` per surface bucket (`S-5`, `S-7`, `A12`) with world-space metre
+ * box UVs (`S4-02`) scaled to each surface's assigned PBR material `tileSizeM`.
  */
 export function buildBuildingScene(params: {
   scene: THREE.Scene;
@@ -98,9 +74,26 @@ export function buildBuildingScene(params: {
   mode: BuildingRenderMode;
   anisotropy: number;
   tracker: ResourceTracker;
+  tier?: Exclude<ResolvedQualityTier, 'technical-only'>;
+  renderMaterials?: Partial<Record<SurfaceId, PbrMaterialId>>;
+  renderPaintColors?: Partial<Record<SurfaceId, string>>;
+  externalMapsByMaterial?: Partial<Record<PbrMaterialId, MaterialExternalMaps>>;
 }): BuiltBuildingSceneResult {
-  const { scene, rooms, floorHeightMm, isDark, showWalls, showDoors, mode, anisotropy, tracker } =
-    params;
+  const {
+    scene,
+    rooms,
+    floorHeightMm,
+    isDark,
+    showWalls,
+    showDoors,
+    mode,
+    anisotropy,
+    tracker,
+    tier = 'medium',
+    renderMaterials,
+    renderPaintColors,
+    externalMapsByMaterial,
+  } = params;
 
   const safeHeightMm = Math.max(2000, floorHeightMm || 3000);
   const geomData = buildFloorPlanGeometry(rooms, safeHeightMm);
@@ -118,9 +111,13 @@ export function buildBuildingScene(params: {
   const root = new THREE.Group();
   root.name = 'BuildingSceneMetres';
 
-  const palette = createArchitecturalMaterials(mode, isDark, anisotropy, tracker);
+  const palette = createArchitecturalMaterials(mode, isDark, anisotropy, tracker, {
+    materials: renderMaterials,
+    paintColors: renderPaintColors,
+    externalMapsByMaterial,
+    tier,
+  });
 
-  // Calibrated background colors per mode + theme
   if (mode === 'technical') {
     scene.background = new THREE.Color(isDark ? 0x060c18 : 0xf4f7fb);
   } else if (mode === 'shaded') {
@@ -130,7 +127,7 @@ export function buildBuildingScene(params: {
   }
 
   const slabSpecs: BoxSpecM[] = [];
-  const slabThicknessM = 0.1; // 100 mm slab
+  const slabThicknessM = 0.1;
   for (const slab of geomData.floorSlabs) {
     const sx = mmToM(slab.x1 - slab.x0);
     const sz = mmToM(slab.y1 - slab.y0);
@@ -201,6 +198,7 @@ export function buildBuildingScene(params: {
   const addMergedBucket = (
     name: string,
     specs: readonly BoxSpecM[],
+    tileSizeM: number,
     material: THREE.Material,
     options: {
       castShadow: boolean;
@@ -208,7 +206,7 @@ export function buildBuildingScene(params: {
       edgeMat?: THREE.LineBasicMaterial | null;
     }
   ) => {
-    const geom = buildMergedBoxGeometry(specs, tracker);
+    const geom = buildMergedBoxGeometry(specs, tileSizeM, tracker);
     if (!geom) return;
     const mesh = new THREE.Mesh(geom, material);
     mesh.name = name;
@@ -225,19 +223,18 @@ export function buildBuildingScene(params: {
     }
   };
 
-  // Ground plinth in Shaded / Realistic modes for contact shadows & architectural grounding
   if (mode !== 'technical') {
     const plinthSpan = Math.max(8, boundsM.spanMaxM * 2.4);
     const plinthGeom = tracker.trackGeometry(new THREE.PlaneGeometry(plinthSpan, plinthSpan));
     plinthGeom.rotateX(-Math.PI / 2);
+    plinthGeom.translate(boundsM.centerXM, -0.002, boundsM.centerYM);
+    applyWorldSpaceBoxUVs(plinthGeom, palette.tileSizesM.plinth);
     const plinth = new THREE.Mesh(plinthGeom, palette.groundPlinth);
     plinth.name = 'GroundPlinth';
-    plinth.position.set(boundsM.centerXM, -0.002, boundsM.centerYM);
     plinth.receiveShadow = true;
     root.add(plinth);
   }
 
-  // Reference metric CAD grid (1 m subdivisions) in Technical / subtle in Shaded
   if (mode !== 'realistic') {
     const gridSizeM = Math.max(8, Math.ceil(boundsM.spanMaxM * 1.6));
     const gridDivisions = Math.max(8, gridSizeM);
@@ -252,29 +249,59 @@ export function buildBuildingScene(params: {
     root.add(gridHelper);
   }
 
-  addMergedBucket('MergedFloorSlabs', slabSpecs, palette.floorSlab, {
-    castShadow: false,
-    receiveShadow: true,
-    edgeMat: techSlabEdgeMat,
-  });
-  addMergedBucket('MergedExteriorWalls', extWallSpecs, palette.exteriorWall, {
-    castShadow: true,
-    receiveShadow: true,
-    edgeMat: techWallEdgeMat,
-  });
-  addMergedBucket('MergedInteriorWalls', intWallSpecs, palette.interiorWall, {
-    castShadow: true,
-    receiveShadow: true,
-    edgeMat: techWallEdgeMat,
-  });
-  addMergedBucket('MergedOpeningFrames', frameSpecs, palette.openingFrame, {
-    castShadow: true,
-    receiveShadow: true,
-  });
-  addMergedBucket('MergedOpeningGlass', glassSpecs, palette.openingGlass, {
-    castShadow: false,
-    receiveShadow: false,
-  });
+  addMergedBucket(
+    'MergedFloorSlabs',
+    slabSpecs,
+    palette.tileSizesM['floor-slab'],
+    palette.floorSlab,
+    {
+      castShadow: false,
+      receiveShadow: true,
+      edgeMat: techSlabEdgeMat,
+    }
+  );
+  addMergedBucket(
+    'MergedExteriorWalls',
+    extWallSpecs,
+    palette.tileSizesM['exterior-wall'],
+    palette.exteriorWall,
+    {
+      castShadow: true,
+      receiveShadow: true,
+      edgeMat: techWallEdgeMat,
+    }
+  );
+  addMergedBucket(
+    'MergedInteriorWalls',
+    intWallSpecs,
+    palette.tileSizesM['interior-wall'],
+    palette.interiorWall,
+    {
+      castShadow: true,
+      receiveShadow: true,
+      edgeMat: techWallEdgeMat,
+    }
+  );
+  addMergedBucket(
+    'MergedOpeningFrames',
+    frameSpecs,
+    palette.tileSizesM['opening-frame'],
+    palette.openingFrame,
+    {
+      castShadow: true,
+      receiveShadow: true,
+    }
+  );
+  addMergedBucket(
+    'MergedOpeningGlass',
+    glassSpecs,
+    palette.tileSizesM['opening-glass'],
+    palette.openingGlass,
+    {
+      castShadow: false,
+      receiveShadow: false,
+    }
+  );
 
   scene.add(root);
 

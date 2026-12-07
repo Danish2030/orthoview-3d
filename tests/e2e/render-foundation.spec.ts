@@ -260,22 +260,73 @@ test.describe('Stage 3: Render Foundation, Academic Context Pool & Mode Persiste
     await page.waitForTimeout(300);
 
     // Warm one Realistic cycle so cached renderer-level PMREM RoomEnvironment initializes once,
-    // then run 21 rapid switches (7 x 3) and assert 0 additional geometries or textures leak.
+    // wait for settled Technical frame, then run 21 rapid switches (7 x 3) and assert 0 leaks.
     await radioReal.click();
-    await page.waitForTimeout(200);
+    await page.waitForFunction(
+      () =>
+        Boolean(
+          (
+            window as unknown as {
+              __vdRenderProbe?: {
+                getHost: (id: string) => { mode?: string; isIdle?: boolean } | null;
+              };
+            }
+          ).__vdRenderProbe?.getHost('floorplan-3d')?.mode === 'realistic' &&
+          (
+            window as unknown as {
+              __vdRenderProbe?: { getHost: (id: string) => { isIdle?: boolean } | null };
+            }
+          ).__vdRenderProbe?.getHost('floorplan-3d')?.isIdle
+        ),
+      { timeout: 10_000 }
+    );
     await radioTech.click();
-    await page.waitForTimeout(250);
+    await page.waitForFunction(
+      () =>
+        Boolean(
+          (
+            window as unknown as {
+              __vdRenderProbe?: {
+                getHost: (id: string) => { mode?: string; isIdle?: boolean } | null;
+              };
+            }
+          ).__vdRenderProbe?.getHost('floorplan-3d')?.mode === 'technical' &&
+          (
+            window as unknown as {
+              __vdRenderProbe?: { getHost: (id: string) => { isIdle?: boolean } | null };
+            }
+          ).__vdRenderProbe?.getHost('floorplan-3d')?.isIdle
+        ),
+      { timeout: 10_000 }
+    );
     const baselineTech = await readProbe(page);
 
     for (let i = 0; i < 7; i++) {
       await radioShaded.click();
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(80);
       await radioReal.click();
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(80);
       await radioTech.click();
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(80);
     }
-    await page.waitForTimeout(300);
+    await page.waitForFunction(
+      () =>
+        Boolean(
+          (
+            window as unknown as {
+              __vdRenderProbe?: {
+                getHost: (id: string) => { mode?: string; isIdle?: boolean } | null;
+              };
+            }
+          ).__vdRenderProbe?.getHost('floorplan-3d')?.mode === 'technical' &&
+          (
+            window as unknown as {
+              __vdRenderProbe?: { getHost: (id: string) => { isIdle?: boolean } | null };
+            }
+          ).__vdRenderProbe?.getHost('floorplan-3d')?.isIdle
+        ),
+      { timeout: 10_000 }
+    );
 
     const afterSwitchesTech = await readProbe(page);
     console.log(

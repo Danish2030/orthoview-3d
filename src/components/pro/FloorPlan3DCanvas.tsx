@@ -1,15 +1,26 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Box, ChevronLeft, ChevronRight, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
-import { ProRoom } from '../../types/pro';
+import type { PbrMaterialId, ProRenderConfig, ProRoom } from '../../types/pro';
 import { useViewportKeyboard } from '../../hooks/useViewportKeyboard';
 import {
   createRenderHost,
   type RenderHostHandle,
   type RenderMode,
 } from '../../render/core/RenderHost';
+import { ResourceTracker } from '../../render/core/ResourceTracker';
 import { createStudioLighting } from '../../render/lighting/StudioLighting';
 import { buildBuildingScene } from '../../render/scenes/buildingScene';
+import {
+  loadMaterialsManifest,
+  resolveExternalMaterialMaps,
+  type TextureFallbackEvent,
+} from '../../render/assets/textureLoader';
+import {
+  RENDER_DEFAULT_SURFACE_MATERIALS,
+  SURFACE_DESCRIPTORS,
+} from '../../render/materials/library';
+import type { MaterialExternalMaps } from '../../render/materials/procedural/ProceduralMaterials';
 import type { RenderQualityPref } from '../../utils/workspaceSettings';
 import type { ViewportRenderMode } from './ViewportRenderModeControl';
 
@@ -26,7 +37,9 @@ export interface FloorPlan3DCanvasProps {
   isSplit: boolean;
   mode?: ViewportRenderMode;
   qualityPref?: RenderQualityPref;
+  renderConfig?: ProRenderConfig;
   onWebGLFallback?: (reason: string) => void;
+  onTextureFallback?: (event: TextureFallbackEvent) => void;
 }
 
 const MODE_LABELS: Record<RenderMode, string> = {
@@ -48,7 +61,9 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   isSplit,
   mode = 'technical',
   qualityPref = 'auto',
+  renderConfig,
   onWebGLFallback,
+  onTextureFallback,
 }) => {
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
   const container3dRef = useRef<HTMLDivElement | null>(null);
@@ -59,12 +74,19 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     target: [number, number, number];
   } | null>(null);
   const onFallbackRef = useRef(onWebGLFallback);
+  const onTextureFallbackRef = useRef(onTextureFallback);
   useEffect(() => {
     onFallbackRef.current = onWebGLFallback;
   }, [onWebGLFallback]);
+  useEffect(() => {
+    onTextureFallbackRef.current = onTextureFallback;
+  }, [onTextureFallback]);
 
   const [contextLost, setContextLost] = useState(false);
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
+  const [externalMapsVersion, setExternalMapsVersion] = useState(0);
+  const externalTrackerRef = useRef<ResourceTracker | null>(null);
+  const externalMapsRef = useRef<Partial<Record<PbrMaterialId, MaterialExternalMaps>>>({});
   const sceneDescId = useId();
 
   // Mount-once RenderHost lifecycle: preserves WebGL2 context across mode & preset switches (`S3-01`, `S-6`)
@@ -93,13 +115,85 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     return () => {
       hostRef.current = null;
       lastBoundsKeyRef.current = null;
+      externalTrackerRef.current?.disposeAll();
+      externalTrackerRef.current = null;
+      externalMapsRef.current = {};
       host.dispose();
     };
     // Initial host options only; subsequent updates flow through updateQualityAndMode + rebuildScene.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Rebuild metre-scale scene geometry & lighting cleanly without leaking GPU objects (`S-5`, `S-7`, `A12`)
+  // Probe external render-pack manifest lazily when entering Realistic mode; resolve or fall back cleanly (`S4-03`)
+  useEffect(() => {
+    if (mode !== 'realistic') return;
+    let cancelled = false;
+    const extTracker = new ResourceTracker();
+
+    const loadExternalIfPresent = async () => {
+      const manifest = await loadMaterialsManifest({
+        onFallback: (event) => {
+          if (!cancelled) onTextureFallbackRef.current?.(event);
+        },
+      });
+      if (cancelled || manifest.proceduralOnly) {
+        extTracker.disposeAll();
+        return;
+      }
+
+      const activeIds = new Set<PbrMaterialId>();
+      for (const sDesc of SURFACE_DESCRIPTORS) {
+        activeIds.add(
+          renderConfig?.materials?.[sDesc.id] ?? RENDER_DEFAULT_SURFACE_MATERIALS[sDesc.id]
+        );
+      }
+
+      const tier = qualityPref === 'low' ? 'low' : qualityPref === 'high' ? 'high' : 'medium';
+      const loadedEntries = await Promise.all(
+        [...activeIds].map(async (matId) => {
+          const maps = await resolveExternalMaterialMaps(matId, tier, 4, extTracker, {
+            onFallback: (event) => {
+              if (!cancelled) onTextureFallbackRef.current?.(event);
+            },
+          });
+          return [matId, maps] as const;
+        })
+      );
+
+      if (cancelled) {
+        extTracker.disposeAll();
+        return;
+      }
+
+      const nextMap: Partial<Record<PbrMaterialId, MaterialExternalMaps>> = {};
+      let hasAny = false;
+      for (const [id, maps] of loadedEntries) {
+        if (maps) {
+          nextMap[id] = maps;
+          hasAny = true;
+        }
+      }
+
+      if (hasAny) {
+        externalTrackerRef.current?.disposeAll();
+        externalTrackerRef.current = extTracker;
+        externalMapsRef.current = nextMap;
+        setExternalMapsVersion((v) => v + 1);
+      } else {
+        extTracker.disposeAll();
+      }
+    };
+
+    loadExternalIfPresent().catch(() => {
+      extTracker.disposeAll();
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, qualityPref, renderConfig?.materials]);
+
+  // Rebuild metre-scale scene geometry & lighting cleanly without leaking GPU objects (`S-5`, `S-7`, `A12`, `S4-02`)
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -116,6 +210,10 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
           showDoors,
           mode: activeMode,
           anisotropy: quality.textureAnisotropy,
+          tier: quality.tier === 'technical-only' ? 'low' : quality.tier,
+          renderMaterials: renderConfig?.materials,
+          renderPaintColors: renderConfig?.paintColors,
+          externalMapsByMaterial: externalMapsRef.current,
           tracker,
         });
 
@@ -168,6 +266,8 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     showDoors,
     mode,
     qualityPref,
+    renderConfig,
+    externalMapsVersion,
   ]);
 
   const orbitBy = (dTheta: number, dPhi: number) => {

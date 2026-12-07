@@ -40,6 +40,7 @@ import { StudioSkeleton } from '../StudioSkeleton';
 import { ToastItem } from '../ToastHost';
 import { DEFAULT_PRO_PROJECT } from '../../types/pro';
 import type { ProSaveStatus } from '../../hooks/useProProjectState';
+import type { HistoryUpdateOptions } from '../../hooks/useHistory';
 import {
   DEFAULT_WORKSPACE_SETTINGS,
   WorkspaceSettings,
@@ -74,7 +75,7 @@ const BoqScheduleStudio = lazy(() =>
 
 export interface ProWorkspaceProps {
   project: ProProjectState;
-  onUpdateProject: (next: ProProjectState) => void;
+  onUpdateProject: (next: ProProjectState, options?: HistoryUpdateOptions) => void;
   initialModule?: ProModuleId;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -876,6 +877,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 onToggleLayer={handleToggleLayer}
                 settings={settings}
                 onUpdateSettings={updateSettings}
+                onToast={onToast}
               />
             )}
 
