@@ -10,6 +10,18 @@ import { useAcademicState } from './hooks/useAcademicState';
 import { useFocusTrap } from './hooks/useFocusTrap';
 import { subscribeErrorReports } from './utils/errorReporter';
 import { collectStorageBackup, CURRENT_STORAGE_SCHEMA_VERSION } from './utils/storage';
+import { useWorkspaceSettings } from './utils/workspaceSettings';
+import {
+  ProGalleryState,
+  createGalleryProjectFromPreset,
+  deleteGalleryProject,
+  duplicateGalleryProject,
+  loadProGallery,
+  saveProGallery,
+  switchGalleryProject,
+  syncActiveProjectInGallery,
+} from './utils/proGallery';
+import { ProPresetId } from './utils/proPresets';
 import { triggerTextDownload } from './core/download';
 import { localAuthProvider, LocalStorageAuthProvider } from './services/providers';
 import { LandingPage } from './components/LandingPage';
@@ -205,6 +217,12 @@ export function App() {
   } = useAcademicState(user, DEFAULT_SAVED_QUESTIONS, handleStorageQuotaExceeded);
 
   const {
+    settings: workspaceSettings,
+    updateSettings: updateWorkspaceSettings,
+    resetSettings: resetWorkspaceSettings,
+  } = useWorkspaceSettings(handleStorageQuotaExceeded);
+
+  const {
     proProject,
     futureSchemaVersion,
     storageRecoveryIssue,
@@ -216,7 +234,63 @@ export function App() {
     undoPro: handleUndoPro,
     redoPro: handleRedoPro,
     resetProProject: handleResetProProject,
-  } = useProProjectState(handleStorageQuotaExceeded);
+  } = useProProjectState(handleStorageQuotaExceeded, {
+    autosaveEnabled: workspaceSettings.autosaveEnabled,
+  });
+
+  const [galleryBase, setGalleryBase] = useState<ProGalleryState>(() => loadProGallery(proProject));
+  const proGallery = useMemo(
+    () => syncActiveProjectInGallery(galleryBase, proProject),
+    [galleryBase, proProject]
+  );
+
+  useEffect(() => {
+    saveProGallery(proGallery, handleStorageQuotaExceeded);
+  }, [proGallery, handleStorageQuotaExceeded]);
+
+  const handleSelectGalleryProject = useCallback(
+    (projectId: string) => {
+      const res = switchGalleryProject(proGallery, projectId);
+      if (!res) return;
+      setGalleryBase(res.gallery);
+      handleUpdateProProject(res.activeProject);
+    },
+    [proGallery, handleUpdateProProject]
+  );
+
+  const handleCreateGalleryProject = useCallback(
+    (presetId: ProPresetId) => {
+      const res = createGalleryProjectFromPreset(proGallery, proProject, presetId);
+      setGalleryBase(res.gallery);
+      handleUpdateProProject(res.activeProject);
+      pushToast({ title: 'Created new project', detail: res.activeProject.name, tone: 'success' });
+    },
+    [proGallery, proProject, handleUpdateProProject, pushToast]
+  );
+
+  const handleDuplicateGalleryProject = useCallback(
+    (projectId: string) => {
+      const res = duplicateGalleryProject(proGallery, projectId);
+      if (!res) return;
+      setGalleryBase(res.gallery);
+      handleUpdateProProject(res.activeProject);
+      pushToast({ title: 'Duplicated project', detail: res.activeProject.name, tone: 'success' });
+    },
+    [proGallery, handleUpdateProProject, pushToast]
+  );
+
+  const handleDeleteGalleryProject = useCallback(
+    (projectId: string) => {
+      const res = deleteGalleryProject(proGallery, projectId);
+      if (!res) return;
+      setGalleryBase(res.gallery);
+      if (proProject.id !== res.activeProject.id) {
+        handleUpdateProProject(res.activeProject);
+      }
+      pushToast({ title: 'Removed project from gallery', tone: 'info' });
+    },
+    [proGallery, proProject.id, handleUpdateProProject, pushToast]
+  );
 
   const handleDownloadRecoveryBackup = useCallback(() => {
     const reason =
@@ -1122,6 +1196,22 @@ export function App() {
                 saveStatus={saveStatus}
                 onRequestReset={() => setIsResetProjectModalOpen(true)}
                 onToast={pushToast}
+                onOpenShortcuts={() => setIsShortcutsOpen(true)}
+                workspaceSettings={workspaceSettings}
+                onUpdateWorkspaceSettings={updateWorkspaceSettings}
+                onResetWorkspaceSettings={resetWorkspaceSettings}
+                onFlushSave={flushSave}
+                onDownloadBackup={handleDownloadRecoveryBackup}
+                gallery={proGallery}
+                onSelectGalleryProject={handleSelectGalleryProject}
+                onCreateGalleryProject={handleCreateGalleryProject}
+                onDuplicateGalleryProject={handleDuplicateGalleryProject}
+                onDeleteGalleryProject={handleDeleteGalleryProject}
+                onNavigateAcademicStudio={() => {
+                  setActiveModule('orthographic');
+                  setView('studio');
+                }}
+                onNavigateAcademicDashboard={() => setView('dashboard')}
               />
             </Suspense>
           </ErrorBoundary>
@@ -1152,7 +1242,18 @@ export function App() {
                 onOpenShortcuts={() => setIsShortcutsOpen(true)}
                 saveStatus={saveStatus}
                 onResetProject={handleResetProProject}
+                onRequestReset={() => setIsResetProjectModalOpen(true)}
                 onToast={pushToast}
+                workspaceSettings={workspaceSettings}
+                onUpdateWorkspaceSettings={updateWorkspaceSettings}
+                onResetWorkspaceSettings={resetWorkspaceSettings}
+                onFlushSave={flushSave}
+                onDownloadBackup={handleDownloadRecoveryBackup}
+                onNavigateAcademicStudio={() => {
+                  setActiveModule('orthographic');
+                  setView('studio');
+                }}
+                onNavigateAcademicDashboard={() => setView('dashboard')}
               />
             </Suspense>
           </ErrorBoundary>

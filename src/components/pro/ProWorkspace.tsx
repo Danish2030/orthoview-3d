@@ -1,6 +1,5 @@
-import React, { useId, useState, useEffect, lazy, Suspense } from 'react';
+import React, { useCallback, useState, useEffect, lazy, Suspense, useMemo } from 'react';
 import '../../styles/fonts-mono.css';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
 import {
   ArrowLeft,
   Layers,
@@ -18,13 +17,13 @@ import {
   Cpu,
   Compass,
   FileSpreadsheet,
-  Check,
-  X,
   FileCode,
   FileText,
   Undo2,
   Redo2,
   HelpCircle,
+  Search,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   ProProjectState,
@@ -41,7 +40,15 @@ import { StudioSkeleton } from '../StudioSkeleton';
 import { ToastItem } from '../ToastHost';
 import { DEFAULT_PRO_PROJECT } from '../../types/pro';
 import type { ProSaveStatus } from '../../hooks/useProProjectState';
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  WorkspaceSettings,
+  saveWorkspaceSettings,
+} from '../../utils/workspaceSettings';
+import { CommandPalette } from '../ui';
 import { ProSaveStatusBadge } from './ProSaveStatusBadge';
+import { ProSettingsModal, ProSettingsTab } from './ProSettingsModal';
+import { buildProCommandPaletteItems } from './buildProCommands';
 
 const FloorPlanStudio = lazy(() =>
   import('./FloorPlanStudio').then((m) => ({ default: m.FloorPlanStudio }))
@@ -82,7 +89,15 @@ export interface ProWorkspaceProps {
   onOpenShortcuts?: () => void;
   saveStatus?: ProSaveStatus;
   onResetProject?: () => void;
+  onRequestReset?: () => void;
   onToast?: (toast: Omit<ToastItem, 'id'>) => void;
+  workspaceSettings?: WorkspaceSettings;
+  onUpdateWorkspaceSettings?: (updater: Partial<WorkspaceSettings>) => void;
+  onResetWorkspaceSettings?: () => void;
+  onFlushSave?: () => void;
+  onDownloadBackup?: () => void;
+  onNavigateAcademicStudio?: () => void;
+  onNavigateAcademicDashboard?: () => void;
 }
 
 const PRO_MODULE_TABS: {
@@ -117,17 +132,44 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
   onOpenShortcuts,
   saveStatus = 'saved',
   onResetProject,
+  onRequestReset,
   onToast,
+  workspaceSettings: controlledSettings,
+  onUpdateWorkspaceSettings,
+  onResetWorkspaceSettings,
+  onFlushSave,
+  onDownloadBackup,
+  onNavigateAcademicStudio,
+  onNavigateAcademicDashboard,
 }) => {
   const isDark = theme === 'blueprint';
   const [prevInitialModule, setPrevInitialModule] = useState<ProModuleId>(initialModule);
   const [activeModule, setActiveModule] = useState<ProModuleId>(initialModule);
   const [isLayerMenuOpen, setIsLayerMenuOpen] = useState(false);
-  const [isSheetSettingsOpen, setIsSheetSettingsOpen] = useState(false);
+  const [settingsModal, setSettingsModal] = useState<{ open: boolean; tab: ProSettingsTab }>({
+    open: false,
+    tab: 'workspace',
+  });
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [isExportingPro, setIsExportingPro] = useState(false);
-  const gfcId = useId();
-  const sheetDialogRef = useFocusTrap(isSheetSettingsOpen, () => setIsSheetSettingsOpen(false));
+  const [localSettings, setLocalSettings] = useState<WorkspaceSettings>(DEFAULT_WORKSPACE_SETTINGS);
+
+  const settings = controlledSettings ?? localSettings;
+  const updateSettings = useCallback(
+    (updater: Partial<WorkspaceSettings>) => {
+      if (onUpdateWorkspaceSettings) {
+        onUpdateWorkspaceSettings(updater);
+      } else {
+        setLocalSettings((prev) => {
+          const next = { ...prev, ...updater };
+          saveWorkspaceSettings(next);
+          return next;
+        });
+      }
+    },
+    [onUpdateWorkspaceSettings]
+  );
 
   if (initialModule !== prevInitialModule) {
     setPrevInitialModule(initialModule);
@@ -139,7 +181,19 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
       if (e.key === 'Escape') {
         setIsLayerMenuOpen(false);
         setIsExportMenuOpen(false);
-        setIsSheetSettingsOpen(false);
+        setSettingsModal((prev) => (prev.open ? { ...prev, open: false } : prev));
+        setIsCommandPaletteOpen(false);
+        return;
+      }
+      const isMod = e.ctrlKey || e.metaKey;
+      if (isMod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+      if (isMod && e.key === ',') {
+        e.preventDefault();
+        setSettingsModal({ open: true, tab: 'workspace' });
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -147,7 +201,16 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
         return;
       }
-      const isMod = e.ctrlKey || e.metaKey;
+      if (!isMod && !e.altKey && e.key >= '1' && e.key <= '7') {
+        const modIdx = Number(e.key) - 1;
+        const tab = PRO_MODULE_TABS[modIdx];
+        if (tab) {
+          e.preventDefault();
+          setActiveModule(tab.id);
+          onModuleChange?.(tab.id);
+        }
+        return;
+      }
       if (!isMod) return;
       const key = e.key.toLowerCase();
       if (key === 'z' && !e.shiftKey) {
@@ -166,17 +229,21 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [canUndo, canRedo, onUndo, onRedo, onToast]);
+  }, [canUndo, canRedo, onUndo, onRedo, onToast, onModuleChange]);
 
-  const activeLayers = project.activeLayerIds || [
-    'A-WALL',
-    'A-DOOR',
-    'S-COLS',
-    'E-LITE',
-    'P-PIPE',
-    'M-HVAC',
-    'A-DIMS',
-  ];
+  const activeLayers = useMemo(
+    () =>
+      project.activeLayerIds || [
+        'A-WALL',
+        'A-DOOR',
+        'S-COLS',
+        'E-LITE',
+        'P-PIPE',
+        'M-HVAC',
+        'A-DIMS',
+      ],
+    [project.activeLayerIds]
+  );
 
   const handleToggleLayer = (layerId: CadLayerId) => {
     const nextLayers: CadLayerId[] = activeLayers.includes(layerId)
@@ -192,6 +259,106 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
 
   const latestRevision =
     project.gfcMeta.revisions[project.gfcMeta.revisions.length - 1]?.rev || 'R1';
+
+  const commandPaletteItems = useMemo(
+    () =>
+      buildProCommandPaletteItems({
+        project,
+        onUpdateProject,
+        theme,
+        onToggleTheme,
+        settings,
+        onUpdateSettings: updateSettings,
+        onOpenModule: (mod) => {
+          setActiveModule(mod);
+          onModuleChange?.(mod);
+        },
+        onOpenSettings: (tab = 'workspace') => setSettingsModal({ open: true, tab }),
+        onOpenShortcuts,
+        onBackToProHub: onBackToProDashboard,
+        onNavigateAcademicStudio,
+        onNavigateAcademicDashboard,
+        canUndo,
+        canRedo,
+        onUndo: onUndo
+          ? () => {
+              onUndo();
+              onToast?.({ title: 'Undid last change', tone: 'info' });
+            }
+          : undefined,
+        onRedo: onRedo
+          ? () => {
+              onRedo();
+              onToast?.({ title: 'Redid change', tone: 'info' });
+            }
+          : undefined,
+        onExportDxf: () => {
+          setIsExportingPro(true);
+          exportProjectAsDxfAsync(project)
+            .then(() =>
+              onToast?.({
+                title: 'AutoCAD .DXF exported',
+                detail: `${project.name}.dxf`,
+                tone: 'success',
+              })
+            )
+            .catch((err) =>
+              onToast?.({ title: 'DXF export failed', detail: String(err), tone: 'warning' })
+            )
+            .finally(() => setIsExportingPro(false));
+        },
+        onExportSvg: () => {
+          exportGfcSvgSheetFile(project, activeModule);
+          onToast?.({
+            title: 'GFC SVG Sheet saved',
+            detail: `${activeModule} (${project.gfcMeta.sheetSize})`,
+            tone: 'success',
+          });
+        },
+        onExportCsv: () => {
+          setIsExportingPro(true);
+          exportBoqAsCsvAsync(project)
+            .then(() =>
+              onToast?.({
+                title: 'BOQ CSV exported',
+                detail: 'Includes joinery & rates',
+                tone: 'success',
+              })
+            )
+            .catch((err) =>
+              onToast?.({ title: 'BOQ export failed', detail: String(err), tone: 'warning' })
+            )
+            .finally(() => setIsExportingPro(false));
+        },
+        onPrintSheet: () => {
+          printGfcSheet(project, activeModule);
+          onToast?.({
+            title: 'Print sheet opened',
+            detail: `ISO ${project.gfcMeta.sheetSize}`,
+            tone: 'info',
+          });
+        },
+      }),
+    [
+      project,
+      onUpdateProject,
+      theme,
+      onToggleTheme,
+      settings,
+      updateSettings,
+      onModuleChange,
+      onOpenShortcuts,
+      onBackToProDashboard,
+      onNavigateAcademicStudio,
+      onNavigateAcademicDashboard,
+      canUndo,
+      canRedo,
+      onUndo,
+      onRedo,
+      onToast,
+      activeModule,
+    ]
+  );
 
   return (
     <div
@@ -237,6 +404,27 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
 
         {/* Right: Controls & Actions */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Command Palette Trigger (Ctrl/Cmd+K) */}
+          <button
+            type="button"
+            aria-label="Open Command Palette (Ctrl+K)"
+            onClick={() => {
+              setIsCommandPaletteOpen(true);
+              setIsLayerMenuOpen(false);
+              setIsExportMenuOpen(false);
+            }}
+            title="Command Palette (Ctrl+K)"
+            className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer border vd-focus-ring ${
+              isDark ? 'border-white/10 hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
+            }`}
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline text-[11px] opacity-75">Commands</span>
+            <kbd className="hidden xl:inline-block px-1 py-0.5 text-[9px] font-mono rounded border border-current/20 opacity-65">
+              ⌘K
+            </kbd>
+          </button>
+
           {/* Undo / Redo Controls (Ctrl+Z / Ctrl+Y) */}
           {(onUndo || onRedo) && (
             <div
@@ -315,7 +503,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               onClick={() => {
                 setIsLayerMenuOpen(!isLayerMenuOpen);
                 setIsExportMenuOpen(false);
-                setIsSheetSettingsOpen(false);
+                setSettingsModal((prev) => ({ ...prev, open: false }));
               }}
               className={`p-1.5 sm:p-2 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer border vd-focus-ring ${
                 isLayerMenuOpen
@@ -385,7 +573,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             type="button"
             aria-label="GFC Sheet and Title Block Settings"
             onClick={() => {
-              setIsSheetSettingsOpen(true);
+              setSettingsModal({ open: true, tab: 'gfc' });
               setIsLayerMenuOpen(false);
               setIsExportMenuOpen(false);
             }}
@@ -395,6 +583,23 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             title="GFC Sheet & Title Block Settings"
           >
             <Settings className="w-4 h-4" />
+          </button>
+
+          {/* Workspace Preferences Trigger */}
+          <button
+            type="button"
+            aria-label="Workspace Settings and Preferences"
+            onClick={() => {
+              setSettingsModal({ open: true, tab: 'workspace' });
+              setIsLayerMenuOpen(false);
+              setIsExportMenuOpen(false);
+            }}
+            className={`hidden sm:flex p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer border vd-focus-ring ${
+              isDark ? 'border-white/10 hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
+            }`}
+            title="Workspace Settings (Ctrl+,)"
+          >
+            <SlidersHorizontal className="w-4 h-4" />
           </button>
 
           {/* Accent Switcher */}
@@ -452,7 +657,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               onClick={() => {
                 setIsExportMenuOpen(!isExportMenuOpen);
                 setIsLayerMenuOpen(false);
-                setIsSheetSettingsOpen(false);
+                setSettingsModal((prev) => ({ ...prev, open: false }));
               }}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm disabled:opacity-60 vd-focus-ring ${isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'}`}
             >
@@ -665,6 +870,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 theme={theme}
                 accentId={accentId}
                 activeLayers={activeLayers}
+                onToggleLayer={handleToggleLayer}
+                settings={settings}
+                onUpdateSettings={updateSettings}
               />
             )}
 
@@ -675,6 +883,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 theme={theme}
                 accentId={accentId}
                 activeLayers={activeLayers}
+                onToggleLayer={handleToggleLayer}
+                settings={settings}
+                onUpdateSettings={updateSettings}
               />
             )}
 
@@ -685,6 +896,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 theme={theme}
                 accentId={accentId}
                 activeLayers={activeLayers}
+                onToggleLayer={handleToggleLayer}
+                settings={settings}
+                onUpdateSettings={updateSettings}
               />
             )}
 
@@ -695,6 +909,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 theme={theme}
                 accentId={accentId}
                 activeLayers={activeLayers}
+                onToggleLayer={handleToggleLayer}
+                settings={settings}
+                onUpdateSettings={updateSettings}
               />
             )}
 
@@ -705,6 +922,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 theme={theme}
                 accentId={accentId}
                 activeLayers={activeLayers}
+                onToggleLayer={handleToggleLayer}
+                settings={settings}
+                onUpdateSettings={updateSettings}
               />
             )}
 
@@ -715,6 +935,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 theme={theme}
                 accentId={accentId}
                 activeLayers={activeLayers}
+                onToggleLayer={handleToggleLayer}
+                settings={settings}
+                onUpdateSettings={updateSettings}
               />
             )}
 
@@ -725,242 +948,46 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 theme={theme}
                 accentId={accentId}
                 activeLayers={activeLayers}
+                onToggleLayer={handleToggleLayer}
+                settings={settings}
+                onUpdateSettings={updateSettings}
               />
             )}
           </Suspense>
         </ErrorBoundary>
       </main>
 
-      {/* GFC Title Block & Sheet Setup Modal */}
-      {isSheetSettingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <button
-            type="button"
-            aria-label="Close sheet settings"
-            onClick={() => setIsSheetSettingsOpen(false)}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm border-0 p-0 cursor-default"
-          />
-          <div
-            ref={sheetDialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="GFC Sheet and Title Block Setup"
-            tabIndex={-1}
-            className={`relative z-10 w-full max-w-lg rounded-3xl p-6 border shadow-2xl glass-modal space-y-4 focus:outline-none ${
-              isDark ? 'border-white/15' : 'border-black/15'
-            }`}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-current/10">
-              <div>
-                <h3 className="text-base font-semibold">GFC Sheet &amp; Title Block Setup</h3>
-                <p className="text-xs opacity-60">
-                  Parameters displayed on drawing title blocks and revision tables
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close sheet settings"
-                onClick={() => setIsSheetSettingsOpen(false)}
-                className="p-1.5 rounded-full hover:bg-current/10 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <CommandPalette
+        open={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        items={commandPaletteItems}
+        title="VectorDesk Pro Command Palette"
+        placeholder="Jump to module, export, grid, units, or settings..."
+      />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="space-y-1">
-                <label htmlFor={`${gfcId}-title`} className="text-[11px] font-mono opacity-60">
-                  Project Title
-                </label>
-                <input
-                  id={`${gfcId}-title`}
-                  type="text"
-                  value={project.gfcMeta.projectTitle}
-                  onChange={(e) =>
-                    onUpdateProject({
-                      ...project,
-                      gfcMeta: { ...project.gfcMeta, projectTitle: e.target.value },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl glass-input text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor={`${gfcId}-dwgno`} className="text-[11px] font-mono opacity-60">
-                  Drawing Number
-                </label>
-                <input
-                  id={`${gfcId}-dwgno`}
-                  type="text"
-                  value={project.gfcMeta.drawingNo}
-                  onChange={(e) =>
-                    onUpdateProject({
-                      ...project,
-                      gfcMeta: { ...project.gfcMeta, drawingNo: e.target.value },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl glass-input text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor={`${gfcId}-client`} className="text-[11px] font-mono opacity-60">
-                  Client Name
-                </label>
-                <input
-                  id={`${gfcId}-client`}
-                  type="text"
-                  value={project.gfcMeta.clientName}
-                  onChange={(e) =>
-                    onUpdateProject({
-                      ...project,
-                      gfcMeta: { ...project.gfcMeta, clientName: e.target.value },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl glass-input text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor={`${gfcId}-arch`} className="text-[11px] font-mono opacity-60">
-                  Architect / Engineer
-                </label>
-                <input
-                  id={`${gfcId}-arch`}
-                  type="text"
-                  value={project.gfcMeta.architectName}
-                  onChange={(e) =>
-                    onUpdateProject({
-                      ...project,
-                      gfcMeta: { ...project.gfcMeta, architectName: e.target.value },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl glass-input text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor={`${gfcId}-builder`} className="text-[11px] font-mono opacity-60">
-                  Contractor / Builder
-                </label>
-                <input
-                  id={`${gfcId}-builder`}
-                  type="text"
-                  value={project.gfcMeta.contractorName}
-                  onChange={(e) =>
-                    onUpdateProject({
-                      ...project,
-                      gfcMeta: { ...project.gfcMeta, contractorName: e.target.value },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl glass-input text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor={`${gfcId}-size`} className="text-[11px] font-cad-mono opacity-60">
-                  Sheet Size
-                </label>
-                <select
-                  id={`${gfcId}-size`}
-                  value={project.gfcMeta.sheetSize}
-                  onChange={(e) =>
-                    onUpdateProject({
-                      ...project,
-                      gfcMeta: {
-                        ...project.gfcMeta,
-                        sheetSize: e.target.value as 'A1' | 'A2' | 'A3',
-                      },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl glass-input text-xs"
-                >
-                  <option
-                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
-                    value="A1"
-                  >
-                    ISO A1 (841 × 594 mm)
-                  </option>
-                  <option
-                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
-                    value="A2"
-                  >
-                    ISO A2 (594 × 420 mm)
-                  </option>
-                  <option
-                    className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-black'}
-                    value="A3"
-                  >
-                    ISO A3 (420 × 297 mm)
-                  </option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor={`${gfcId}-rev`} className="text-[11px] font-cad-mono opacity-60">
-                  Revision Tag
-                </label>
-                <input
-                  id={`${gfcId}-rev`}
-                  type="text"
-                  value={latestRevision}
-                  onChange={(e) => {
-                    const revs = [...project.gfcMeta.revisions];
-                    if (revs.length > 0) {
-                      revs[revs.length - 1] = { ...revs[revs.length - 1], rev: e.target.value };
-                    } else {
-                      revs.push({
-                        rev: e.target.value,
-                        date: new Date().toLocaleDateString('en-GB'),
-                        description: 'GFC Release',
-                        status: 'GFC',
-                      });
-                    }
-                    onUpdateProject({
-                      ...project,
-                      gfcMeta: { ...project.gfcMeta, revisions: revs },
-                    });
-                  }}
-                  className="w-full px-3 py-2 rounded-xl glass-input text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor={`${gfcId}-north`} className="text-[11px] font-cad-mono opacity-60">
-                  North Rotation (°)
-                </label>
-                <input
-                  id={`${gfcId}-north`}
-                  type="number"
-                  value={project.gfcMeta.northAngle}
-                  onChange={(e) =>
-                    onUpdateProject({
-                      ...project,
-                      gfcMeta: { ...project.gfcMeta, northAngle: Number(e.target.value) || 0 },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl glass-input text-xs font-cad-mono"
-                />
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-current/10 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setIsSheetSettingsOpen(false)}
-                className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  isDark
-                    ? 'bg-white text-black hover:bg-zinc-200'
-                    : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
-                }`}
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>Save &amp; Close</span>
-              </button>
-            </div>
-          </div>
-        </div>
+      {settingsModal.open && (
+        <ProSettingsModal
+          key={settingsModal.tab}
+          open={settingsModal.open}
+          onClose={() => setSettingsModal((prev) => ({ ...prev, open: false }))}
+          initialTab={settingsModal.tab}
+          project={project}
+          onUpdateProject={onUpdateProject}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          accentId={accentId}
+          onSelectAccent={onSelectAccent}
+          settings={settings}
+          onUpdateSettings={updateSettings}
+          onResetSettings={
+            onResetWorkspaceSettings ?? (() => setLocalSettings(DEFAULT_WORKSPACE_SETTINGS))
+          }
+          saveStatus={saveStatus}
+          onFlushSave={onFlushSave}
+          onDownloadBackup={onDownloadBackup}
+          onRequestResetProject={onRequestReset ?? onResetProject}
+          onToast={onToast}
+        />
       )}
     </div>
   );

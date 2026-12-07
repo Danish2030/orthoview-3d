@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../styles/fonts-mono.css';
 import {
   ArrowLeft,
@@ -17,20 +17,49 @@ import {
   Edit2,
   Check,
   RotateCcw,
+  Search,
+  SlidersHorizontal,
+  HelpCircle,
+  Copy,
+  Trash2,
+  Plus,
+  FolderOpen,
 } from 'lucide-react';
 import { FormulaTooltip } from './FormulaTooltip';
 import { ProSaveStatusBadge } from './ProSaveStatusBadge';
+import { ProProjectThumbnail } from './ProProjectThumbnail';
+import { ProSettingsModal, ProSettingsTab } from './ProSettingsModal';
+import { buildProCommandPaletteItems } from './buildProCommands';
 import type { ProSaveStatus } from '../../hooks/useProProjectState';
 import { ProModuleId, ProProjectState } from '../../types/pro';
 import { ThemeMode, UserProfile } from '../../types';
-import { AccentId, ACCENT_THEMES } from '../../utils/accentTheme';
+import { AccentId, ACCENT_THEMES, getResolvedAccent } from '../../utils/accentTheme';
 import { formatArea, formatVolume } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
 import {
   computeBoqTakeoff,
   exportProjectAsDxf,
   exportGfcSvgSheetFile,
+  printGfcSheet,
 } from '../../utils/proExport';
+import { exportBoqAsCsvAsync } from '../../utils/exportWorkerClient';
+import {
+  ProGalleryState,
+  createGalleryProjectFromPreset,
+  deleteGalleryProject,
+  duplicateGalleryProject,
+  loadProGallery,
+  saveProGallery,
+  switchGalleryProject,
+  syncActiveProjectInGallery,
+} from '../../utils/proGallery';
+import { PRO_STARTER_PRESETS, ProPresetId } from '../../utils/proPresets';
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  WorkspaceSettings,
+  saveWorkspaceSettings,
+} from '../../utils/workspaceSettings';
+import { CommandPalette } from '../ui';
 import { ToastItem } from '../ToastHost';
 
 interface ProDashboardProps {
@@ -47,6 +76,19 @@ interface ProDashboardProps {
   saveStatus?: ProSaveStatus;
   onRequestReset?: () => void;
   onToast?: (toast: Omit<ToastItem, 'id'>) => void;
+  onOpenShortcuts?: () => void;
+  workspaceSettings?: WorkspaceSettings;
+  onUpdateWorkspaceSettings?: (updater: Partial<WorkspaceSettings>) => void;
+  onResetWorkspaceSettings?: () => void;
+  onFlushSave?: () => void;
+  onDownloadBackup?: () => void;
+  gallery?: ProGalleryState;
+  onSelectGalleryProject?: (projectId: string) => void;
+  onCreateGalleryProject?: (presetId: ProPresetId) => void;
+  onDuplicateGalleryProject?: (projectId: string) => void;
+  onDeleteGalleryProject?: (projectId: string) => void;
+  onNavigateAcademicStudio?: () => void;
+  onNavigateAcademicDashboard?: () => void;
 }
 
 const renderModuleGraphic = (id: ProModuleId, color: string) => {
@@ -319,12 +361,174 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
   saveStatus = 'saved',
   onRequestReset,
   onToast,
+  onOpenShortcuts,
+  workspaceSettings: controlledSettings,
+  onUpdateWorkspaceSettings,
+  onResetWorkspaceSettings,
+  onFlushSave,
+  onDownloadBackup,
+  gallery: controlledGallery,
+  onSelectGalleryProject,
+  onCreateGalleryProject,
+  onDuplicateGalleryProject,
+  onDeleteGalleryProject,
+  onNavigateAcademicStudio,
+  onNavigateAcademicDashboard,
 }) => {
   const handleBack = onBackToMainDashboard || onBackToHome;
   const isDark = theme === 'blueprint';
+  const resolvedAccentHex = getResolvedAccent(accentId, isDark).hex;
   const [isEditingName, setIsEditingName] = useState(false);
   const [projNameInput, setProjNameInput] = useState(project.name);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [settingsModal, setSettingsModal] = useState<{ open: boolean; tab: ProSettingsTab }>({
+    open: false,
+    tab: 'workspace',
+  });
+  const [localSettings, setLocalSettings] = useState<WorkspaceSettings>(DEFAULT_WORKSPACE_SETTINGS);
+  const [localGallery, setLocalGallery] = useState<ProGalleryState>(() => loadProGallery(project));
+
+  const settings = controlledSettings ?? localSettings;
+  const updateSettings = useCallback(
+    (updater: Partial<WorkspaceSettings>) => {
+      if (onUpdateWorkspaceSettings) {
+        onUpdateWorkspaceSettings(updater);
+      } else {
+        setLocalSettings((prev) => {
+          const next = { ...prev, ...updater };
+          saveWorkspaceSettings(next);
+          return next;
+        });
+      }
+    },
+    [onUpdateWorkspaceSettings]
+  );
+
+  const syncedGallery = useMemo(
+    () => controlledGallery ?? syncActiveProjectInGallery(localGallery, project),
+    [controlledGallery, localGallery, project]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsCommandPaletteOpen(false);
+        setSettingsModal((prev) => (prev.open ? { ...prev, open: false } : prev));
+        return;
+      }
+      const isMod = e.ctrlKey || e.metaKey;
+      if (isMod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      } else if (isMod && e.key === ',') {
+        e.preventDefault();
+        setSettingsModal({ open: true, tab: 'workspace' });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleGallerySwitch = (id: string) => {
+    if (onSelectGalleryProject) {
+      onSelectGalleryProject(id);
+      return;
+    }
+    const res = switchGalleryProject(syncedGallery, id);
+    if (!res) return;
+    setLocalGallery(res.gallery);
+    saveProGallery(res.gallery);
+    onUpdateProject(res.activeProject);
+  };
+
+  const handleGalleryCreate = (presetId: ProPresetId) => {
+    if (onCreateGalleryProject) {
+      onCreateGalleryProject(presetId);
+      return;
+    }
+    const res = createGalleryProjectFromPreset(syncedGallery, project, presetId);
+    setLocalGallery(res.gallery);
+    saveProGallery(res.gallery);
+    onUpdateProject(res.activeProject);
+  };
+
+  const handleGalleryDuplicate = (id: string) => {
+    if (onDuplicateGalleryProject) {
+      onDuplicateGalleryProject(id);
+      return;
+    }
+    const res = duplicateGalleryProject(syncedGallery, id);
+    if (!res) return;
+    setLocalGallery(res.gallery);
+    saveProGallery(res.gallery);
+    onUpdateProject(res.activeProject);
+  };
+
+  const handleGalleryDelete = (id: string) => {
+    if (onDeleteGalleryProject) {
+      onDeleteGalleryProject(id);
+      return;
+    }
+    const res = deleteGalleryProject(syncedGallery, id);
+    if (!res) return;
+    setLocalGallery(res.gallery);
+    saveProGallery(res.gallery);
+    onUpdateProject(res.activeProject);
+  };
+
+  const commandPaletteItems = useMemo(
+    () =>
+      buildProCommandPaletteItems({
+        project,
+        onUpdateProject,
+        theme,
+        onToggleTheme,
+        settings,
+        onUpdateSettings: updateSettings,
+        onOpenModule,
+        onOpenSettings: (tab = 'workspace') => setSettingsModal({ open: true, tab }),
+        onOpenShortcuts,
+        onNavigateAcademicStudio,
+        onNavigateAcademicDashboard,
+        onExportDxf: () => {
+          exportProjectAsDxf(project);
+          onToast?.({ title: 'DXF exported', detail: `${project.name}.dxf`, tone: 'success' });
+        },
+        onExportSvg: () => {
+          exportGfcSvgSheetFile(project, 'floor-plan');
+          onToast?.({
+            title: 'GFC Sheet downloaded',
+            detail: 'Floor plan ISO sheet (.svg)',
+            tone: 'success',
+          });
+        },
+        onExportCsv: () => {
+          exportBoqAsCsvAsync(project)
+            .then(() => onToast?.({ title: 'BOQ CSV exported', tone: 'success' }))
+            .catch((err) =>
+              onToast?.({ title: 'BOQ export failed', detail: String(err), tone: 'warning' })
+            );
+        },
+        onPrintSheet: () => {
+          printGfcSheet(project, 'floor-plan');
+          onToast?.({ title: 'Print sheet opened', tone: 'info' });
+        },
+      }),
+    [
+      project,
+      onUpdateProject,
+      theme,
+      onToggleTheme,
+      settings,
+      updateSettings,
+      onOpenModule,
+      onOpenShortcuts,
+      onNavigateAcademicStudio,
+      onNavigateAcademicDashboard,
+      onToast,
+    ]
+  );
 
   useEffect(() => {
     if (isEditingName) {
@@ -359,8 +563,13 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
   }, [project]);
 
   const handleSaveProjectName = () => {
-    if (projNameInput.trim()) {
-      onUpdateProject({ ...project, name: projNameInput.trim() });
+    const trimmed = projNameInput.trim();
+    if (trimmed) {
+      onUpdateProject({
+        ...project,
+        name: trimmed,
+        gfcMeta: { ...project.gfcMeta, projectTitle: trimmed },
+      });
     }
     setIsEditingName(false);
   };
@@ -492,7 +701,10 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                   <button
                     type="button"
                     aria-label="Rename project"
-                    onClick={() => setIsEditingName(true)}
+                    onClick={() => {
+                      setProjNameInput(project.name);
+                      setIsEditingName(true);
+                    }}
                     title="Rename project"
                     className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer shrink-0 vd-focus-ring rounded"
                   >
@@ -509,7 +721,22 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
         </div>
 
         {/* Right Settings Strip */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Command Palette Trigger (Ctrl+K) */}
+          <button
+            type="button"
+            aria-label="Open Command Palette (Ctrl+K)"
+            onClick={() => setIsCommandPaletteOpen(true)}
+            title="Quick Command Palette (Ctrl+K)"
+            className="px-2.5 py-1.5 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer hover:border-current/30 shrink-0 vd-focus-ring"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Commands</span>
+            <kbd className="hidden xl:inline px-1 py-0.5 text-[9px] font-mono rounded border border-current/20 opacity-65">
+              ⌘K
+            </kbd>
+          </button>
+
           {/* Unit System Toggle (Metric <-> Imperial) */}
           <div className="p-0.5 rounded-full glass-pill flex items-center text-[11px] font-semibold">
             <button
@@ -555,6 +782,30 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
             ))}
           </div>
 
+          {/* Workspace Settings Trigger */}
+          <button
+            type="button"
+            aria-label="Open Workspace Settings"
+            onClick={() => setSettingsModal({ open: true, tab: 'workspace' })}
+            title="Workspace Settings (Ctrl+,)"
+            className="w-8 h-8 rounded-full glass-pill flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer vd-focus-ring shrink-0"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Keyboard Shortcuts Trigger */}
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              aria-label="Keyboard Shortcuts"
+              onClick={onOpenShortcuts}
+              title="Keyboard Shortcuts (?)"
+              className="hidden sm:flex w-8 h-8 rounded-full glass-pill items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer vd-focus-ring shrink-0"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+          )}
+
           {/* Reset Project Trigger */}
           {onRequestReset && (
             <button
@@ -588,8 +839,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
 
       {/* Main Body */}
       <main className="flex-1 min-h-0 max-w-[1400px] w-full mx-auto p-4 sm:p-8 space-y-6 overflow-y-auto custom-scrollbar">
-        {/* KPI Strip */}
-        <section className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
+        {/* KPI Strip (`S2-04`: clean wrapping across 390 / 768 / 1440) */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
             <span className="text-[11px] font-semibold text-[var(--ink-muted)] uppercase tracking-wider inline-flex items-center gap-1">
               Built-Up Area
@@ -685,7 +936,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl glass-card flex flex-col justify-between col-span-2 md:col-span-1">
+          <div className="p-4 rounded-2xl glass-card flex flex-col justify-between sm:col-span-2 lg:col-span-1">
             <span className="text-[11px] font-semibold text-[var(--ink-muted)] uppercase tracking-wider">
               Release Status
             </span>
@@ -700,7 +951,139 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
         </section>
 
-        {/* 7 Professional Builders Modules Grid */}
+        {/* Multi-Project Gallery with Real SVG Architectural Thumbnails (`S2-03`) */}
+        <section aria-label="Project Gallery" className="space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold tracking-tight flex items-center gap-2">
+                <FolderOpen className="w-4 h-4 text-[var(--accent-ink)]" />
+                <span>Project Gallery ({syncedGallery.projects.length})</span>
+              </h2>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Switch active project, create from architectural templates, or duplicate layouts
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {PRO_STARTER_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleGalleryCreate(preset.id)}
+                  className="px-2.5 py-1 rounded-full glass-pill text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--accent-hex)] vd-focus-ring"
+                  title={`Create new project from ${preset.label} preset`}
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>{preset.shortLabel}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => handleGalleryDuplicate(syncedGallery.activeProjectId)}
+                className="px-2.5 py-1 rounded-full glass-pill text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:border-current/30 vd-focus-ring"
+                title="Duplicate active project"
+              >
+                <Copy className="w-3 h-3" />
+                <span>Duplicate</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {syncedGallery.projects.map((entry) => {
+              const isActive = entry.id === project.id;
+              const entryMetrics = computeBuildingMetrics(entry.project);
+              return (
+                <article
+                  key={entry.id}
+                  className={`p-4 rounded-2xl glass-card flex flex-col justify-between gap-3 transition-all ${
+                    isActive ? 'ring-2 ring-[var(--accent-hex)] border-transparent' : ''
+                  }`}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-sm truncate text-[var(--ink-primary)]">
+                            {entry.name}
+                          </span>
+                          {isActive && (
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-cad-mono font-bold uppercase bg-[var(--accent-soft)] text-[var(--accent-ink)] shrink-0">
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] font-cad-mono text-[var(--ink-muted)] mt-0.5 tabular-nums">
+                          {entry.project.rooms.length} rooms • {entryMetrics.numFloors}F •{' '}
+                          {formatArea(entryMetrics.totalBuiltUpAreaSqM, project.unitSystem)}
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-cad-mono text-[var(--ink-muted)] shrink-0">
+                        {entry.updatedAt}
+                      </span>
+                    </div>
+
+                    <ProProjectThumbnail
+                      project={entry.project}
+                      isDark={isDark}
+                      accentHex={resolvedAccentHex}
+                      className="w-full h-24 rounded-xl"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!isActive) handleGallerySwitch(entry.id);
+                          onOpenModule('floor-plan');
+                        }}
+                        className="px-3 py-1 rounded-full glass-pill-active text-[11px] font-semibold cursor-pointer vd-focus-ring"
+                      >
+                        Open Studio
+                      </button>
+                      {!isActive && (
+                        <button
+                          type="button"
+                          onClick={() => handleGallerySwitch(entry.id)}
+                          className="px-2.5 py-1 rounded-full glass-pill text-[11px] font-semibold cursor-pointer vd-focus-ring"
+                        >
+                          Activate
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={`Duplicate ${entry.name}`}
+                        onClick={() => handleGalleryDuplicate(entry.id)}
+                        title="Duplicate project"
+                        className="p-1.5 rounded-full hover:bg-current/10 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer vd-focus-ring"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      {syncedGallery.projects.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Delete ${entry.name}`}
+                          onClick={() => handleGalleryDelete(entry.id)}
+                          title="Delete project from gallery"
+                          className="p-1.5 rounded-full hover:bg-rose-500/15 text-[var(--ink-muted)] hover:text-rose-500 cursor-pointer vd-focus-ring"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 7 Professional Builders Modules Grid (`S2-04`: Flagship featured card + balanced 3×2 grid) */}
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -713,6 +1096,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
+                type="button"
                 onClick={() => {
                   exportProjectAsDxf(project);
                   onToast?.({
@@ -727,6 +1111,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                 <span>Export .DXF</span>
               </button>
               <button
+                type="button"
                 onClick={() => {
                   exportGfcSvgSheetFile(project, 'floor-plan');
                   onToast?.({
@@ -744,40 +1129,64 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {PRO_MODULE_CARDS.map((card) => {
+            {PRO_MODULE_CARDS.map((card, idx) => {
               const Icon = card.icon;
+              const isFlagship = idx === 0;
               return (
                 <button
                   key={card.id}
                   type="button"
                   onClick={() => onOpenModule(card.id)}
-                  className="p-5 rounded-3xl glass-card hover:border-[var(--accent-hex)] transition-all cursor-pointer group flex flex-col justify-between space-y-4 shadow-sm hover:shadow-xl text-left w-full"
+                  className={`p-5 rounded-3xl glass-card hover:border-[var(--accent-hex)] transition-all cursor-pointer group flex flex-col justify-between gap-4 shadow-sm hover:shadow-xl text-left w-full ${
+                    isFlagship ? 'md:col-span-2 lg:col-span-3' : ''
+                  }`}
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between">
-                      <div
-                        className="w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-110"
-                        style={{ backgroundColor: `${card.color}20`, color: card.color }}
-                      >
-                        <Icon className="w-5 h-5" />
+                  <div
+                    className={
+                      isFlagship
+                        ? 'grid grid-cols-1 lg:grid-cols-5 gap-4 items-center w-full'
+                        : 'space-y-3'
+                    }
+                  >
+                    <div className={isFlagship ? 'lg:col-span-3 space-y-3' : 'space-y-3'}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div
+                          className="w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-110"
+                          style={{ backgroundColor: `${card.color}20`, color: card.color }}
+                        >
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <span className="text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
+                          {card.badge}
+                        </span>
                       </div>
-                      <span className="text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
-                        {card.badge}
-                      </span>
+
+                      {!isFlagship && (
+                        <div className="rounded-2xl bg-black/[0.03] dark:bg-white/[0.03] border border-current/10 p-2 overflow-hidden">
+                          {renderModuleGraphic(card.id, card.color)}
+                        </div>
+                      )}
+
+                      <div>
+                        <h3 className="font-bold text-base group-hover:text-[var(--accent-ink)] transition-colors">
+                          {card.title}
+                        </h3>
+                        <p className="text-xs text-[var(--ink-muted)] mt-1 leading-relaxed line-clamp-2">
+                          {card.description}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="rounded-2xl bg-black/[0.03] dark:bg-white/[0.03] border border-current/10 p-2 overflow-hidden">
-                      {renderModuleGraphic(card.id, card.color)}
-                    </div>
-
-                    <div>
-                      <h3 className="font-bold text-base group-hover:text-[var(--accent-ink)] transition-colors">
-                        {card.title}
-                      </h3>
-                      <p className="text-xs text-[var(--ink-muted)] mt-1 leading-relaxed line-clamp-2">
-                        {card.description}
-                      </p>
-                    </div>
+                    {isFlagship && (
+                      <div className="lg:col-span-2">
+                        <ProProjectThumbnail
+                          project={project}
+                          isDark={isDark}
+                          accentHex={resolvedAccentHex}
+                          className="w-full h-32 rounded-2xl"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-2 border-t border-current/10 flex items-center justify-between text-xs font-semibold text-[var(--accent-ink)] w-full">
@@ -790,6 +1199,39 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
         </section>
       </main>
+
+      <CommandPalette
+        open={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        items={commandPaletteItems}
+        title="VectorDesk Pro Command Palette"
+        placeholder="Jump to studio, export, settings, or template..."
+      />
+
+      {settingsModal.open && (
+        <ProSettingsModal
+          key={settingsModal.tab}
+          open={settingsModal.open}
+          onClose={() => setSettingsModal((prev) => ({ ...prev, open: false }))}
+          initialTab={settingsModal.tab}
+          project={project}
+          onUpdateProject={onUpdateProject}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          accentId={accentId}
+          onSelectAccent={onSelectAccent}
+          settings={settings}
+          onUpdateSettings={updateSettings}
+          onResetSettings={
+            onResetWorkspaceSettings ?? (() => setLocalSettings(DEFAULT_WORKSPACE_SETTINGS))
+          }
+          saveStatus={saveStatus}
+          onFlushSave={onFlushSave}
+          onDownloadBackup={onDownloadBackup}
+          onRequestResetProject={onRequestReset}
+          onToast={onToast}
+        />
+      )}
     </div>
   );
 };
