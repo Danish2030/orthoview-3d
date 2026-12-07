@@ -18,6 +18,7 @@ export interface VdRenderProbeApi {
   readonly webgl2ContextsCreated: number;
   getTotalRenders: () => number;
   getHost: (id: string) => RenderHostTelemetry | null;
+  setToneMapping: (id: string, preset: 'aces' | 'agx' | 'none') => boolean;
 }
 
 const isProbeEnabled = (): boolean => {
@@ -32,6 +33,7 @@ const isProbeEnabled = (): boolean => {
 };
 
 const hostsMap: Record<string, RenderHostTelemetry> = {};
+const toneMappingHandlers = new Map<string, (preset: 'aces' | 'agx' | 'none') => void>();
 let webgl2ContextsCreated = 0;
 
 function ensureGlobalProbe(): void {
@@ -49,7 +51,26 @@ function ensureGlobalProbe(): void {
       getHost(id: string) {
         return hostsMap[id] ?? null;
       },
+      setToneMapping(id: string, preset: 'aces' | 'agx' | 'none') {
+        const handler = toneMappingHandlers.get(id);
+        if (!handler) return false;
+        handler(preset);
+        return true;
+      },
     };
+  }
+}
+
+export function registerProbeToneMappingHandler(
+  id: string,
+  handler: ((preset: 'aces' | 'agx' | 'none') => void) | null
+): void {
+  if (!isProbeEnabled()) return;
+  ensureGlobalProbe();
+  if (handler) {
+    toneMappingHandlers.set(id, handler);
+  } else {
+    toneMappingHandlers.delete(id);
   }
 }
 

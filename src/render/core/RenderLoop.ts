@@ -17,6 +17,8 @@ export interface Stage3RenderLoopOptions {
   onBeforeRender?: (time: number) => boolean;
   /** Optional post-render hook receiving camera movement flag and cumulative render count. */
   onAfterRender?: (time: number, cameraMoved: boolean, renderCount: number) => void;
+  /** Optional idle transition callback (`false` immediately on invalidation, `true` on settle). */
+  onIdleChange?: (isIdle: boolean, renderCount: number) => void;
   /** Optional externally managed lost state reader. */
   isContextLost?: () => boolean;
 }
@@ -61,8 +63,16 @@ export function hasCameraConverged(
  * execute in the `1 s` window after control release + damping settle.
  */
 export function createStage3RenderLoop(opts: Stage3RenderLoopOptions): Stage3RenderLoopHandle {
-  const { container, controls, camera, onRender, onBeforeRender, onAfterRender, isContextLost } =
-    opts;
+  const {
+    container,
+    controls,
+    camera,
+    onRender,
+    onBeforeRender,
+    onAfterRender,
+    onIdleChange,
+    isContextLost,
+  } = opts;
 
   let rafId: number | null = null;
   let disposed = false;
@@ -127,33 +137,37 @@ export function createStage3RenderLoop(opts: Stage3RenderLoopOptions): Stage3Ren
 
     onRender();
     renderCount += 1;
-    onAfterRender?.(time, !converged || settleFramesRemaining > 0, renderCount);
 
+    let keepGoing: boolean;
     if (wantsContinuous || isDragging) {
       settledConsecutiveTicks = 0;
-      return true;
-    }
-
-    if (converged) {
-      settledConsecutiveTicks += 1;
+      keepGoing = true;
     } else {
-      settledConsecutiveTicks = 0;
+      if (converged) {
+        settledConsecutiveTicks += 1;
+      } else {
+        settledConsecutiveTicks = 0;
+      }
+
+      if (settleFramesRemaining > 0) {
+        settleFramesRemaining -= 1;
+      }
+
+      if (settledConsecutiveTicks >= 2 && settleFramesRemaining === 0) {
+        keepGoing = false;
+      } else if (settleDeadlineMs > 0 && time >= settleDeadlineMs) {
+        settleFramesRemaining = 0;
+        keepGoing = false;
+      } else {
+        keepGoing = !converged || settleFramesRemaining > 0;
+      }
     }
 
-    if (settleFramesRemaining > 0) {
-      settleFramesRemaining -= 1;
+    onAfterRender?.(time, !converged || keepGoing, renderCount);
+    if (!keepGoing) {
+      onIdleChange?.(true, renderCount);
     }
-
-    // Early termination once OrbitControls damping tail falls cleanly below normalized threshold
-    if (settledConsecutiveTicks >= 2 && settleFramesRemaining === 0) {
-      return false;
-    }
-    if (settleDeadlineMs > 0 && time >= settleDeadlineMs && settledConsecutiveTicks >= 1) {
-      settleFramesRemaining = 0;
-      return false;
-    }
-
-    return !converged || settleFramesRemaining > 0;
+    return keepGoing;
   };
 
   const tick = (time: number) => {
@@ -176,6 +190,7 @@ export function createStage3RenderLoop(opts: Stage3RenderLoopOptions): Stage3Ren
       Math.min(MAX_DAMPING_COAST_FRAMES, frames)
     );
     settleDeadlineMs = performance.now() + MAX_DAMPING_COAST_MS;
+    onIdleChange?.(false, renderCount);
     schedule();
   };
 

@@ -283,7 +283,7 @@ export const ProSettingsModal: React.FC<ProSettingsModalProps> = ({
             />
 
             <Select
-              label="3D Viewport Render Tier (Stage 3+ Ready)"
+              label="3D Viewport Render Tier"
               value={settings.renderQuality}
               onChange={(val) => onUpdateSettings({ renderQuality: val as RenderQualityPref })}
               options={[

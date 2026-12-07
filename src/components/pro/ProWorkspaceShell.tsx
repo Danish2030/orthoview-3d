@@ -91,6 +91,7 @@ export interface ProWorkspaceShellProps {
   onSetInspectorOpenMobile: (open: boolean) => void;
   activeTool?: ProToolId;
   onSelectTool?: (tool: ProToolId) => void;
+  webglFallbackReason?: string | null;
   statusExtra?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -116,8 +117,8 @@ function useMediaMatches(query: string, fallback: boolean): boolean {
 }
 
 /**
- * Shared Pro workstation layout wrapping every CAD module (`S2-01` / `A3`):
- * left tool rail, center viewport header with Technical-only switch,
+ * Shared Pro workstation layout wrapping every CAD module (`S2-01` / `A3` / `S3-05`):
+ * left tool rail, center viewport header with `Technical | Shaded | Realistic` switch,
  * single-mounted right `<aside>` / mobile `<BottomSheet>` inspector, and bottom `StatusBar`.
  */
 export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
@@ -143,6 +144,7 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
   onSetInspectorOpenMobile,
   activeTool: controlledTool,
   onSelectTool,
+  webglFallbackReason,
   statusExtra,
   children,
 }) => {
@@ -426,7 +428,12 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
 
               <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                 {viewportToolbarRight}
-                <ViewportRenderModeControl />
+                <ViewportRenderModeControl
+                  value={webglFallbackReason ? 'technical' : settings.renderMode}
+                  onChange={(mode) => onUpdateSettings({ renderMode: mode })}
+                  disabledModes={webglFallbackReason ? ['shaded', 'realistic'] : undefined}
+                  fallbackReason={webglFallbackReason ?? undefined}
+                />
                 <button
                   type="button"
                   onClick={() => setIsDesktopInspectorOpen((prev) => !prev)}
@@ -448,15 +455,20 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
             </div>
           ) : (
             <div className="px-2.5 py-2 z-20 shrink-0 flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/90 backdrop-blur-sm">
-              <div className="flex items-center justify-between gap-2 w-full min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 w-full min-w-0">
                 <div
-                  className="shrink-0 overflow-x-auto scrollbar-none"
+                  className="min-w-0 max-w-full overflow-x-auto scrollbar-none"
                   data-testid="pro-compact-tool-palette"
                 >
                   {toolButtons('horizontal')}
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <ViewportRenderModeControl />
+                <div className="flex flex-wrap items-center gap-1.5 max-w-full ml-auto">
+                  <ViewportRenderModeControl
+                    value={webglFallbackReason ? 'technical' : settings.renderMode}
+                    onChange={(mode) => onUpdateSettings({ renderMode: mode })}
+                    disabledModes={webglFallbackReason ? ['shaded', 'realistic'] : undefined}
+                    fallbackReason={webglFallbackReason ?? undefined}
+                  />
                   <button
                     type="button"
                     onClick={() => onSetInspectorOpenMobile(true)}
@@ -632,7 +644,15 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
 
         <div className="flex items-center gap-2 shrink-0">
           {statusExtra && <span className="hidden lg:inline-flex">{statusExtra}</span>}
-          <StatusBarItem value="Technical" />
+          <StatusBarItem
+            value={
+              (webglFallbackReason ? 'technical' : settings.renderMode) === 'realistic'
+                ? 'Realistic'
+                : (webglFallbackReason ? 'technical' : settings.renderMode) === 'shaded'
+                  ? 'Shaded'
+                  : 'Technical'
+            }
+          />
         </div>
       </StatusBar>
     </div>

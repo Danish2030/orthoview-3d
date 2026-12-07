@@ -19,7 +19,12 @@ import {
 import { ViewCube } from './ViewCube';
 import { AccentId, getAccentConfig } from '../utils/accentTheme';
 import { useViewportKeyboard } from '../hooks/useViewportKeyboard';
-import { createOnDemandLoop, disposeObject3D, OnDemandLoopHandle } from '../utils/threeLifecycle';
+import {
+  acquireSharedAcademicRenderer,
+  createStage3RenderLoop,
+  type Stage3RenderLoopHandle,
+} from '../render/core';
+import { disposeObject3D } from '../utils/threeLifecycle';
 import {
   DisplayOptions,
   HighlightTarget,
@@ -60,7 +65,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const savedTargetRef = useRef<THREE.Vector3 | null>(null);
   const isUserDraggingRef = useRef<boolean>(false);
   const prevGeometryRef = useRef<THREE.BufferGeometry | null>(null);
-  const loopRef = useRef<OnDemandLoopHandle | null>(null);
+  const loopRef = useRef<Stage3RenderLoopHandle | null>(null);
   const highlightGroupRef = useRef<THREE.Group | null>(null);
   const isAutoSpinRef = useRef<boolean>(false);
   const lastMatrixRef = useRef<number[] | null>(null);
@@ -103,20 +108,22 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const canvas = canvasRef.current;
     if (!container || !canvas) return;
 
-    // Renderer with high shadow fidelity and tone mapping
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
+    // Shared Academic WebGL2 context pool (`S3-02`, `S-3`: 5 contexts -> 1)
+    let loop: Stage3RenderLoopHandle | null = null;
+    const lease = acquireSharedAcademicRenderer({
+      onContextLost: () => {
+        setWebglContextLost(true);
+        loop?.setContextLost(true);
+      },
+      onContextRestored: () => {
+        setWebglContextLost(false);
+        loop?.setContextLost(false);
+        loop?.invalidate(2);
+      },
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = isDark ? 1.15 : 1.05;
-    renderer.localClippingEnabled = true;
+    if (lease.isContextLost()) {
+      queueMicrotask(() => setWebglContextLost(true));
+    }
 
     // Scene
     const scene = new THREE.Scene();
@@ -580,14 +587,28 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     let lastMatrixUpdate = 0;
     lastMatrixRef.current = null;
 
-    const loop = createOnDemandLoop({
+    loop = createStage3RenderLoop({
       container,
       canvas,
-      renderer,
-      scene,
-      camera,
       controls,
-      onContextChange: setWebglContextLost,
+      camera,
+      isContextLost: () => lease.isContextLost(),
+      onRender: () => {
+        const w = Math.max(1, container.clientWidth);
+        const h = Math.max(1, container.clientHeight);
+        lease.renderToCanvas2D({
+          targetCanvas: canvas,
+          scene,
+          camera,
+          cssWidth: w,
+          cssHeight: h,
+          dpr: Math.min(window.devicePixelRatio || 1, 2),
+          clearColor: isDark ? 0x0a0a0c : 0xf4f5f7,
+          clearAlpha: 1,
+          useShadows: true,
+          toneMappingExposure: isDark ? 1.15 : 1.05,
+        });
+      },
       onBeforeRender: () => {
         let keepGoing = false;
         if (!scaleDone) {
@@ -635,8 +656,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      loop.renderNow();
+      loop?.renderNow();
     };
 
     const resizeObserver = new ResizeObserver(() => handleResize());
@@ -648,12 +668,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('end', onControlEnd);
       resizeObserver.disconnect();
-      loop.dispose();
+      loop?.dispose();
       loopRef.current = null;
       highlightGroupRef.current = null;
       controls.dispose();
       disposeObject3D(scene, new Set([geometry]));
-      renderer.dispose();
+      lease.release();
     };
   }, [
     geometry,

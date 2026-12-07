@@ -12,6 +12,7 @@ import { probeWebGLCapabilities, resolveQualityConfig, type QualityConfig } from
 import { createStage3RenderLoop, type Stage3RenderLoopHandle } from './RenderLoop';
 import {
   recordWebGL2ContextCreated,
+  registerProbeToneMappingHandler,
   removeRenderHostProbe,
   updateRenderHostProbe,
 } from './RenderProbe';
@@ -217,6 +218,9 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
       publishProbe(renderCount, loop.isIdle());
       onAfterRender?.(time, cameraMoved, renderCount);
     },
+    onIdleChange(isIdle, renderCount) {
+      publishProbe(renderCount, isIdle);
+    },
     isContextLost: () => contextLost,
   });
 
@@ -239,13 +243,17 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
       })
     : () => {};
 
+  let lastWidth = initW;
+  let lastHeight = initH;
   let resizeObserver: ResizeObserver | null = null;
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
       if (disposed) return;
       const w = Math.max(1, Math.round(container.clientWidth));
       const h = Math.max(1, Math.round(container.clientHeight));
-      if (w < 2 || h < 2) return;
+      if (w < 2 || h < 2 || (w === lastWidth && h === lastHeight)) return;
+      lastWidth = w;
+      lastHeight = h;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       if (renderer) {
@@ -259,7 +267,16 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
     resizeObserver.observe(container);
   }
 
-  publishProbe(0, true);
+  registerProbeToneMappingHandler(id, (preset) => {
+    if (!renderer || disposed) return;
+    applyRendererColorManagement(renderer, {
+      toneMapping: preset,
+      exposure: renderer.toneMappingExposure,
+    });
+    loop.renderNow();
+  });
+
+  publishProbe(0, loop.isIdle());
 
   return {
     scene,
@@ -286,6 +303,19 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
         tracker: sceneTracker,
         quality,
         mode: currentMode,
+      });
+      // Scope directional depth material per scene build (`S-6`): avoids three@0.160.0 WebGLShadowMap's
+      // shared `_depthMaterial` singleton retaining a stale `.map` uniform across textured->untextured switches.
+      let sharedDepthMat: THREE.MeshDepthMaterial | null = null;
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && obj.castShadow && !obj.customDepthMaterial) {
+          if (!sharedDepthMat) {
+            sharedDepthMat = sceneTracker.trackMaterial(
+              new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
+            );
+          }
+          obj.customDepthMaterial = sharedDepthMat;
+        }
       });
       loop.invalidate(2);
     },
@@ -330,6 +360,7 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
         disposeStudioEnvironment(renderer);
         renderer.dispose();
       }
+      registerProbeToneMappingHandler(id, null);
       removeRenderHostProbe(id);
     },
   };

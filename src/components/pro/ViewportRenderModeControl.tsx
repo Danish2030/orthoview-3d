@@ -1,39 +1,86 @@
 import React from 'react';
-import { Compass } from 'lucide-react';
 
-export type ViewportRenderMode = 'technical';
+export type ViewportRenderMode = 'technical' | 'shaded' | 'realistic';
 
 export interface ViewportRenderModeControlProps {
+  value?: ViewportRenderMode;
+  onChange?: (mode: ViewportRenderMode) => void;
+  disabledModes?: readonly ViewportRenderMode[];
+  fallbackReason?: string;
   className?: string;
 }
 
+const RENDER_MODE_OPTIONS: ReadonlyArray<{
+  id: ViewportRenderMode;
+  label: string;
+  description: string;
+}> = [
+  {
+    id: 'technical',
+    label: 'Technical',
+    description: 'Precision CAD edges and metric linework',
+  },
+  {
+    id: 'shaded',
+    label: 'Shaded',
+    description: 'Neutral clay studio lighting with contact AO and soft shadows',
+  },
+  {
+    id: 'realistic',
+    label: 'Realistic',
+    description: 'PBR architectural materials, ACES tone mapping, and SMAA',
+  },
+];
+
 /**
- * Viewport render mode control in the Pro shell (`S2-02` / Amendment `A3`).
- *
- * Stage 2 exposes `Technical` only — `Shaded` and `Realistic` options remain absent
- * from the DOM until the Stage 3 Three.js lighting and material pipeline lands.
+ * Viewport render mode control (`S3-05`, `A3`, `A15`).
+ * Exposes `Technical | Shaded | Realistic` radio buttons; gracefully disables GPU modes
+ * only when WebGL2 hardware fallback forces `Technical`.
  */
 export const ViewportRenderModeControl: React.FC<ViewportRenderModeControlProps> = ({
+  value = 'technical',
+  onChange,
+  disabledModes = [],
+  fallbackReason,
   className = '',
 }) => {
+  const disabledSet = new Set(disabledModes);
+
   return (
     <div
       role="radiogroup"
       aria-label="Viewport render mode"
       data-testid="viewport-render-mode-control"
-      className={`inline-flex items-center p-0.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] ${className}`}
+      title={fallbackReason || 'Switch viewport render mode (Technical, Shaded, Realistic)'}
+      className={`inline-flex items-center gap-0.5 rounded-[var(--radius-pill)] p-0.5 border border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[11px] font-semibold select-none ${className}`}
     >
-      <button
-        type="button"
-        role="radio"
-        aria-checked="true"
-        data-render-mode="technical"
-        title="Active viewport mode: Technical orthographic / CAD lines"
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-pill)] text-[11px] font-semibold bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[var(--shadow-xs)] border border-[var(--border-subtle)] cursor-default vd-focus-ring"
-      >
-        <Compass aria-hidden="true" className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-        <span>Technical</span>
-      </button>
+      {RENDER_MODE_OPTIONS.map((option) => {
+        const isChecked = value === option.id;
+        const isDisabled = disabledSet.has(option.id);
+        return (
+          <button
+            key={option.id}
+            type="button"
+            role="radio"
+            aria-checked={isChecked}
+            disabled={isDisabled}
+            title={isDisabled && fallbackReason ? fallbackReason : option.description}
+            onClick={() => {
+              if (!isDisabled && onChange && option.id !== value) {
+                onChange(option.id);
+              }
+            }}
+            data-testid={`render-mode-${option.id}`}
+            className={`px-2 py-0.5 rounded-[var(--radius-pill)] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed vd-focus-ring ${
+              isChecked
+                ? 'glass-pill-active shadow-xs'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 };
