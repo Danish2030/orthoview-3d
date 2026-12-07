@@ -304,7 +304,12 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
         }}
       />
 
-      <canvas ref={canvasRef} className="w-full h-full block relative z-0" />
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={`${label} (${planeName}) — ${dimensionsSummary}`}
+        className="w-full h-full block relative z-0"
+      />
 
       {/* Minimalist View Header Tag */}
       <div className="absolute top-2 left-2.5 right-16 z-10 pointer-events-none flex flex-col gap-0.5">
@@ -314,13 +319,13 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
           </span>
           <span
             className={`hidden sm:inline-block text-[10px] font-medium px-2 py-0.5 rounded-full ${
-              isDark ? 'bg-white/10 text-zinc-300' : 'bg-black/5 text-zinc-600'
+              isDark ? 'bg-white/10 text-zinc-300' : 'bg-black/5 text-slate-700'
             }`}
           >
             {planeName}
           </span>
         </div>
-        <span className="hidden sm:block text-[10px] opacity-55 pl-1 tabular-nums truncate">
+        <span className="hidden sm:block text-[10px] text-[var(--ink-muted)] pl-1 tabular-nums truncate">
           {sublabel} • {dimensionsSummary}
         </span>
       </div>

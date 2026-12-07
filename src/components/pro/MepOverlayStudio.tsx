@@ -627,8 +627,9 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
             </span>
             <button
               type="button"
+              aria-label="Close MEP services inspector"
               onClick={() => setIsInspectorOpen(false)}
-              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer"
+              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer vd-focus-ring"
             >
               <X className="w-4 h-4" />
             </button>
@@ -683,8 +684,10 @@ export const MepOverlayStudio: React.FC<MepOverlayStudioProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-bold text-xs font-cad-mono">{selectedNode.tag}</span>
               <button
+                type="button"
+                aria-label={`Delete service point ${selectedNode.tag}`}
                 onClick={() => handleDeleteNode(selectedNode.id)}
-                className="text-rose-500 hover:opacity-100 cursor-pointer p-0.5"
+                className="text-rose-500 hover:opacity-100 cursor-pointer p-0.5 vd-focus-ring"
                 title="Delete Service Point"
               >
                 <Trash2 className="w-3.5 h-3.5" />

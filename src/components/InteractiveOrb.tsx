@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { useViewportKeyboard } from '../hooks/useViewportKeyboard';
 
 export type OrbViewMode = 'wireframe' | 'solid' | 'planes';
 
@@ -18,6 +19,7 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
   solidLabel,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const orbRegionRef = useRef<HTMLDivElement | null>(null);
   const hudRef = useRef<HTMLSpanElement | null>(null);
   const scheduleRenderRef = useRef<(() => void) | null>(null);
   const [viewMode, setViewMode] = useState<OrbViewMode>('wireframe');
@@ -502,6 +504,15 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
     { id: 'planes', label: 'VP/HP' },
   ];
 
+  useViewportKeyboard(orbRegionRef, {
+    onOrbit: (dy, dp) => {
+      stateRef.current.yaw += dy;
+      stateRef.current.pitch = Math.max(-1.4, Math.min(1.4, stateRef.current.pitch + dp));
+      stateRef.current.lastInteraction = performance.now();
+    },
+    onReset: snapToIsometric,
+  });
+
   return (
     <div className="relative z-10 flex flex-col items-center justify-center my-1">
       <div className="flex items-center gap-1 p-0.5 rounded-full bg-white/[0.07] border border-white/10 mb-1.5">
@@ -519,7 +530,17 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
         ))}
       </div>
 
-      <div className="relative w-full h-44 sm:h-48 flex items-center justify-center gpu-layer">
+      <div
+        ref={orbRegionRef}
+        role="region"
+        aria-label={`Interactive 360 degree preview: ${solidLabel}`}
+        tabIndex={0}
+        className="relative w-full h-44 sm:h-48 flex items-center justify-center gpu-layer vd-focus-ring rounded-xl"
+      >
+        <p id="orb-a11y-desc" className="sr-only">
+          Interactive 360 degree solid orb for {solidLabel}. Use arrow keys to rotate or click ISO
+          to reset orientation.
+        </p>
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -527,7 +548,8 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onDoubleClick={snapToIsometric}
-          aria-label={`Interactive 360 degree CAD sphere for ${solidLabel}. Drag to rotate, double tap to reset to isometric.`}
+          aria-label={`Interactive 360 degree CAD sphere for ${solidLabel}`}
+          aria-describedby="orb-a11y-desc"
           className={`w-full h-full touch-none select-none ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}
@@ -537,15 +559,16 @@ export const InteractiveOrb: React.FC<InteractiveOrbProps> = ({
       <div className="flex items-center gap-2 mt-1">
         <span
           ref={hudRef}
-          className="px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-[10px] font-mono text-white/80 tabular-nums"
+          className="px-2.5 py-0.5 rounded-full bg-white/[0.12] border border-white/15 text-[10px] font-mono text-white/95 tabular-nums"
         >
           α 35° • β 45°
         </span>
         <button
           type="button"
+          aria-label="ISO — Snap orb back to Isometric view"
           onClick={snapToIsometric}
           title="Snap back to Isometric (35° / 45°)"
-          className="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.16] border border-white/10 text-[10px] text-white/70 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+          className="px-2 py-0.5 rounded-full bg-white/[0.1] hover:bg-white/[0.2] border border-white/15 text-[10px] text-white/95 flex items-center gap-1 transition-colors cursor-pointer vd-focus-ring"
         >
           <RotateCcw className="w-2.5 h-2.5" />
           <span>ISO</span>

@@ -448,8 +448,10 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
       <header className="min-h-16 py-2 px-4 sm:px-8 border-b glass-panel flex flex-wrap items-center justify-between gap-3 z-30 shrink-0">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button
+            type="button"
+            aria-label="Return to Main Dashboard"
             onClick={handleBack}
-            className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer hover:border-current/30 shrink-0"
+            className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer hover:border-current/30 shrink-0 vd-focus-ring"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Main Dashboard</span>
@@ -474,8 +476,10 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                     className="px-2 py-0.5 rounded-lg border border-current/25 bg-transparent text-sm font-bold glass-input"
                   />
                   <button
+                    type="button"
+                    aria-label="Save project name"
                     onClick={handleSaveProjectName}
-                    className="p-1 rounded-full text-emerald-600 dark:text-emerald-400 cursor-pointer"
+                    className="p-1 rounded-full text-emerald-700 dark:text-emerald-400 cursor-pointer vd-focus-ring"
                   >
                     <Check className="w-3.5 h-3.5" />
                   </button>
@@ -486,15 +490,17 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                     {project.name}
                   </span>
                   <button
+                    type="button"
+                    aria-label="Rename project"
                     onClick={() => setIsEditingName(true)}
                     title="Rename project"
-                    className="opacity-45 hover:opacity-100 cursor-pointer shrink-0"
+                    className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer shrink-0 vd-focus-ring rounded"
                   >
                     <Edit2 className="w-3 h-3" />
                   </button>
                 </div>
               )}
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-hex)] font-cad-mono font-bold shrink-0">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] font-cad-mono font-bold shrink-0">
                 PRO BUILDER
               </span>
               <ProSaveStatusBadge saveStatus={saveStatus} isDark={isDark} />
@@ -507,21 +513,23 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           {/* Unit System Toggle (Metric <-> Imperial) */}
           <div className="p-0.5 rounded-full glass-pill flex items-center text-[11px] font-semibold">
             <button
+              type="button"
               onClick={() => onUpdateProject({ ...project, unitSystem: 'metric' })}
-              className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-full transition-all cursor-pointer vd-focus-ring ${
                 project.unitSystem === 'metric'
                   ? 'glass-pill-active'
-                  : 'opacity-60 hover:opacity-100'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
               }`}
             >
               Metric
             </button>
             <button
+              type="button"
               onClick={() => onUpdateProject({ ...project, unitSystem: 'imperial' })}
-              className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-full transition-all cursor-pointer vd-focus-ring ${
                 project.unitSystem === 'imperial'
                   ? 'glass-pill-active'
-                  : 'opacity-60 hover:opacity-100'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
               }`}
             >
               Imperial
@@ -534,9 +542,11 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <button
                 key={themeCfg.id}
                 type="button"
+                aria-label={`Select ${themeCfg.label} accent`}
+                aria-pressed={accentId === themeCfg.id}
                 onClick={() => onSelectAccent(themeCfg.id)}
                 title={themeCfg.label}
-                className={`w-3.5 h-3.5 rounded-full transition-all cursor-pointer ${themeCfg.dotClass} ${
+                className={`w-3.5 h-3.5 rounded-full transition-all cursor-pointer vd-focus-ring ${themeCfg.dotClass} ${
                   accentId === themeCfg.id
                     ? 'ring-2 ring-offset-2 ring-current scale-110'
                     : 'opacity-40 hover:opacity-80'
@@ -552,7 +562,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               onClick={onRequestReset}
               aria-label="Reset Pro project"
               title="Backup and reset Pro project to defaults"
-              className="px-2.5 py-1 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:border-rose-500/40 shrink-0"
+              className="px-2.5 py-1 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:border-rose-500/40 shrink-0 vd-focus-ring"
             >
               <RotateCcw className="w-3 h-3 text-rose-500" />
               <span>Reset</span>
@@ -561,9 +571,11 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
 
           {/* Dark / Light Toggle */}
           <button
+            type="button"
+            aria-label={isDark ? 'Switch to Paper Light Mode' : 'Switch to Blueprint Dark Mode'}
             onClick={onToggleTheme}
             title={isDark ? 'Switch to Paper (Light)' : 'Switch to Blueprint (Dark)'}
-            className="w-8 h-8 rounded-full glass-pill flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer"
+            className="w-8 h-8 rounded-full glass-pill flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer vd-focus-ring"
           >
             {isDark ? (
               <Sun className="w-4 h-4 text-amber-400" />
@@ -579,7 +591,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
         {/* KPI Strip */}
         <section className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider inline-flex items-center gap-1">
+            <span className="text-[11px] font-semibold text-[var(--ink-muted)] uppercase tracking-wider inline-flex items-center gap-1">
               Built-Up Area
               <FormulaTooltip
                 metric="Built-up area"
@@ -587,10 +599,10 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               />
             </span>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--accent-hex)] font-cad-mono tabular-nums">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--accent-ink)] font-cad-mono tabular-nums">
                 {formatArea(kpis.builtUpAreaSqM, project.unitSystem)}
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums">
+              <span className="block text-[10px] text-[var(--ink-muted)] mt-0.5 tabular-nums">
                 {kpis.numFloors > 1
                   ? `${kpis.numFloors} storeys • ${formatArea(kpis.builtUpPerFloorSqM, project.unitSystem)}/flr`
                   : 'Total gross floor area'}
@@ -599,7 +611,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider inline-flex items-center gap-1">
+            <span className="text-[11px] font-semibold text-[var(--ink-muted)] uppercase tracking-wider inline-flex items-center gap-1">
               Net clear floor area
               <FormulaTooltip
                 metric="Net clear floor area"
@@ -610,7 +622,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums">
                 {formatArea(kpis.netClearFloorAreaSqM, project.unitSystem)}
               </span>
-              <div className="text-[10px] opacity-75 leading-snug">
+              <div className="text-[10px] text-[var(--ink-secondary)] leading-snug">
                 <span className="inline-flex items-center gap-1 font-medium">
                   RERA-style carpet area (clear area + internal partition footprint):{' '}
                   <strong className="font-cad-mono tabular-nums">
@@ -621,7 +633,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                     formula="Net clear floor area + internal partition wall footprint (= Built-Up Area minus exterior walls). Estimate for non-apartment buildings."
                   />
                 </span>
-                <span className="block text-[9px] opacity-70">
+                <span className="block text-[9px] text-[var(--ink-muted)]">
                   Estimate for non-apartment buildings
                 </span>
               </div>
@@ -629,7 +641,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider inline-flex items-center gap-1">
+            <span className="text-[11px] font-semibold text-[var(--ink-muted)] uppercase tracking-wider inline-flex items-center gap-1">
               Drawn FAR Index
               <FormulaTooltip
                 metric="FAR"
@@ -640,13 +652,13 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <span
                 className={`text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums ${
                   kpis.farCompliant && kpis.coverageCompliant
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-rose-700 dark:text-rose-400'
                 }`}
               >
                 {kpis.achievedFar.toFixed(2)}
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5 tabular-nums inline-flex items-center gap-1">
+              <span className="block text-[10px] text-[var(--ink-muted)] mt-0.5 tabular-nums inline-flex items-center gap-1">
                 <span>
                   Drawn Coverage: {kpis.coveragePct.toFixed(1)}% (Max{' '}
                   {project.sitePlot.maxGroundCoveragePct}%)
@@ -660,28 +672,30 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+            <span className="text-[11px] font-semibold text-[var(--ink-muted)] uppercase tracking-wider">
               Est. Concrete
             </span>
             <div className="mt-2">
               <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono tabular-nums">
                 {formatVolume(kpis.totalConcreteCuM, project.unitSystem)}
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5">
+              <span className="block text-[10px] text-[var(--ink-muted)] mt-0.5">
                 Footings, Columns, Beams &amp; Slabs
               </span>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl glass-card flex flex-col justify-between col-span-2 md:col-span-1">
-            <span className="text-[11px] font-semibold opacity-60 uppercase tracking-wider">
+            <span className="text-[11px] font-semibold text-[var(--ink-muted)] uppercase tracking-wider">
               Release Status
             </span>
             <div className="mt-2">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono text-rose-600 dark:text-rose-400">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight font-cad-mono text-rose-700 dark:text-rose-400">
                 {kpis.latestRev.rev} ({kpis.latestRev.status})
               </span>
-              <span className="block text-[10px] opacity-55 mt-0.5">GFC Release Workflow</span>
+              <span className="block text-[10px] text-[var(--ink-muted)] mt-0.5">
+                GFC Release Workflow
+              </span>
             </div>
           </div>
         </section>
@@ -693,7 +707,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <h2 className="text-lg sm:text-xl font-bold tracking-tight">
                 Professional Drawing &amp; Engineering Studios
               </h2>
-              <p className="text-xs opacity-60">
+              <p className="text-xs text-[var(--ink-muted)]">
                 Complete architectural, structural, MEP, and estimation suites
               </p>
             </div>
@@ -747,7 +761,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                       >
                         <Icon className="w-5 h-5" />
                       </div>
-                      <span className="text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border border-current/15 opacity-75">
+                      <span className="text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border border-[var(--border-subtle)] text-[var(--ink-secondary)]">
                         {card.badge}
                       </span>
                     </div>
@@ -757,16 +771,16 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
                     </div>
 
                     <div>
-                      <h3 className="font-bold text-base group-hover:text-[var(--accent-hex)] transition-colors">
+                      <h3 className="font-bold text-base group-hover:text-[var(--accent-ink)] transition-colors">
                         {card.title}
                       </h3>
-                      <p className="text-xs opacity-65 mt-1 leading-relaxed line-clamp-2">
+                      <p className="text-xs text-[var(--ink-muted)] mt-1 leading-relaxed line-clamp-2">
                         {card.description}
                       </p>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-current/10 flex items-center justify-between text-xs font-semibold text-[var(--accent-hex)] w-full">
+                  <div className="pt-2 border-t border-current/10 flex items-center justify-between text-xs font-semibold text-[var(--accent-ink)] w-full">
                     <span>Launch Studio</span>
                     <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                   </div>

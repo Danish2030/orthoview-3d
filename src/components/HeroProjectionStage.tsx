@@ -1,10 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Eye, RotateCcw, ScanLine } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Eye, RotateCcw, ScanLine } from 'lucide-react';
 import { SolidType } from '../types';
+import { useViewportKeyboard } from '../hooks/useViewportKeyboard';
 
 export type HeroSolidKey = 'stepped-t-block' | 'slotted-cylinder-bracket' | 'hex-prism';
 
 interface HeroProjectionStageProps {
+  theme?: 'blueprint' | 'paper';
   accentHex: string;
   accentGlow: string;
   onPlayClick?: () => void;
@@ -158,12 +160,15 @@ function getSolidEdges(key: HeroSolidKey): EdgeDef[] {
 }
 
 export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
+  theme = 'blueprint',
   accentHex,
   accentGlow,
   onPlayClick,
   onLaunchSolid,
 }) => {
+  const isDark = theme === 'blueprint';
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const [solidKey, setSolidKey] = useState<HeroSolidKey>('stepped-t-block');
   const [unfold, setUnfold] = useState<number>(38);
   const [xrayActive, setXrayActive] = useState<boolean>(false);
@@ -215,6 +220,17 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
     scheduleDrawRef.current?.();
   }, [accentHex, accentGlow]);
 
+  const orbitBy = (dYaw: number, dPitch: number) => {
+    onPlayClick?.();
+    stateRef.current.yaw += dYaw;
+    stateRef.current.pitch = Math.max(
+      -Math.PI * 0.45,
+      Math.min(Math.PI * 0.45, stateRef.current.pitch + dPitch)
+    );
+    stateRef.current.lastInteract = performance.now();
+    scheduleDrawRef.current?.();
+  };
+
   const resetIso = () => {
     onPlayClick?.();
     stateRef.current.yaw = (45 * Math.PI) / 180;
@@ -224,6 +240,12 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
     stateRef.current.lastInteract = performance.now();
     scheduleDrawRef.current?.();
   };
+
+  useViewportKeyboard(viewportRef, {
+    onOrbit: orbitBy,
+    onAdjust: (delta) => setUnfold((v) => Math.max(0, Math.min(100, v + delta))),
+    onReset: resetIso,
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -545,6 +567,8 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
   }, []);
 
   const activeSolidMeta = SOLID_OPTIONS.find((s) => s.key === solidKey) || SOLID_OPTIONS[0];
+  const stageDescId = useId();
+  const unfoldSliderId = useId();
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -592,22 +616,47 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
   };
 
   return (
-    <div className="rounded-3xl bg-white/[0.04] border border-white/15 backdrop-blur-xl p-4 sm:p-5 flex flex-col justify-between space-y-3 relative overflow-hidden">
+    <div
+      className={`rounded-3xl border p-4 sm:p-5 flex flex-col justify-between space-y-3 relative overflow-hidden transition-colors ${
+        isDark
+          ? 'bg-white/[0.04] border-white/15 backdrop-blur-xl text-white'
+          : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--ink-primary)] shadow-[var(--shadow-md)]'
+      }`}
+    >
+      <p id={stageDescId} className="sr-only">
+        Interactive 3D solid projection preview for {activeSolidMeta.label} ({activeSolidMeta.dims})
+        unfolding between 3D isometric and 2D First-Angle panes. Focus the viewport container and
+        use Arrow keys to orbit or use the Orbit and Reset ISO toolbar buttons.
+      </p>
+
       {/* Top Bar: 3-Tap Mini Solid Switcher + X-Ray Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 p-0.5 rounded-full bg-white/[0.07] border border-white/10">
+        <div
+          role="group"
+          aria-label="Preview solid selector"
+          className={`flex items-center gap-1 p-0.5 rounded-full border ${
+            isDark
+              ? 'bg-white/[0.07] border-white/10'
+              : 'bg-[var(--surface-sunken)] border-[var(--border-subtle)]'
+          }`}
+        >
           {SOLID_OPTIONS.map((opt) => (
             <button
               key={opt.key}
               type="button"
+              aria-pressed={solidKey === opt.key}
               onClick={() => {
                 onPlayClick?.();
                 setSolidKey(opt.key);
               }}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition-all cursor-pointer vd-focus-ring ${
                 solidKey === opt.key
-                  ? 'bg-white text-black shadow-sm'
-                  : 'text-white/70 hover:text-white'
+                  ? isDark
+                    ? 'bg-white text-black shadow-sm font-semibold'
+                    : 'bg-[var(--ink-primary)] text-[var(--surface-card)] shadow-sm font-semibold'
+                  : isDark
+                    ? 'text-white/80 hover:text-white'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
               }`}
             >
               {opt.label}
@@ -617,14 +666,19 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
 
         <button
           type="button"
+          aria-pressed={xrayActive}
           onClick={() => {
             onPlayClick?.();
             setXrayActive((prev) => !prev);
           }}
-          className={`px-2.5 py-1 rounded-full text-[10px] font-semibold flex items-center gap-1 border transition-all cursor-pointer ${
+          className={`px-2.5 py-1 rounded-full text-[10px] font-semibold flex items-center gap-1 border transition-all cursor-pointer vd-focus-ring ${
             xrayActive
-              ? 'bg-sky-400/20 border-sky-400/60 text-sky-300'
-              : 'bg-white/[0.06] border-white/15 text-white/75 hover:text-white'
+              ? isDark
+                ? 'bg-sky-400/20 border-sky-400/60 text-sky-300'
+                : 'bg-[var(--tone-info-bg)] border-[var(--tone-info-border)] text-[var(--tone-info-ink)]'
+              : isDark
+                ? 'bg-white/[0.06] border-white/15 text-white/85 hover:text-white'
+                : 'bg-[var(--surface-panel)] border-[var(--border-subtle)] text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
           }`}
           title="Toggle Blueprint X-Ray Loupe to inspect internal hidden lines"
         >
@@ -633,10 +687,18 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
         </button>
       </div>
 
-      {/* Live 3D Projection Unfold Canvas */}
-      <div className="relative w-full h-64 sm:h-72 rounded-2xl bg-black/40 border border-white/10 overflow-hidden">
+      {/* Live 3D Projection Unfold Canvas (A5 keyboard focusable container + toolbar controls) */}
+      <div
+        ref={viewportRef}
+        role="region"
+        aria-label={`Interactive 3D viewport: ${activeSolidMeta.label}`}
+        tabIndex={0}
+        className="relative w-full h-64 sm:h-72 rounded-2xl bg-[#0b0d12] border border-white/15 overflow-hidden vd-focus-ring"
+      >
         <canvas
           ref={canvasRef}
+          aria-label={`3D wireframe solid preview: ${activeSolidMeta.label}`}
+          aria-describedby={stageDescId}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -651,26 +713,49 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
         <div className="absolute top-2.5 left-3 flex items-center gap-1.5 pointer-events-none">
           <span
             ref={hudRef}
-            className="px-2 py-0.5 rounded-full bg-black/60 border border-white/15 text-[9px] font-mono text-white/80 tabular-nums"
+            className="px-2 py-0.5 rounded-full bg-black/75 border border-white/20 text-[9px] font-mono text-white/95 tabular-nums"
           >
             α 35° • β 45°
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={resetIso}
-          title="Reset to True Isometric"
-          className="absolute top-2.5 right-3 px-2 py-0.5 rounded-full bg-black/60 hover:bg-white/15 border border-white/15 text-[9px] font-mono text-white/75 flex items-center gap-1 cursor-pointer"
+        <div
+          role="toolbar"
+          aria-label="Hero camera controls"
+          className="absolute top-2.5 right-3 flex items-center gap-1"
         >
-          <RotateCcw className="w-2.5 h-2.5" />
-          <span>ISO</span>
-        </button>
+          <button
+            type="button"
+            aria-label="Orbit preview left"
+            onClick={() => orbitBy(-0.25, 0)}
+            className="p-1 rounded-full bg-black/75 hover:bg-white/20 border border-white/20 text-white cursor-pointer vd-focus-ring"
+          >
+            <ChevronLeft className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            aria-label="Orbit preview right"
+            onClick={() => orbitBy(0.25, 0)}
+            className="p-1 rounded-full bg-black/75 hover:bg-white/20 border border-white/20 text-white cursor-pointer vd-focus-ring"
+          >
+            <ChevronRight className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            aria-label="ISO — Reset camera to True Isometric"
+            onClick={resetIso}
+            title="Reset to True Isometric"
+            className="px-2 py-0.5 rounded-full bg-black/75 hover:bg-white/20 border border-white/20 text-[9px] font-mono text-white flex items-center gap-1 cursor-pointer vd-focus-ring"
+          >
+            <RotateCcw className="w-2.5 h-2.5" />
+            <span>ISO</span>
+          </button>
+        </div>
 
-        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-white/60 pointer-events-none">
+        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-white/85 pointer-events-none">
           <span className="truncate">{activeSolidMeta.dims}</span>
           <span className="shrink-0 font-mono">
-            {xrayActive ? 'Move lens over solid' : 'Drag to orbit'}
+            {xrayActive ? 'Move lens over solid' : 'Drag or arrow keys to orbit'}
           </span>
         </div>
       </div>
@@ -678,20 +763,33 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
       {/* Interactive Unfold Planes Slider + Open in Studio */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-[11px]">
-          <span className="flex items-center gap-1.5 text-white/80 font-medium">
-            <ScanLine className="w-3.5 h-3.5" style={{ color: accentHex }} />
-            Unfold VP / HP Projection Planes
+          <label
+            htmlFor={unfoldSliderId}
+            className={`flex items-center gap-1.5 font-medium ${
+              isDark ? 'text-white/90' : 'text-[var(--ink-secondary)]'
+            }`}
+          >
+            <ScanLine className="w-3.5 h-3.5" style={{ color: 'var(--accent-ink)' }} />
+            <span>Unfold VP / HP Projection Planes</span>
+          </label>
+          <span
+            className={`font-mono tabular-nums font-semibold ${
+              isDark ? 'text-white/90' : 'text-[var(--ink-primary)]'
+            }`}
+          >
+            {unfold}%
           </span>
-          <span className="font-mono text-white/70 tabular-nums">{unfold}%</span>
         </div>
         <div className="flex items-center gap-3">
           <input
+            id={unfoldSliderId}
             type="range"
             min={0}
             max={100}
             value={unfold}
             onChange={(e) => setUnfold(Number(e.target.value))}
-            className="flex-1 h-1.5 rounded-lg cursor-pointer"
+            style={{ accentColor: 'var(--accent-hex)' }}
+            className="flex-1 h-1.5 rounded-lg cursor-pointer vd-focus-ring"
           />
           {onLaunchSolid && (
             <button
@@ -700,7 +798,11 @@ export const HeroProjectionStage: React.FC<HeroProjectionStageProps> = ({
                 onPlayClick?.();
                 onLaunchSolid(activeSolidMeta.solidType);
               }}
-              className="px-3 py-1 rounded-full bg-white text-black hover:bg-zinc-200 text-[10px] font-semibold shrink-0 cursor-pointer transition-colors"
+              className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 cursor-pointer transition-colors vd-focus-ring ${
+                isDark
+                  ? 'bg-white text-black hover:bg-zinc-200'
+                  : 'bg-[var(--ink-primary)] text-[var(--surface-card)] hover:opacity-90'
+              }`}
             >
               Open Part
             </button>

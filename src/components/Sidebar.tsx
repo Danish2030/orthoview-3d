@@ -123,10 +123,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         }`}
       >
         <button
+          type="button"
           onClick={onToggleCollapse}
+          aria-label="Expand Control Panel"
           title="Expand Control Panel"
-          className={`p-2.5 rounded-lg mb-6 transition-all ${
-            isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-blue-600'
+          className={`p-2.5 rounded-lg mb-6 transition-all cursor-pointer vd-focus-ring ${
+            isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-blue-700'
           }`}
         >
           <ChevronRight className="w-5 h-5" />
@@ -134,42 +136,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <div className="flex flex-col gap-4">
           <button
+            type="button"
             onClick={() => {
               onToggleCollapse();
               setActiveTab('solids');
             }}
+            aria-label="Engineering Solids"
             title="Engineering Solids"
-            className="p-2 rounded-lg text-slate-500 dark:text-[#9b99b8] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#0d0d10] dark:hover:text-white transition-colors"
+            className="p-2 rounded-lg text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
           >
             <Box className="w-5 h-5" />
           </button>
           <button
+            type="button"
             onClick={() => {
               onToggleCollapse();
               setActiveTab('dimensions');
             }}
+            aria-label="Parametric Dimensions"
             title="Parametric Dimensions"
-            className="p-2 rounded-lg text-slate-500 dark:text-[#9b99b8] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#0d0d10] dark:hover:text-white transition-colors"
+            className="p-2 rounded-lg text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
           >
             <Sliders className="w-5 h-5" />
           </button>
           <button
+            type="button"
             onClick={() => {
               onToggleCollapse();
               setActiveTab('orientation');
             }}
+            aria-label="Orientation and Inclination"
             title="Orientation & Inclination"
-            className="p-2 rounded-lg text-slate-500 dark:text-[#9b99b8] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#0d0d10] dark:hover:text-white transition-colors"
+            className="p-2 rounded-lg text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
           >
             <Rotate3d className="w-5 h-5" />
           </button>
           <button
+            type="button"
             onClick={() => {
               onToggleCollapse();
               setActiveTab('display');
             }}
+            aria-label="Display Options"
             title="Display Options"
-            className="p-2 rounded-lg text-slate-500 dark:text-[#9b99b8] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#0d0d10] dark:hover:text-white transition-colors"
+            className="p-2 rounded-lg text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
           >
             <Layers className="w-5 h-5" />
           </button>
@@ -177,11 +187,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <div className="mt-auto">
           <button
+            type="button"
             onClick={onToggleTheme}
+            aria-label={isDark ? 'Switch to Light Paper Theme' : 'Switch to Dark Blueprint Theme'}
             title={isDark ? 'Switch to Drawing Sheet (White)' : 'Switch to CAD Blueprint (Dark)'}
-            className="p-2.5 rounded-lg opacity-75 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+            className="p-2.5 rounded-lg text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer vd-focus-ring"
           >
-            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5 text-slate-700" />}
+            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
         </div>
       </div>
@@ -205,17 +217,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex items-center gap-1">
           {onCloseMobile ? (
             <button
+              type="button"
               onClick={onCloseMobile}
+              aria-label="Close Inspector"
               title="Close Inspector"
-              className="lg:hidden p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-slate-500 dark:text-[#9b99b8] hover:text-[#0d0d10] dark:hover:text-white transition-colors"
+              className="lg:hidden p-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
             >
               <X className="w-4 h-4" />
             </button>
           ) : null}
           <button
+            type="button"
             onClick={onToggleCollapse}
+            aria-label="Collapse Sidebar"
             title="Collapse Sidebar"
-            className="hidden lg:inline-flex p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-slate-500 dark:text-[#9b99b8] hover:text-[#0d0d10] dark:hover:text-white transition-colors"
+            className="hidden lg:inline-flex p-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -223,17 +239,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="grid grid-cols-4 border-b border-black/10 dark:border-white/10 p-1 text-[11px]">
+      <div
+        role="tablist"
+        aria-label="Sidebar inspector sections"
+        className="grid grid-cols-4 border-b border-black/10 dark:border-white/10 p-1 text-[11px]"
+      >
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'solids'}
           onClick={() => setActiveTab('solids')}
-          className={`py-1.5 rounded-xl transition-all text-center flex flex-col items-center gap-1 ${
+          className={`py-1.5 rounded-xl transition-all text-center flex flex-col items-center gap-1 cursor-pointer vd-focus-ring ${
             activeTab === 'solids'
-              ? isDark
-                ? 'glass-pill-active font-semibold'
-                : 'glass-pill-active font-semibold'
-              : isDark
-                ? 'text-[#9b99b8] hover:text-white'
-                : 'text-[#5c5b74] hover:text-[#141326]'
+              ? 'glass-pill-active font-semibold'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
           }`}
         >
           <Box className="w-3.5 h-3.5" />
@@ -241,15 +260,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'dimensions'}
           onClick={() => setActiveTab('dimensions')}
-          className={`py-1.5 rounded-xl transition-all text-center flex flex-col items-center gap-1 ${
+          className={`py-1.5 rounded-xl transition-all text-center flex flex-col items-center gap-1 cursor-pointer vd-focus-ring ${
             activeTab === 'dimensions'
-              ? isDark
-                ? 'glass-pill-active font-semibold'
-                : 'glass-pill-active font-semibold'
-              : isDark
-                ? 'text-[#9b99b8] hover:text-white'
-                : 'text-[#5c5b74] hover:text-[#141326]'
+              ? 'glass-pill-active font-semibold'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
@@ -257,15 +275,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'orientation'}
           onClick={() => setActiveTab('orientation')}
-          className={`py-1.5 rounded-xl transition-all text-center flex flex-col items-center gap-1 ${
+          className={`py-1.5 rounded-xl transition-all text-center flex flex-col items-center gap-1 cursor-pointer vd-focus-ring ${
             activeTab === 'orientation'
-              ? isDark
-                ? 'glass-pill-active font-semibold'
-                : 'glass-pill-active font-semibold'
-              : isDark
-                ? 'text-[#9b99b8] hover:text-white'
-                : 'text-[#5c5b74] hover:text-[#141326]'
+              ? 'glass-pill-active font-semibold'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
           }`}
         >
           <Rotate3d className="w-3.5 h-3.5" />
@@ -273,15 +290,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'display'}
           onClick={() => setActiveTab('display')}
-          className={`py-1.5 rounded-xl transition-all text-center flex flex-col items-center gap-1 ${
+          className={`py-1.5 rounded-xl transition-all text-center flex flex-col items-center gap-1 cursor-pointer vd-focus-ring ${
             activeTab === 'display'
-              ? isDark
-                ? 'glass-pill-active font-semibold'
-                : 'glass-pill-active font-semibold'
-              : isDark
-                ? 'text-[#9b99b8] hover:text-white'
-                : 'text-[#5c5b74] hover:text-[#141326]'
+              ? 'glass-pill-active font-semibold'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
@@ -543,24 +559,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {/* Length (L) */}
                 <div className="p-3.5 rounded-2xl glass-card space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold opacity-75 flex items-center gap-1.5">
+                    <span className="font-bold text-[var(--ink-secondary)] flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-red-400" />
                       Length (L) [X-axis]
                     </span>
                     <div className="flex items-center gap-1">
                       <input
                         type="number"
+                        aria-label="Length (L) in mm"
                         min={10}
                         max={150}
                         value={dimensions.length}
                         onChange={(e) => handleNumericDim('length', e.target.value)}
-                        className="w-16 px-1.5 py-0.5 text-right text-xs font-bold text-[#0d0d10] dark:text-white glass-input rounded-lg tabular-nums"
+                        className="w-16 px-1.5 py-0.5 text-right text-xs font-bold text-[#0d0d10] dark:text-white glass-input rounded-lg tabular-nums vd-focus-ring"
                       />
-                      <span className="text-[10px] text-slate-500 dark:text-[#9b99b8]">mm</span>
+                      <span className="text-[10px] text-[var(--ink-muted)]">mm</span>
                     </div>
                   </div>
                   <input
                     type="range"
+                    aria-label="Length (L) slider"
                     min="10"
                     max="150"
                     step="1"
@@ -570,7 +588,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }
                     className="w-full cad-range"
                   />
-                  <div className="flex justify-between text-[10px] opacity-55">
+                  <div className="flex justify-between text-[10px] text-[var(--ink-muted)]">
                     <span>10 mm</span>
                     <span>80 mm</span>
                     <span>150 mm</span>
@@ -580,24 +598,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {/* Width / Depth (W) */}
                 <div className="p-3.5 rounded-2xl glass-card space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold opacity-75 flex items-center gap-1.5">
+                    <span className="font-bold text-[var(--ink-secondary)] flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-blue-400" />
                       Width / Depth (W) [Z-axis]
                     </span>
                     <div className="flex items-center gap-1">
                       <input
                         type="number"
+                        aria-label="Width / Depth (W) in mm"
                         min={10}
                         max={150}
                         value={dimensions.width}
                         onChange={(e) => handleNumericDim('width', e.target.value)}
-                        className="w-16 px-1.5 py-0.5 text-right text-xs font-bold text-[#0d0d10] dark:text-white glass-input rounded-lg tabular-nums"
+                        className="w-16 px-1.5 py-0.5 text-right text-xs font-bold text-[#0d0d10] dark:text-white glass-input rounded-lg tabular-nums vd-focus-ring"
                       />
-                      <span className="text-[10px] text-slate-500 dark:text-[#9b99b8]">mm</span>
+                      <span className="text-[10px] text-[var(--ink-muted)]">mm</span>
                     </div>
                   </div>
                   <input
                     type="range"
+                    aria-label="Width / Depth (W) slider"
                     min="10"
                     max="150"
                     step="1"
@@ -607,7 +627,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }
                     className="w-full cad-range"
                   />
-                  <div className="flex justify-between text-[10px] opacity-55">
+                  <div className="flex justify-between text-[10px] text-[var(--ink-muted)]">
                     <span>10 mm</span>
                     <span>80 mm</span>
                     <span>150 mm</span>
@@ -617,24 +637,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {/* Height (H) */}
                 <div className="p-3.5 rounded-2xl glass-card space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold opacity-75 flex items-center gap-1.5">
+                    <span className="font-bold text-[var(--ink-secondary)] flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-emerald-400" />
                       Height (H) [Y-axis]
                     </span>
                     <div className="flex items-center gap-1">
                       <input
                         type="number"
+                        aria-label="Height (H) in mm"
                         min={10}
                         max={150}
                         value={dimensions.height}
                         onChange={(e) => handleNumericDim('height', e.target.value)}
-                        className="w-16 px-1.5 py-0.5 text-right text-xs font-bold text-[#0d0d10] dark:text-white glass-input rounded-lg tabular-nums"
+                        className="w-16 px-1.5 py-0.5 text-right text-xs font-bold text-[#0d0d10] dark:text-white glass-input rounded-lg tabular-nums vd-focus-ring"
                       />
-                      <span className="text-[10px] text-slate-500 dark:text-[#9b99b8]">mm</span>
+                      <span className="text-[10px] text-[var(--ink-muted)]">mm</span>
                     </div>
                   </div>
                   <input
                     type="range"
+                    aria-label="Height (H) slider"
                     min="10"
                     max="150"
                     step="1"
@@ -644,7 +666,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }
                     className="w-full cad-range"
                   />
-                  <div className="flex justify-between text-[10px] opacity-55">
+                  <div className="flex justify-between text-[10px] text-[var(--ink-muted)]">
                     <span>10 mm</span>
                     <span>80 mm</span>
                     <span>150 mm</span>
@@ -714,21 +736,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Rotate X */}
             <div className="p-3.5 rounded-2xl glass-card space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold opacity-75">Tilt X (θ to HP)</span>
+                <span className="font-bold text-[var(--ink-secondary)]">Tilt X (θ to HP)</span>
                 <div className="flex items-center gap-1">
                   <input
                     type="number"
+                    aria-label="Tilt X angle in degrees"
                     min={0}
                     max={360}
                     value={rotation.x}
                     onChange={(e) => handleNumericRot('x', e.target.value)}
                     className="w-14 px-1.5 py-0.5 text-right text-xs font-bold glass-input rounded-lg tabular-nums font-cad-mono"
                   />
-                  <span className="text-[10px] opacity-60">°</span>
+                  <span className="text-[10px] text-[var(--ink-muted)]">°</span>
                 </div>
               </div>
               <input
                 type="range"
+                aria-label="Tilt X angle slider"
                 min="0"
                 max="360"
                 step="1"
@@ -740,11 +764,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {SNAP_ANGLES.map((angle) => (
                   <button
                     key={angle}
+                    type="button"
                     onClick={() => onUpdateRotation({ ...rotation, x: angle })}
-                    className={`px-1.5 py-0.5 text-[9px] rounded-md font-cad-mono tabular-nums transition-colors ${
+                    className={`px-1.5 py-0.5 text-[9px] rounded-md font-cad-mono tabular-nums transition-colors cursor-pointer ${
                       rotation.x === angle
-                        ? 'bg-rose-500 text-white font-bold shadow-sm'
-                        : 'glass-pill opacity-75 hover:opacity-100'
+                        ? 'bg-rose-600 text-white font-bold shadow-sm'
+                        : 'glass-pill text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {angle}°
@@ -756,21 +781,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Rotate Y */}
             <div className="p-3.5 rounded-2xl glass-card space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold opacity-75">Spin Y (Azimuth)</span>
+                <span className="font-bold text-[var(--ink-secondary)]">Spin Y (Azimuth)</span>
                 <div className="flex items-center gap-1">
                   <input
                     type="number"
+                    aria-label="Spin Y azimuth angle in degrees"
                     min={0}
                     max={360}
                     value={rotation.y}
                     onChange={(e) => handleNumericRot('y', e.target.value)}
                     className="w-14 px-1.5 py-0.5 text-right text-xs font-bold glass-input rounded-lg tabular-nums font-cad-mono"
                   />
-                  <span className="text-[10px] opacity-60">°</span>
+                  <span className="text-[10px] text-[var(--ink-muted)]">°</span>
                 </div>
               </div>
               <input
                 type="range"
+                aria-label="Spin Y azimuth angle slider"
                 min="0"
                 max="360"
                 step="1"
@@ -782,11 +809,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {SNAP_ANGLES.map((angle) => (
                   <button
                     key={angle}
+                    type="button"
                     onClick={() => onUpdateRotation({ ...rotation, y: angle })}
-                    className={`px-1.5 py-0.5 text-[9px] rounded-md font-cad-mono tabular-nums transition-colors ${
+                    className={`px-1.5 py-0.5 text-[9px] rounded-md font-cad-mono tabular-nums transition-colors cursor-pointer ${
                       rotation.y === angle
-                        ? 'bg-emerald-500 text-white font-bold shadow-sm'
-                        : 'glass-pill opacity-75 hover:opacity-100'
+                        ? 'bg-emerald-700 text-white font-bold shadow-sm'
+                        : 'glass-pill text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {angle}°
@@ -798,21 +826,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Rotate Z */}
             <div className="p-3.5 rounded-2xl glass-card space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold opacity-75">Tilt Z (φ to VP)</span>
+                <span className="font-bold text-[var(--ink-secondary)]">Tilt Z (φ to VP)</span>
                 <div className="flex items-center gap-1">
                   <input
                     type="number"
+                    aria-label="Tilt Z angle in degrees"
                     min={0}
                     max={360}
                     value={rotation.z}
                     onChange={(e) => handleNumericRot('z', e.target.value)}
                     className="w-14 px-1.5 py-0.5 text-right text-xs font-bold glass-input rounded-lg tabular-nums font-cad-mono"
                   />
-                  <span className="text-[10px] opacity-60">°</span>
+                  <span className="text-[10px] text-[var(--ink-muted)]">°</span>
                 </div>
               </div>
               <input
                 type="range"
+                aria-label="Tilt Z angle slider"
                 min="0"
                 max="360"
                 step="1"
@@ -824,11 +854,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {SNAP_ANGLES.map((angle) => (
                   <button
                     key={angle}
+                    type="button"
                     onClick={() => onUpdateRotation({ ...rotation, z: angle })}
-                    className={`px-1.5 py-0.5 text-[9px] rounded-md font-cad-mono tabular-nums transition-colors ${
+                    className={`px-1.5 py-0.5 text-[9px] rounded-md font-cad-mono tabular-nums transition-colors cursor-pointer ${
                       rotation.z === angle
-                        ? 'bg-sky-500 text-white font-bold shadow-sm'
-                        : 'glass-pill opacity-75 hover:opacity-100'
+                        ? 'bg-sky-700 text-white font-bold shadow-sm'
+                        : 'glass-pill text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {angle}°
@@ -918,6 +949,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
               <input
                 type="checkbox"
+                aria-label="Toggle Hidden Lines (Dashed)"
                 checked={displayOptions.showHiddenLines}
                 onChange={(e) =>
                   onUpdateDisplayOptions({
@@ -941,6 +973,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
               <input
                 type="checkbox"
+                aria-label="Toggle Dimension Lines (L, W, H)"
                 checked={displayOptions.showDimensions}
                 onChange={(e) =>
                   onUpdateDisplayOptions({
@@ -964,6 +997,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
               <input
                 type="checkbox"
+                aria-label="Toggle Observer Sight Arrows"
                 checked={displayOptions.showSightArrows}
                 onChange={(e) =>
                   onUpdateDisplayOptions({
@@ -987,6 +1021,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
               <input
                 type="checkbox"
+                aria-label="Toggle Axis & Center Lines"
                 checked={displayOptions.showCenterLines}
                 onChange={(e) =>
                   onUpdateDisplayOptions({
@@ -1010,6 +1045,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
               <input
                 type="checkbox"
+                aria-label="Toggle Alignment Projectors"
                 checked={displayOptions.showProjectors}
                 onChange={(e) =>
                   onUpdateDisplayOptions({
@@ -1034,7 +1070,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   className={`p-2 rounded-xl border text-xs flex items-center justify-center transition-all cursor-pointer ${
                     displayOptions.sideViewMode === 'left'
                       ? 'glass-pill-active font-semibold'
-                      : 'glass-pill opacity-70'
+                      : 'glass-pill text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   LHSV (Q10)
@@ -1046,7 +1082,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   className={`p-2 rounded-xl border text-xs flex items-center justify-center transition-all cursor-pointer ${
                     displayOptions.sideViewMode === 'right'
                       ? 'glass-pill-active font-semibold'
-                      : 'glass-pill opacity-70'
+                      : 'glass-pill text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   RHSV (Q9)

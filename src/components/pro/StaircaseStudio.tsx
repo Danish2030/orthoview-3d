@@ -1054,11 +1054,14 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
             <span className="font-semibold text-sm">Staircase Geometry</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] opacity-60 font-cad-mono">2R+T Comfort Check</span>
+            <span className="text-[10px] text-[var(--ink-muted)] font-cad-mono">
+              2R+T Comfort Check
+            </span>
             <button
               type="button"
+              aria-label="Close staircase inspector"
               onClick={() => setIsInspectorOpen(false)}
-              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer"
+              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer vd-focus-ring"
             >
               <X className="w-4 h-4" />
             </button>

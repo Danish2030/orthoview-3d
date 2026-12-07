@@ -168,4 +168,50 @@ test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Sc
     );
     expect(newViolations, JSON.stringify(newViolations, null, 2)).toEqual([]);
   });
+
+  test('verifies A5 interactive canvas invariants and keyboard camera toolbar controls', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+
+    const checkInteractiveCanvasSurface = async (urlHash: string, toolbarLabel: string) => {
+      await page.goto(`${urlHash}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('canvas', { timeout: 15_000 });
+      await page.waitForTimeout(200);
+
+      const audit = await page.evaluate(() => {
+        const regions = Array.from(
+          document.querySelectorAll('[role="region"][tabindex="0"] canvas')
+        );
+        return regions.map((c) => {
+          const descId = c.getAttribute('aria-describedby') || '';
+          const descEl = descId ? document.getElementById(descId) : null;
+          return {
+            role: c.getAttribute('role'),
+            ariaLabel: (c.getAttribute('aria-label') || '').trim(),
+            hasValidDesc: Boolean(descEl && (descEl.textContent || '').trim().length > 15),
+          };
+        });
+      });
+
+      expect(audit.length).toBeGreaterThan(0);
+      for (const item of audit) {
+        expect(item.role).not.toBe('img');
+        expect(item.ariaLabel.length).toBeGreaterThan(5);
+        expect(item.hasValidDesc).toBe(true);
+      }
+
+      const toolbar = page.getByRole('toolbar', { name: toolbarLabel });
+      await expect(toolbar).toBeVisible();
+      const viewportRegion = page.locator('[role="region"][tabindex="0"]').first();
+      await viewportRegion.focus();
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowRight');
+    };
+
+    await checkInteractiveCanvasSurface('#/', 'Hero camera controls');
+    await checkInteractiveCanvasSurface('#/studio/orthographic', '3D Camera controls');
+    await context.close();
+  });
 });

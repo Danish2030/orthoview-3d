@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { ChevronLeft, ChevronRight, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { StaircaseConfig } from '../../types/pro';
 import { createOnDemandLoop, disposeObject3D } from '../../utils/threeLifecycle';
+import { useViewportKeyboard } from '../../hooks/useViewportKeyboard';
 
 export interface StaircaseCalcMetrics {
   totalRisers: number;
@@ -45,7 +47,15 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
 }) => {
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
   const container3dRef = useRef<HTMLDivElement | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const loopInvalidateRef = useRef<(() => void) | null>(null);
+  const homePoseRef = useRef<{
+    pos: [number, number, number];
+    target: [number, number, number];
+  } | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const sceneDescId = useId();
 
   useEffect(() => {
     const canvas = canvas3dRef.current;
@@ -71,13 +81,21 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
       10,
       30000
     );
-    camera.position.set(centerX + 3800, stair.floorHeightMm + 2600, centerZ + 4200);
+    const homePos: [number, number, number] = [
+      centerX + 3800,
+      stair.floorHeightMm + 2600,
+      centerZ + 4200,
+    ];
+    homePoseRef.current = { pos: homePos, target: [centerX, centerY, centerZ] };
+    camera.position.set(...homePos);
     camera.lookAt(centerX, centerY, centerZ);
 
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.target.set(centerX, centerY, centerZ);
+    cameraRef.current = camera;
+    controlsRef.current = controls;
 
     const ambientLight = new THREE.AmbientLight(0xffffff, isDark ? 0.75 : 1.0);
     scene.add(ambientLight);
@@ -316,6 +334,7 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
       controls,
       onContextChange: setContextLost,
     });
+    loopInvalidateRef.current = () => loop.invalidate(4);
 
     const handleResize = () => {
       if (!container) return;
@@ -332,6 +351,9 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
 
     return () => {
       observer.disconnect();
+      loopInvalidateRef.current = null;
+      cameraRef.current = null;
+      controlsRef.current = null;
       loop.dispose();
       controls.dispose();
       disposeObject3D(scene);
@@ -339,10 +361,68 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
     };
   }, [stair, calc, isDark, accentHex, handrailH]);
 
+  const orbitBy = (dTheta: number, dPhi: number) => {
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    if (!cam || !ctrl) return;
+    const offset = cam.position.clone().sub(ctrl.target);
+    const sph = new THREE.Spherical().setFromVector3(offset);
+    sph.theta += dTheta;
+    sph.phi = Math.max(0.2, Math.min(Math.PI * 0.48, sph.phi + dPhi));
+    offset.setFromSpherical(sph);
+    cam.position.copy(ctrl.target).add(offset);
+    cam.lookAt(ctrl.target);
+    ctrl.update();
+    loopInvalidateRef.current?.();
+  };
+
+  const zoomBy = (factor: number) => {
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    if (!cam || !ctrl) return;
+    const offset = cam.position.clone().sub(ctrl.target);
+    const nextDist = Math.max(900, Math.min(20000, offset.length() * factor));
+    offset.setLength(nextDist);
+    cam.position.copy(ctrl.target).add(offset);
+    ctrl.update();
+    loopInvalidateRef.current?.();
+  };
+
+  const resetView = () => {
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    const home = homePoseRef.current;
+    if (!cam || !ctrl || !home) return;
+    cam.position.set(...home.pos);
+    ctrl.target.set(...home.target);
+    cam.lookAt(ctrl.target);
+    ctrl.update();
+    loopInvalidateRef.current?.();
+  };
+
+  useViewportKeyboard(container3dRef, {
+    onOrbit: orbitBy,
+    onZoom: zoomBy,
+    onReset: resetView,
+  });
+
   return (
-    <div ref={container3dRef} className="w-full h-full min-h-0 relative">
+    <div
+      ref={container3dRef}
+      role="region"
+      aria-label="Interactive 3D staircase viewport"
+      tabIndex={0}
+      className="w-full h-full min-h-0 relative vd-focus-ring"
+    >
+      <p id={sceneDescId} className="sr-only">
+        Interactive 3D staircase model ({stair.type}, floor height {stair.floorHeightMm} mm,{' '}
+        {calc.totalRisers} risers). Focus viewport to orbit with Arrow keys, zoom with plus or
+        minus, R to reset, or use camera toolbar buttons.
+      </p>
       <canvas
         ref={canvas3dRef}
+        aria-label="Interactive 3D staircase canvas"
+        aria-describedby={sceneDescId}
         className="w-full h-full block cursor-grab active:cursor-grabbing"
       />
       {contextLost && (
@@ -353,8 +433,56 @@ export const Staircase3DCanvas: React.FC<Staircase3DCanvasProps> = ({
           3D WebGL context paused by browser — resize or reload to restore.
         </div>
       )}
-      <div className="absolute bottom-3 left-4 px-3 py-1 rounded-full glass-pill text-[10px] font-cad-mono opacity-80 pointer-events-none">
-        Drag to orbit • Scroll to zoom • {stair.type.toUpperCase()} 3D Model
+      <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2 pointer-events-none">
+        <div className="px-3 py-1 rounded-full glass-pill text-[10px] font-cad-mono text-[var(--ink-secondary)]">
+          Drag or arrow keys to orbit • {stair.type.toUpperCase()} 3D Model
+        </div>
+        <div
+          role="toolbar"
+          aria-label="Staircase 3D camera controls"
+          className="pointer-events-auto flex items-center gap-0.5 p-1 rounded-full glass-pill"
+        >
+          <button
+            type="button"
+            aria-label="Orbit staircase left"
+            onClick={() => orbitBy(-0.25, 0)}
+            className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Orbit staircase right"
+            onClick={() => orbitBy(0.25, 0)}
+            className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom staircase in"
+            onClick={() => zoomBy(0.85)}
+            className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom staircase out"
+            onClick={() => zoomBy(1.18)}
+            className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Reset staircase camera"
+            onClick={resetView}
+            className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );

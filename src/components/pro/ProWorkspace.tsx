@@ -210,12 +210,13 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
           <button
             type="button"
             onClick={onBackToProDashboard}
-            className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium shrink-0 ${
-              isDark ? 'hover:bg-white/10 text-white/85' : 'hover:bg-black/5 text-black/85'
+            className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium shrink-0 vd-focus-ring ${
+              isDark ? 'hover:bg-white/10 text-white/90' : 'hover:bg-black/5 text-black/90'
             }`}
             title="Return to Pro Dashboard"
           >
             <ArrowLeft className="w-4 h-4" />
+            <span className="sm:hidden sr-only">Pro Hub</span>
             <span className="hidden sm:inline">Pro Hub</span>
           </button>
 
@@ -228,7 +229,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </span>
               <ProSaveStatusBadge saveStatus={saveStatus} isDark={isDark} />
             </div>
-            <span className="hidden sm:inline text-[10px] opacity-55 font-cad-mono tracking-wider truncate">
+            <span className="hidden sm:inline text-[10px] text-[var(--ink-muted)] font-cad-mono tracking-wider truncate">
               {project.gfcMeta.drawingNo} • REV {latestRevision}
             </span>
           </div>
@@ -243,6 +244,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             >
               <button
                 type="button"
+                aria-label="Undo"
                 onClick={() => {
                   if (canUndo && onUndo) {
                     onUndo();
@@ -263,6 +265,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               </button>
               <button
                 type="button"
+                aria-label="Redo"
                 onClick={() => {
                   if (canRedo && onRedo) {
                     onRedo();
@@ -314,7 +317,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 setIsExportMenuOpen(false);
                 setIsSheetSettingsOpen(false);
               }}
-              className={`p-1.5 sm:p-2 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer border ${
+              className={`p-1.5 sm:p-2 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer border vd-focus-ring ${
                 isLayerMenuOpen
                   ? 'glass-pill-active'
                   : isDark
@@ -324,6 +327,7 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               title="Toggle CAD Layers"
             >
               <Layers className="w-4 h-4" />
+              <span className="md:hidden sr-only">CAD Layers</span>
               <span className="hidden md:inline text-[11px] font-cad-mono tabular-nums">
                 {activeLayers.length}/7
               </span>
@@ -379,12 +383,13 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
           {/* Sheet & Title Block Setup Trigger */}
           <button
             type="button"
+            aria-label="GFC Sheet and Title Block Settings"
             onClick={() => {
               setIsSheetSettingsOpen(true);
               setIsLayerMenuOpen(false);
               setIsExportMenuOpen(false);
             }}
-            className={`p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer border ${
+            className={`p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer border vd-focus-ring ${
               isDark ? 'border-white/10 hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
             }`}
             title="GFC Sheet & Title Block Settings"
@@ -398,9 +403,11 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
               <button
                 key={acc.id}
                 type="button"
+                aria-label={`Select ${acc.label} accent`}
+                aria-pressed={accentId === acc.id}
                 onClick={() => onSelectAccent(acc.id)}
                 title={acc.label}
-                className={`w-3 h-3 rounded-full ${acc.dotClass} transition-transform cursor-pointer ${
+                className={`w-3 h-3 rounded-full ${acc.dotClass} transition-transform cursor-pointer vd-focus-ring ${
                   accentId === acc.id
                     ? 'ring-2 ring-offset-1 ring-current scale-110'
                     : 'opacity-40 hover:opacity-100'
@@ -413,8 +420,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
           {onOpenShortcuts && (
             <button
               type="button"
+              aria-label="Keyboard Shortcuts"
               onClick={onOpenShortcuts}
-              className={`hidden md:flex p-2 rounded-xl transition-colors cursor-pointer border ${
+              className={`hidden md:flex p-2 rounded-xl transition-colors cursor-pointer border vd-focus-ring ${
                 isDark ? 'border-white/10 hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
               }`}
               title="Keyboard Shortcuts (?)"
@@ -426,8 +434,9 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
           {/* Theme Toggle */}
           <button
             type="button"
+            aria-label={isDark ? 'Switch to Paper Light Mode' : 'Switch to Blueprint Dark Mode'}
             onClick={onToggleTheme}
-            className={`p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer border ${
+            className={`p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer border vd-focus-ring ${
               isDark ? 'border-white/10 hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
             }`}
             title="Toggle Blueprint / Paper Mode"
@@ -445,9 +454,12 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
                 setIsLayerMenuOpen(false);
                 setIsSheetSettingsOpen(false);
               }}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm disabled:opacity-60 ${isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'}`}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm disabled:opacity-60 vd-focus-ring ${isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-[#0d0d10] text-white hover:bg-zinc-800'}`}
             >
               <Download className="w-3.5 h-3.5" />
+              <span className="sm:hidden sr-only">
+                {isExportingPro ? 'Generating...' : 'Export'}
+              </span>
               <span className="hidden sm:inline">
                 {isExportingPro ? 'Generating...' : 'Export'}
               </span>

@@ -951,10 +951,10 @@ export function App() {
                           <span>Controls</span>
                         </button>
                       )}
-                      <span className="text-[11px] font-medium opacity-70 truncate hidden sm:inline">
+                      <span className="text-[11px] font-medium text-[var(--ink-secondary)] truncate hidden sm:inline">
                         {customPartName || currentPreset.name}
                       </span>
-                      <span className="text-[11px] font-cad-mono opacity-60 hidden md:inline tabular-nums">
+                      <span className="text-[11px] font-cad-mono text-[var(--ink-muted)] hidden md:inline tabular-nums">
                         • {dimensions.length}×{dimensions.width}×{dimensions.height} mm
                       </span>
                     </div>
@@ -963,23 +963,26 @@ export function App() {
                     <div className="flex items-center gap-1 p-0.5 rounded-full glass-pill shadow-sm ml-auto">
                       <button
                         type="button"
+                        aria-pressed={studioLayout === '3d'}
                         onClick={() => setStudioLayout('3d')}
-                        className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                        className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
                           studioLayout === '3d'
                             ? 'glass-pill-active'
-                            : 'opacity-70 hover:opacity-100'
+                            : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                         }`}
                       >
                         <Box className="w-3.5 h-3.5" />
+                        <span className="sm:hidden sr-only">Full 3D</span>
                         <span className="hidden sm:inline">Full 3D</span>
                       </button>
                       <button
                         type="button"
+                        aria-pressed={studioLayout === 'split'}
                         onClick={() => setStudioLayout('split')}
-                        className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                        className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
                           studioLayout === 'split'
                             ? 'glass-pill-active'
-                            : 'opacity-70 hover:opacity-100'
+                            : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                         }`}
                       >
                         <Columns className="w-3.5 h-3.5" />
@@ -987,14 +990,16 @@ export function App() {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={studioLayout === '2d'}
                         onClick={() => setStudioLayout('2d')}
-                        className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                        className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
                           studioLayout === '2d'
                             ? 'glass-pill-active'
-                            : 'opacity-70 hover:opacity-100'
+                            : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                         }`}
                       >
                         <FileText className="w-3.5 h-3.5" />
+                        <span className="sm:hidden sr-only">Full 2D Sheet</span>
                         <span className="hidden sm:inline">Full 2D Sheet</span>
                       </button>
                     </div>
