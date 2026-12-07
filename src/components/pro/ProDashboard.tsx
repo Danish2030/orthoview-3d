@@ -411,6 +411,17 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
   );
 
   useEffect(() => {
+    if (controlledGallery) return;
+    saveProGallery(syncedGallery, () => {
+      onToast?.({
+        title: 'Browser storage full',
+        detail: 'Export a project backup; localStorage quota was exceeded.',
+        tone: 'warning',
+      });
+    });
+  }, [controlledGallery, syncedGallery, onToast]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsCommandPaletteOpen(false);
@@ -451,6 +462,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
     setLocalGallery(res.gallery);
     saveProGallery(res.gallery);
     onUpdateProject(res.activeProject);
+    onToast?.({ title: 'Created new project', detail: res.activeProject.name, tone: 'success' });
   };
 
   const handleGalleryDuplicate = (id: string) => {
@@ -463,6 +475,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
     setLocalGallery(res.gallery);
     saveProGallery(res.gallery);
     onUpdateProject(res.activeProject);
+    onToast?.({ title: 'Duplicated project', detail: res.activeProject.name, tone: 'success' });
   };
 
   const handleGalleryDelete = (id: string) => {
@@ -474,7 +487,10 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
     if (!res) return;
     setLocalGallery(res.gallery);
     saveProGallery(res.gallery);
-    onUpdateProject(res.activeProject);
+    if (project.id !== res.activeProject.id) {
+      onUpdateProject(res.activeProject);
+    }
+    onToast?.({ title: 'Removed project from gallery', tone: 'info' });
   };
 
   const commandPaletteItems = useMemo(
