@@ -879,7 +879,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               <div className="text-[10px] text-[var(--ink-secondary)] leading-snug">
                 <span className="inline-flex items-center gap-1 font-medium">
                   RERA-style carpet area (clear area + internal partition footprint):{' '}
-                  <strong className="font-cad-mono tabular-nums">
+                  <strong className="font-cad-mono tabular-nums whitespace-nowrap">
                     {formatArea(kpis.reraCarpetAreaSqM, project.unitSystem)}
                   </strong>
                   <FormulaTooltip
@@ -912,7 +912,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
               >
                 {kpis.achievedFar.toFixed(2)}
               </span>
-              <span className="block text-[10px] text-[var(--ink-muted)] mt-0.5 tabular-nums inline-flex items-center gap-1">
+              <span className="flex flex-wrap items-center gap-1 text-[10px] text-[var(--ink-muted)] mt-1 tabular-nums">
                 <span>
                   Drawn Coverage: {kpis.coveragePct.toFixed(1)}% (Max{' '}
                   {project.sitePlot.maxGroundCoveragePct}%)

@@ -418,20 +418,15 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
         {/* Center Viewport Area */}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full overflow-hidden relative">
           {/* Center Viewport Control Strip */}
-          <div className="px-2.5 sm:px-4 py-2 z-20 shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/85 backdrop-blur-sm">
-            <div className="flex-1 min-w-0 flex flex-wrap items-center gap-1.5 sm:gap-2">
-              {!isDesktopLg && (
-                <div className="shrink-0" data-testid="pro-compact-tool-palette">
-                  {toolButtons('horizontal')}
-                </div>
-              )}
-              {viewportToolbarLeft}
-            </div>
+          {isDesktopLg ? (
+            <div className="px-4 py-2 z-20 shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/85 backdrop-blur-sm">
+              <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
+                {viewportToolbarLeft}
+              </div>
 
-            <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-              {viewportToolbarRight}
-              <ViewportRenderModeControl />
-              {isDesktopLg ? (
+              <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                {viewportToolbarRight}
+                <ViewportRenderModeControl />
                 <button
                   type="button"
                   onClick={() => setIsDesktopInspectorOpen((prev) => !prev)}
@@ -449,18 +444,41 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
                   )}
                   <span className="hidden xl:inline">Inspector</span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onSetInspectorOpenMobile(true)}
-                  className="px-3 py-1 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 vd-focus-ring"
+              </div>
+            </div>
+          ) : (
+            <div className="px-2.5 py-2 z-20 shrink-0 flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/90 backdrop-blur-sm">
+              <div className="flex items-center justify-between gap-2 w-full min-w-0">
+                <div
+                  className="shrink-0 overflow-x-auto scrollbar-none"
+                  data-testid="pro-compact-tool-palette"
                 >
-                  <Sliders className="w-3.5 h-3.5" />
-                  <span>Inspector</span>
-                </button>
+                  {toolButtons('horizontal')}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <ViewportRenderModeControl />
+                  <button
+                    type="button"
+                    onClick={() => onSetInspectorOpenMobile(true)}
+                    className="px-2.5 py-1 rounded-full glass-pill-active text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0 vd-focus-ring"
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Inspector</span>
+                  </button>
+                </div>
+              </div>
+              {(viewportToolbarLeft || viewportToolbarRight) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 w-full min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                    {viewportToolbarLeft}
+                  </div>
+                  {viewportToolbarRight && (
+                    <div className="flex items-center gap-1.5 shrink-0">{viewportToolbarRight}</div>
+                  )}
+                </div>
               )}
             </div>
-          </div>
+          )}
 
           {/* Primary Center Drawing / 3D Canvas Stage */}
           <div

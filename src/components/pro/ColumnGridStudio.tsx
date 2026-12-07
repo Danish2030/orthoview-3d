@@ -193,11 +193,11 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
 
   const viewportToolbarLeft = (
     <div className="flex flex-wrap items-center gap-2 min-w-0">
-      <div className="p-1 rounded-full glass-pill flex items-center gap-1 text-[11px] font-semibold shadow-sm">
+      <div className="p-1 rounded-full glass-pill flex items-center gap-1 text-[11px] font-semibold shadow-sm max-w-full overflow-x-auto scrollbar-none">
         <button
           type="button"
           onClick={() => setDetailMode('grid')}
-          className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer ${
+          className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             detailMode === 'grid' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
           }`}
         >
@@ -206,7 +206,7 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
         <button
           type="button"
           onClick={() => setDetailMode('split')}
-          className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer ${
+          className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             detailMode === 'split' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
           }`}
         >
@@ -215,7 +215,7 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
         <button
           type="button"
           onClick={() => setDetailMode('section')}
-          className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer ${
+          className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             detailMode === 'section' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
           }`}
         >
@@ -231,7 +231,7 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
             columnGrid: { ...grid, showPlinthBeam: !grid.showPlinthBeam },
           });
         }}
-        className={`px-3 py-1.5 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer ${
+        className={`px-3 py-1.5 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap ${
           grid.showPlinthBeam ? 'text-[var(--accent-hex)]' : 'opacity-60'
         }`}
       >
