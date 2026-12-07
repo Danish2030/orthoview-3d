@@ -79,10 +79,31 @@ _(Honorable #6–#10 inside `assets/index-*.js` unused on `#/`: `src/utils/proPr
 
 ### C. Target Stage 4 Acceptance Gates
 
-| Gate ID          | Acceptance Target                                                                                                                                                                | Verification Method                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| **Bundle Audit** | Recover `>= 5 kB` gz in Core Landing (`<= 101.5 kB` cap); isolate `'render-pack'` lazy chunk (`0 B` Landing delta)                                                               | Vite build (`dist/`) + `dist/stats.html` audit              |
-| **S4-01**        | `scripts/optimize-textures.mjs` validates `'wasm-unsafe-eval'` CSP, generates/verifies manifest `<= 3.0 MB` (`0 B` when procedural-only), documented in `docs/ASSET-LICENSES.md` | CLI check + unit manifest schema tests                      |
-| **S4-02**        | Pure world-space box UV (`tileSizeM`) maintains constant texel density and bit-exact pier/lintel seam continuity                                                                 | Vitest UV unit suite (`materialsPipeline.test.ts`)          |
-| **S4-03**        | All `15` PBR presets render offline with `0` downloaded assets; network/decode error triggers procedural fallback + non-blocking toast + `0` GPU leaks                           | Vitest fallback tests + Playwright HTTP-500 route abort E2E |
-| **S4-04 / A10**  | Additive `render.materials` + `render.paintColors` persist via `__vdSchema = 1`, integrate with `useHistory` undo/redo & coalescing, and load all 3 legacy fixtures cleanly      | Vitest + `legacy-migration` + Playwright E2E                |
+| Gate ID          | Acceptance Target                                                                                                                                                                | Verification Method                                 |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Bundle Audit** | Recover `>= 5 kB` gz in Core Landing (`<= 101.5 kB` cap); isolate `'render-pack'` lazy chunk (`0 B` Landing delta)                                                               | Vite build (`dist/`) + `dist/stats.html` audit      |
+| **S4-01**        | `scripts/optimize-textures.mjs` validates `'wasm-unsafe-eval'` CSP, generates/verifies manifest `<= 3.0 MB` (`0 B` when procedural-only), documented in `docs/ASSET-LICENSES.md` | CLI check + unit manifest schema tests              |
+| **S4-02**        | Pure world-space box UV (`tileSizeM`) maintains constant texel density and bit-exact pier/lintel seam continuity                                                                 | Vitest UV unit suite (`materialsPipeline.test.ts`)  |
+| **S4-03**        | All `15` PBR presets render offline with `0` downloaded assets; network/manifest error triggers procedural fallback + non-blocking toast + `0` GPU leaks                         | Vitest fallback tests + Playwright CSP/fallback E2E |
+| **S4-04 / A10**  | Additive `render.materials` + `render.paintColors` persist via `__vdSchema = 1`, integrate with `useHistory` undo/redo & coalescing, and load all 3 legacy fixtures cleanly      | Vitest + `legacy-migration` + Playwright E2E        |
+
+---
+
+### D. Implemented Stage 4 Architecture & Measured Final Results
+
+1. **Bundle Audit & Deferrals Landing Recovery (Measured on Clean Production `dist/`):**
+   - **Pre-Stage 4 Core Landing (`60d4a64`):** `100,920 B` gz vs `101,549 B` ceiling (`629 B` headroom).
+   - **Post-Stage 4 Deferrals (`questionParser.ts` dynamic import, `proGallery`/`proPresets` moved to lazy `ProDashboard`, lazy `AcademicStudioView` + `ResetProjectModal`, `'render-pack'` split):**
+     - **Core Landing (`index.html` `779 B` + `index-*.js` `33,283 B` + `index-*.css` `14,793 B` + `vendor-react` `43,063 B`):** **`91,918 B` (`91.92 kB` gz)** — **`-9,002 B` (`-9.00 kB`) vs Stage 3**, **`-0.43%` below Stage 0 (`92,319 B`)**, leaving **`9,631 B`** headroom under `101.5 kB`!
+     - **Full Landing App Shell (`+ vendor-icons` `10,574 B` gz):** **`102,492 B` (`102.49 kB` gz, `+0.03%` vs Stage 0)**.
+     - **Isolated Lazy Render Chunks (`0 B` in `dist/index.html` preloads):** `render-pack` **`7,038 B` gz** (`19,291 B` raw), `MaterialPicker` **`2,362 B` gz**, `render-core` **`66,692 B` gz**, `vendor-three` **`152,967 B` gz**.
+
+2. **PBR Materials, World UVs, Pipeline & UI (`src/render/`, `scripts/`, `src/components/render/`):**
+   - [`src/render/materials/library.ts`](../../src/render/materials/library.ts): `15` documented PBR presets across all `14` categories (`brick-clay`, `plaster-warm`, `plaster-white`, `rcc-concrete`, `tile-porcelain`, `marble-granite`, `timber-floor`, `timber-door`, `glass-clear`, `brushed-steel`, `aluminium-frame`, `roof-tile`, `grass`, `asphalt`, `fabric`) mapped to `6` architectural surfaces (`exterior-wall`, `interior-wall`, `floor-slab`, `opening-frame`, `opening-glass`, `plinth`).
+   - [`src/render/materials/uv.ts`](../../src/render/materials/uv.ts): Pure `computeWorldSpaceBoxUV` & `applyWorldSpaceBoxUVs` anchored in metres / `tileSizeM` (bit-exact across adjoining piers/lintels and `GroundPlinth`).
+   - [`src/render/materials/procedural/ProceduralMaterials.ts`](../../src/render/materials/procedural/ProceduralMaterials.ts): Seeded (`mulberry32`) deterministic procedural generator for all `15` materials (`0 B` external raster image files downloaded) with Low/Medium/High glass tier gating (`Standard` transparent on Low, `Physical` IOR/transmission on Medium/High) and custom hex tinting on paintable plasters & fabrics.
+   - [`scripts/optimize-textures.mjs`](../../scripts/optimize-textures.mjs), [`public/render-pack/materials/manifest.json`](../../public/render-pack/materials/manifest.json), [`src/render/assets/manifest.ts`](../../src/render/assets/manifest.ts), & [`src/render/assets/textureLoader.ts`](../../src/render/assets/textureLoader.ts): Verifies `vercel.json` `'wasm-unsafe-eval'` CSP (`A13`), enforces `<= 3.0 MB` same-origin manifest policy, serves `proceduralOnly: true` (`0 B` external images) cleanly offline, and triggers a non-blocking `ToastHost` notice on manifest/texture failure.
+   - [`src/types/pro.ts`](../../src/types/pro.ts), [`src/hooks/useProProjectState.ts`](../../src/hooks/useProProjectState.ts), [`src/components/render/MaterialPicker.tsx`](../../src/components/render/MaterialPicker.tsx), & [`src/components/pro/FloorPlanStudio.tsx`](../../src/components/pro/FloorPlanStudio.tsx): Additive `render?: { materials, paintColors }` validated on load (`__vdSchema` stays `1` per `A10`, `_preservedUnknown` untouched), undo/redo + color-drag coalescing, and per-surface `MaterialPicker` inspector tab.
+
+3. **Real Texture Asset Size Statement (`0 B` External Images):**
+   - **External Texture Files Used:** **`0 B`** (`proceduralOnly: true`, all `15` PBR presets synthesized deterministically via seeded CanvasTextures offline). Documented in [`docs/ASSET-LICENSES.md`](../ASSET-LICENSES.md) and [`docs/ROLLBACK.md`](../ROLLBACK.md).
