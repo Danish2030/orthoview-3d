@@ -1,8 +1,8 @@
 # VectorDesk — Live Progress Log
 
 **Last Updated:** 2026-12-07  
-**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 4 Complete (Awaiting Approval)**  
-**Current Branch Status:** `main` at `fb3782c` (Stages 1 & 2 merged via PRs #12–#14); **`phase-cd-stage-3`** holds Stage 3 (`60d4a64`); **`phase-cd-stage-4`** stacked off `phase-cd-stage-3` with Stage 4 Materials & Texture Pipeline complete and awaiting PR review & Stage 5 kickoff.
+**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 5 Complete (PR #17 Ready)**  
+**Current Branch Status:** `main` at `7d11f14` (Stages 1–4 merged via PRs #12–#16 and live-verified on Vercel + GitHub Pages); **`phase-cd-stage-5`** implements Stage 5 Exterior Realism.
 
 ---
 
@@ -25,6 +25,12 @@
   - **Texture Pipeline & Manifest Fallback:** Added `scripts/optimize-textures.mjs` (validating `'wasm-unsafe-eval'` in `vercel.json` `A13`, `<= 3.0 MB` budget, `--check` verification), generated `public/render-pack/materials/manifest.json` (`proceduralOnly: true`, `0 B`), added strict `parseMaterialsManifest` + graceful fallback + `ToastHost` alert in `textureLoader.ts`, and updated `docs/ASSET-LICENSES.md`.
   - **Per-Surface `MaterialPicker`, Undo/Redo & Schema (`A10`):** Added additive optional `ProProjectState.render?: { materials, paintColors }` keeping `__vdSchema = 1` (`docs/ROLLBACK.md` + legacy fixtures `v4.1.4`/`v4.1.5`/`03aa5a2`), wired `HistoryUpdateOptions` (`coalesceKey`) through `useProProjectState` / `ProWorkspace` / `FloorPlanStudio`, and built accessible `MaterialPicker` inspector UI (`docs/pr/STAGE-04.md`).
 
+- **Stage 5 — Exterior Realism (`S5-01`..`S5-05`, `A9`, `A10`, `A11`, `A12`) (COMPLETE on `phase-cd-stage-5`):**
+  - **Pure NOAA Solar Engine (`S5-01`):** Added `src/render/lighting/solar.ts` (Julian Day, declination, equation of time, atmospheric refraction, NaN-free polar clamping, Y-up sun vector, manual date/time/lat/lon with zero `navigator.geolocation`) and `tests/unit/solarRig.test.ts` validated within `1.0°` against NOAA benchmarks across Boulder, New York, London, Tokyo, and Sydney.
+  - **Physical Sky, Fitted Shadows & Night Glow (`S5-02`, `S5-03`, `A9`):** Added `src/render/lighting/sunSky.ts` (Preetham `Sky` on Medium/High + lightweight fallback on Low/Night, metre-fitted `PCFSoftShadowMap` frustum & texel-proportional `normalBias`, moonlight fill + capped `<= 0.85` warm night window emissive preventing daylight/night bloom).
+  - **Roofs, Chajjas, Balconies & Seeded Site Context (`S5-04`, `S5-05`):** Upgraded `buildingScene.ts` with real `flat` parapet, `mono`, and `gable` roofs, merged exterior window chajjas, and balcony railings; added `src/render/scenes/siteScene.ts` (grass plot terrain with world UVs, compound wall & steel gate, abutting asphalt road/sidewalk/driveway, merged configurable neighbour massing, and `mulberry32`-seeded `InstancedMesh` trees with `prefers-reduced-motion` sway stop).
+  - **UI, Additive Schema & Bundle Budget (`A10`):** Added lazy `src/components/render/ExteriorControls.tsx` (`2.95 kB` gz), cancellable `Corner | Front | Aerial` camera presets, and additive `render.time` / `render.exterior` (`__vdSchema = 1`, legacy fixtures verified). Core Landing measured **`92,644 B` gz** (`8.91 kB` headroom under `101.5 kB`; `0 B` external exterior pack downloads; `33` Vitest suites / `148` tests passing).
+
 ---
 
 ## Prior Completed Milestones (`main@59f304c`)
@@ -37,4 +43,4 @@
 
 ## Exact Next Step (`A1`)
 
-- Push `phase-cd-stage-4` and open PR into `phase-cd-stage-3` (`https://github.com/Danish2030/orthoview-3d/compare/phase-cd-stage-3...phase-cd-stage-4?expand=1`) using [`docs/pr/STAGE-04.md`](pr/STAGE-04.md), then reply **`APPROVED STAGE 5`** to begin Stage 5.
+- Merge PR #17 (`phase-cd-stage-5` -> `main`) after CI passes, deploy to Vercel & GitHub Pages, and begin **Stage 6 (Interior Realism & Walkthrough)**.
