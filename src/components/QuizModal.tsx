@@ -72,7 +72,7 @@ const QUESTIONS: QuizQuestion[] = [
   {
     id: 5,
     question:
-      'According to BIS SP:46 / ISO standards, what line type must represent hidden features and interior edges?',
+      'In engineering graphics textbooks (referencing BIS SP:46 / ISO conventions), what line type represents hidden features and interior edges?',
     options: [
       'Dashed medium line (Type F)',
       'Continuous thick line (Type A)',
@@ -86,7 +86,7 @@ const QUESTIONS: QuizQuestion[] = [
   {
     id: 6,
     question:
-      'In the official ISO First-Angle Projection symbol, which element appears on the RIGHT side?',
+      'In the standard First-Angle Projection textbook symbol, which element appears on the RIGHT side?',
     options: [
       'Concentric circles with center crosshairs (representing cone view from smaller end)',
       'Truncated cone trapezoid with smaller end on the left',

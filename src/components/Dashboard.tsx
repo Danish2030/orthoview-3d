@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import '../styles/fonts-mono.css';
 import confetti from 'canvas-confetti';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import {
@@ -463,7 +464,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <Building2 className="w-4 h-4 shrink-0" />
                     <span className="truncate font-semibold">Builders CAD</span>
                   </div>
-                  <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded-full bg-sky-500 text-white dark:bg-sky-400 dark:text-black font-bold shrink-0">
+                  <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded-full bg-sky-700 text-white dark:bg-sky-400 dark:text-black font-bold shrink-0">
                     PRO
                   </span>
                 </button>
@@ -535,7 +536,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 }`}
               >
                 <BookOpen className="w-4 h-4 shrink-0" />
-                <span className="truncate">ISO Theory</span>
+                <span className="truncate">Theory Guide</span>
               </button>
               <button
                 onClick={onOpenQuiz}
@@ -654,30 +655,38 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
               {/* Search Pill */}
               <div className="relative hidden sm:block">
-                <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50" />
+                <Search
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]"
+                />
                 <input
                   type="text"
+                  aria-label="Filter saved questions and presets"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter saved..."
-                  className="pl-9 pr-4 py-2 text-xs rounded-full glass-input w-40 sm:w-44"
+                  className="pl-9 pr-4 py-2 text-xs rounded-full glass-input w-40 sm:w-44 vd-focus-ring"
                 />
               </div>
 
               {/* Dark / Light Mode Toggle Pill */}
               <button
+                type="button"
+                aria-label="Switch Dark or Light Mode"
                 onClick={onToggleTheme}
                 title="Switch Dark / Light Mode"
-                className="p-2.5 rounded-full glass-pill cursor-pointer"
+                className="p-2.5 rounded-full glass-pill cursor-pointer vd-focus-ring"
               >
                 {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
 
               {/* Quick Ask Circle Button */}
               <button
+                type="button"
+                aria-label="Open Question Solver"
                 onClick={onOpenSolverModal}
                 title="Open Question Solver"
-                className={`p-2.5 rounded-full cursor-pointer transition-colors ${
+                className={`p-2.5 rounded-full cursor-pointer transition-colors vd-focus-ring ${
                   isDark
                     ? 'bg-white text-black hover:bg-zinc-200'
                     : 'bg-[#0d0d10] text-white hover:bg-zinc-800'
@@ -718,10 +727,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           {activeTab === 'lab' ? (
             <div className="space-y-6">
-              <div className="rounded-[26px] bg-[#0a0a0d] text-white p-5 sm:p-6 border border-white/10">
+              <div
+                className={`rounded-[26px] p-5 sm:p-6 border ${
+                  isDark
+                    ? 'bg-[#0a0a0d] text-white border-white/10'
+                    : 'glass-card text-[var(--ink-primary)] border-[var(--border-subtle)]'
+                }`}
+              >
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-white/55">
+                    <div
+                      className={`text-[10px] font-mono uppercase tracking-wider ${
+                        isDark ? 'text-white/75' : 'text-[var(--ink-muted)]'
+                      }`}
+                    >
                       Live 3D-to-2D Projection Unfold &amp; X-Ray Loupe
                     </div>
                     <h2 className="text-lg font-semibold tracking-[-0.02em]">
@@ -730,6 +749,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </div>
                 </div>
                 <HeroProjectionStage
+                  theme={theme}
                   accentHex={activeAccent.hex}
                   accentGlow={activeAccent.glow}
                   onLaunchSolid={onSelectSolidAndOpen}
@@ -780,7 +800,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <button
                     type="button"
                     onClick={onOpenProDashboard}
-                    className="px-5 py-2.5 rounded-full bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 font-semibold text-xs flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-lg shadow-sky-500/20"
+                    className="px-5 py-2.5 rounded-full bg-sky-700 hover:bg-sky-800 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 font-semibold text-xs flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-lg shadow-sky-700/20 vd-focus-ring"
                   >
                     <span>Open Pro Dashboard</span>
                     <ArrowUpRight className="w-4 h-4" />
@@ -798,7 +818,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <span>Recent Projection Sessions</span>
                     </div>
                     <span className="text-[11px] px-2.5 py-1 rounded-full border border-current/15 opacity-70">
-                      1st Angle ISO
+                      First Angle
                     </span>
                   </div>
 
@@ -853,24 +873,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           {onOpenExport && (
                             <button
                               type="button"
+                              aria-label={`Quick Export ${rec.title}`}
                               onClick={() => {
                                 onLoadRecord(rec);
                                 onOpenExport();
                               }}
                               title="Quick Export Sheet"
-                              className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                              className={`p-1.5 rounded-full transition-colors cursor-pointer vd-focus-ring ${
                                 isDark ? 'hover:bg-white/15' : 'hover:bg-black/10'
                               }`}
                             >
-                              <Download className="w-3.5 h-3.5 opacity-75" />
+                              <Download className="w-3.5 h-3.5" />
                             </button>
                           )}
                           {onDeleteRecord && (
                             <button
                               type="button"
+                              aria-label={`Delete ${rec.title}`}
                               onClick={() => onDeleteRecord(rec.id)}
                               title="Delete saved session"
-                              className="p-1.5 rounded-full hover:bg-rose-500/15 hover:text-rose-400 transition-colors cursor-pointer opacity-60 hover:opacity-100"
+                              className="p-1.5 rounded-full hover:bg-rose-500/15 hover:text-rose-500 transition-colors cursor-pointer vd-focus-ring"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -898,22 +920,39 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   />
                 </section>
 
-                {/* 3. Interactive 360° CAD Sphere Card (Obsidian Contrast) */}
-                <section className="xl:col-span-4 rounded-[24px] bg-[#0a0a0c] text-white p-5 relative overflow-hidden flex flex-col justify-between border border-white/10 min-h-[300px]">
-                  <div
-                    className="absolute inset-0 pointer-events-none opacity-80 transition-all duration-500"
-                    style={{
-                      background: `radial-gradient(circle at 52% 45%, ${activeAccent.glow} 0%, rgba(161,161,170,0.06) 36%, transparent 68%)`,
-                    }}
-                  />
+                {/* 3. Interactive 360° CAD Sphere Card */}
+                <section
+                  className={`xl:col-span-4 rounded-[24px] p-5 relative overflow-hidden flex flex-col justify-between border min-h-[300px] ${
+                    isDark
+                      ? 'bg-[#0a0a0c] text-white border-white/10'
+                      : 'glass-card text-[var(--ink-primary)] border-[var(--border-subtle)]'
+                  }`}
+                >
+                  {isDark && (
+                    <div
+                      className="absolute inset-0 pointer-events-none opacity-80 transition-all duration-500"
+                      style={{
+                        background: `radial-gradient(circle at 52% 45%, ${activeAccent.glow} 0%, rgba(161,161,170,0.06) 36%, transparent 68%)`,
+                      }}
+                    />
+                  )}
                   <div className="relative z-10 flex items-center justify-between">
-                    <span className="text-xs font-medium text-white/80 flex items-center gap-1.5">
-                      <Box className="w-3.5 h-3.5" style={{ color: activeAccent.hex }} />
+                    <span
+                      className={`text-xs font-medium flex items-center gap-1.5 ${
+                        isDark ? 'text-white/90' : 'text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      <Box className="w-3.5 h-3.5" style={{ color: 'var(--accent-ink)' }} />
                       Interactive 360° CAD Sphere
                     </span>
                     <button
+                      type="button"
                       onClick={() => onOpenStudio('orthographic')}
-                      className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                      className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer vd-focus-ring ${
+                        isDark
+                          ? 'bg-white/10 hover:bg-white/20 text-white'
+                          : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] text-[var(--ink-primary)] border border-[var(--border-subtle)]'
+                      }`}
                     >
                       <span>Studio</span>
                       <ArrowUpRight className="w-3 h-3" />
@@ -921,21 +960,43 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </div>
 
                   {/* True Free-Rotation 3D Sphere */}
-                  <InteractiveOrb
-                    accentHex={activeAccent.hex}
-                    accentGlow={activeAccent.glow}
-                    solidLabel={activePreset.name}
-                  />
+                  <div
+                    className={
+                      isDark
+                        ? 'relative z-10'
+                        : 'relative z-10 rounded-2xl bg-[#0b0d12] p-2.5 text-white border border-black/15 my-1'
+                    }
+                  >
+                    <InteractiveOrb
+                      accentHex={activeAccent.hex}
+                      accentGlow={activeAccent.glow}
+                      solidLabel={activePreset.name}
+                    />
+                  </div>
 
-                  <div className="relative z-10 flex items-center justify-between gap-2 pt-2.5 border-t border-white/10">
+                  <div
+                    className={`relative z-10 flex items-center justify-between gap-2 pt-2.5 border-t ${
+                      isDark ? 'border-white/10' : 'border-[var(--border-subtle)]'
+                    }`}
+                  >
                     <div className="min-w-0">
                       <div className="text-xs font-semibold truncate">{activePreset.name}</div>
-                      <div className="text-[11px] text-white/55 tabular-nums">
+                      <div
+                        className={`text-[11px] tabular-nums ${
+                          isDark ? 'text-white/75' : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
                         {dimensions.length} × {dimensions.width} × {dimensions.height} mm • Drag to
                         orbit
                       </div>
                     </div>
-                    <div className="text-[10px] text-white/60 shrink-0">2× tap = ISO</div>
+                    <div
+                      className={`text-[10px] shrink-0 ${
+                        isDark ? 'text-white/75' : 'text-[var(--ink-muted)]'
+                      }`}
+                    >
+                      2× tap = ISO
+                    </div>
                   </div>
                 </section>
               </div>
@@ -1015,21 +1076,33 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </div>
                 </section>
 
-                {/* 5. Obsidian Contrast Quick Question-to-CAD Solver */}
-                <section className="xl:col-span-7 rounded-[24px] bg-[#0a0a0c] text-white p-5 sm:p-6 relative overflow-hidden border border-white/10 flex flex-col justify-between space-y-5">
-                  <div
-                    className="absolute inset-0 pointer-events-none opacity-45"
-                    style={{
-                      background: `radial-gradient(ellipse 70% 60% at 85% 90%, ${activeAccent.glow} 0%, transparent 65%)`,
-                    }}
-                  />
+                {/* 5. Quick Question-to-CAD Solver */}
+                <section
+                  className={`xl:col-span-7 rounded-[24px] p-5 sm:p-6 relative overflow-hidden border flex flex-col justify-between space-y-5 ${
+                    isDark
+                      ? 'bg-[#0a0a0c] text-white border-white/10'
+                      : 'glass-card text-[var(--ink-primary)] border-[var(--border-subtle)]'
+                  }`}
+                >
+                  {isDark && (
+                    <div
+                      className="absolute inset-0 pointer-events-none opacity-45"
+                      style={{
+                        background: `radial-gradient(ellipse 70% 60% at 85% 90%, ${activeAccent.glow} 0%, transparent 65%)`,
+                      }}
+                    />
+                  )}
 
                   <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <div className="text-sm font-semibold tracking-[-0.02em]">
                         Ask an Engineering Graphics Question
                       </div>
-                      <div className="text-[11px] text-white/55 mt-0.5">
+                      <div
+                        className={`text-[11px] mt-0.5 ${
+                          isDark ? 'text-white/75' : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
                         Type your problem statement below to generate the exact 3D model &amp;
                         First-Angle 2D sheet
                       </div>
@@ -1037,11 +1110,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                     <div className="flex items-center gap-4 text-xs">
                       <div>
-                        <div className="text-[10px] text-white/50">Solids</div>
+                        <div
+                          className={`text-[10px] ${
+                            isDark ? 'text-white/75' : 'text-[var(--ink-muted)]'
+                          }`}
+                        >
+                          Solids
+                        </div>
                         <div className="font-semibold tabular-nums">{SOLID_PRESETS.length}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-white/50">Solved</div>
+                        <div
+                          className={`text-[10px] ${
+                            isDark ? 'text-white/75' : 'text-[var(--ink-muted)]'
+                          }`}
+                        >
+                          Solved
+                        </div>
                         <div className="font-semibold tabular-nums">{savedQuestions.length}</div>
                       </div>
                     </div>
@@ -1054,14 +1139,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   >
                     <input
                       type="text"
+                      aria-label="Engineering graphics question prompt"
                       value={quickQuestion}
                       onChange={(e) => setQuickQuestion(e.target.value)}
                       placeholder="e.g. Hexagonal prism of base 40mm and height 75mm inclined at 30 degrees to HP..."
-                      className="flex-1 px-4 py-3 rounded-full bg-white/[0.08] border border-white/15 text-xs text-white placeholder-white/45 focus:outline-none focus:border-white/40"
+                      className={`flex-1 px-4 py-3 rounded-full border text-xs focus:outline-none vd-focus-ring ${
+                        isDark
+                          ? 'bg-white/[0.08] border-white/15 text-white placeholder-white/55 focus:border-white/40'
+                          : 'bg-[var(--surface-panel)] border-[var(--border-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]'
+                      }`}
                     />
                     <button
                       type="submit"
-                      className="px-5 py-3 rounded-full bg-white text-black hover:bg-zinc-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+                      className={`px-5 py-3 rounded-full text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0 vd-focus-ring ${
+                        isDark
+                          ? 'bg-white text-black hover:bg-zinc-200'
+                          : 'bg-[var(--ink-primary)] text-[var(--surface-card)] hover:opacity-90'
+                      }`}
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Solve &amp; Draw</span>
@@ -1069,7 +1163,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </form>
 
                   {/* Sample Prompts */}
-                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+                  <div
+                    className={`relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2 border-t ${
+                      isDark ? 'border-white/10' : 'border-[var(--border-subtle)]'
+                    }`}
+                  >
                     <div className="flex flex-wrap gap-2">
                       {[
                         'Square pyramid base 50mm height 70mm',
@@ -1080,7 +1178,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           key={sample}
                           type="button"
                           onClick={() => setQuickQuestion(sample)}
-                          className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[10px] text-white/75 transition-colors cursor-pointer"
+                          className={`px-3 py-1 rounded-full border text-[10px] transition-colors cursor-pointer vd-focus-ring ${
+                            isDark
+                              ? 'bg-white/[0.06] hover:bg-white/[0.14] border-white/10 text-white/85'
+                              : 'bg-[var(--surface-panel)] hover:bg-[var(--surface-hover)] border-[var(--border-subtle)] text-[var(--ink-secondary)]'
+                          }`}
                         >
                           {sample}
                         </button>
@@ -1089,7 +1191,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <button
                       type="button"
                       onClick={onOpenSolverModal}
-                      className="text-[11px] text-white/65 hover:text-white flex items-center gap-1 cursor-pointer"
+                      className={`text-[11px] flex items-center gap-1 cursor-pointer vd-focus-ring ${
+                        isDark
+                          ? 'text-white/80 hover:text-white'
+                          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                      }`}
                     >
                       <FileText className="w-3 h-3" />
                       <span>Exam Bank</span>

@@ -12283,9 +12283,9 @@ exports[`exportDrawingSheet & proExport golden snapshots > produces valid unit-a
 "Status:","GFC"
 
 "Item No","Description","Unit","Quantity","Rate (INR)","Amount (INR)"
-"1.01","Earthwork excavation in foundation trenches including shoring & dewatering as per IS 1200","m³",6.91,350,2418.33
+"1.01","Earthwork excavation in foundation trenches including shoring & dewatering (preliminary estimate)","m³",6.91,350,2418.33
 "2.01","Ready-mix M25 Reinforced Cement Concrete for footings, columns, plinth/tie beams, slabs & stairs","m³",22.94,6400,146790.30
-"3.01","High-yield Fe500D TMT reinforcement steel bars including cutting, bending & placing (IS 1786)","kg",1950.00,78,152100.00
+"3.01","High-yield Fe500D TMT reinforcement steel bars including cutting, bending & placing (estimated quantity)","kg",1950.00,78,152100.00
 "4.01","Masonry work in cement mortar (1:6) using Class 1 clay burnt bricks","Nos.",13983.00,9.5,132838.50
 "5.01","Cement plastering (1:4) 15mm thick for internal, external walls & ceiling soffits","m²",347.18,220,76379.30
 "6.01","Flooring tiles (600×600mm vitrified) laid with polymer adhesive & grouting","Tiles",174.00,180,31320.00

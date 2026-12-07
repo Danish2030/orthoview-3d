@@ -50,7 +50,7 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
                 FIRST-ANGLE ORTHOGRAPHIC PROJECTION GUIDE
               </h2>
               <p className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                ISO 128 / BIS SP:46 Engineering Graphics Theory for First-Year B.Tech
+                Engineering Graphics Textbook Guide (First-Year B.Tech)
               </p>
             </div>
           </div>
@@ -106,7 +106,7 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
           {/* Section 2: Layout on the Drawing Sheet */}
           <div>
             <h3 className="text-sm font-bold font-mono text-amber-400 uppercase tracking-wider mb-3">
-              2. Standard Drawing Sheet Layout (ISO / BIS)
+              2. Drawing Sheet Layout (Textbook Conventions)
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div
@@ -214,10 +214,10 @@ export const TheoryModal: React.FC<TheoryModalProps> = ({ isOpen, onClose, theme
             </div>
           </div>
 
-          {/* Section 4: Line Types (BIS SP:46 Standard) */}
+          {/* Section 4: Line Types (Textbook Reference) */}
           <div>
             <h3 className="text-sm font-bold font-mono text-slate-300 uppercase tracking-wider mb-3">
-              4. Engineering Line Standards (BIS SP:46)
+              4. Engineering Line Conventions (ISO 128 / BIS SP:46 Textbook Reference)
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-xs font-mono border-collapse">

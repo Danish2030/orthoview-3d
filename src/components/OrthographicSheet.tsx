@@ -105,10 +105,10 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
               type="button"
               onMouseEnter={() => onHoverTarget?.('length')}
               onMouseLeave={() => onHoverTarget?.(null)}
-              className={`px-2 py-0.5 rounded transition-all cursor-pointer ${
+              className={`px-2 py-0.5 rounded transition-all cursor-pointer vd-focus-ring ${
                 hoveredTarget === 'length'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-hex)] ring-1 ring-[var(--accent-hex)] font-bold shadow-[0_0_8px_var(--accent-glow)]'
-                  : 'hover:text-current opacity-70 hover:opacity-100'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-hex)] font-bold shadow-[0_0_8px_var(--accent-glow)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               L: {dimensions.length}mm
@@ -117,10 +117,10 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
               type="button"
               onMouseEnter={() => onHoverTarget?.('width')}
               onMouseLeave={() => onHoverTarget?.(null)}
-              className={`px-2 py-0.5 rounded transition-all cursor-pointer ${
+              className={`px-2 py-0.5 rounded transition-all cursor-pointer vd-focus-ring ${
                 hoveredTarget === 'width'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-hex)] ring-1 ring-[var(--accent-hex)] font-bold shadow-[0_0_8px_var(--accent-glow)]'
-                  : 'hover:text-current opacity-70 hover:opacity-100'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-hex)] font-bold shadow-[0_0_8px_var(--accent-glow)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               W: {dimensions.width}mm
@@ -129,10 +129,10 @@ export const OrthographicSheet: React.FC<OrthographicSheetProps> = ({
               type="button"
               onMouseEnter={() => onHoverTarget?.('height')}
               onMouseLeave={() => onHoverTarget?.(null)}
-              className={`px-2 py-0.5 rounded transition-all cursor-pointer ${
+              className={`px-2 py-0.5 rounded transition-all cursor-pointer vd-focus-ring ${
                 hoveredTarget === 'height'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-hex)] ring-1 ring-[var(--accent-hex)] font-bold shadow-[0_0_8px_var(--accent-glow)]'
-                  : 'hover:text-current opacity-70 hover:opacity-100'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-hex)] font-bold shadow-[0_0_8px_var(--accent-glow)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               H: {dimensions.height}mm

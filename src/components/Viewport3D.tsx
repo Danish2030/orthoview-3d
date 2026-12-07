@@ -1,9 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Compass, RotateCcw, Box, Play, Pause, Sparkles, Scissors, Eye, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  RotateCcw,
+  Box,
+  Play,
+  Pause,
+  Sparkles,
+  Scissors,
+  Eye,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { ViewCube } from './ViewCube';
 import { AccentId, getAccentConfig } from '../utils/accentTheme';
+import { useViewportKeyboard } from '../hooks/useViewportKeyboard';
 import { createOnDemandLoop, disposeObject3D, OnDemandLoopHandle } from '../utils/threeLifecycle';
 import {
   DisplayOptions,
@@ -801,16 +816,66 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     loopRef.current?.invalidate(4);
   };
 
+  const sceneDescId = useId();
+
+  const orbitCameraBy = (dTheta: number, dPhi: number) => {
+    const controls = controlsRef.current;
+    const camera = cameraRef.current;
+    if (!controls || !camera) return;
+    const offset = camera.position.clone().sub(controls.target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    spherical.theta += dTheta;
+    spherical.phi = Math.max(0.15, Math.min(Math.PI - 0.15, spherical.phi + dPhi));
+    offset.setFromSpherical(spherical);
+    camera.position.copy(controls.target).add(offset);
+    camera.lookAt(controls.target);
+    controls.update();
+    setCameraMode('free');
+    loopRef.current?.invalidate(4);
+  };
+
+  const zoomCameraBy = (factor: number) => {
+    const controls = controlsRef.current;
+    const camera = cameraRef.current;
+    if (!controls || !camera) return;
+    const offset = camera.position.clone().sub(controls.target);
+    const dist = Math.max(70, Math.min(480, offset.length() * factor));
+    offset.setLength(dist);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+    loopRef.current?.invalidate(4);
+  };
+
+  useViewportKeyboard(containerRef, {
+    onOrbit: orbitCameraBy,
+    onZoom: zoomCameraBy,
+    onReset: () => setCameraPreset('reset'),
+  });
+
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full select-none overflow-hidden rounded-[24px] border ${
+      role="region"
+      aria-label="Interactive 3D solid viewport"
+      tabIndex={0}
+      className={`relative w-full h-full select-none overflow-hidden rounded-[24px] border vd-focus-ring ${
         isDark
           ? 'bg-[#0a0a0c] border-white/10 text-[#f4f4f6]'
-          : 'bg-[#f4f5f7] border-black/10 text-[#0d0d10]'
+          : 'bg-[#f4f5f7] border-black/15 text-[#0d0d10]'
       }`}
     >
-      <canvas ref={canvasRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
+      <p id={sceneDescId} className="sr-only">
+        3D engineering model viewport ({dimensions.length} by {dimensions.width} by{' '}
+        {dimensions.height} mm; rotation X {rotation.x}°, Y {rotation.y}°, Z {rotation.z}°). Focus
+        the viewport container and use Arrow keys to orbit, plus or minus to zoom, R to reset, or
+        use the camera toolbar buttons.
+      </p>
+      <canvas
+        ref={canvasRef}
+        aria-label="Interactive 3D engineering model canvas"
+        aria-describedby={sceneDescId}
+        className="w-full h-full block cursor-grab active:cursor-grabbing"
+      />
       {webglContextLost && (
         <div
           role="alert"
@@ -830,67 +895,130 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             </span>
           </div>
 
-          {/* Quick Camera Preset Pill Bar */}
-          <div className="flex items-center flex-wrap gap-1 p-1 rounded-full glass-pill shadow-lg">
-            <button
-              onClick={() => setCameraPreset('isometric')}
-              title="Isometric View"
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-                cameraMode === 'isometric'
-                  ? 'glass-pill-active font-semibold'
-                  : 'opacity-70 hover:opacity-100'
-              }`}
+          {/* Quick Camera Preset & A5 Keyboard/Pointer Camera Bar */}
+          <div className="flex flex-col items-start gap-1.5">
+            <div
+              role="toolbar"
+              aria-label="3D Camera controls"
+              className="flex items-center flex-wrap gap-0.5 p-1 rounded-full glass-pill shadow-lg"
             >
-              <Compass className="w-3.5 h-3.5" />
-              <span>Iso</span>
-            </button>
+              <button
+                type="button"
+                aria-label="Iso — Isometric camera view"
+                aria-pressed={cameraMode === 'isometric'}
+                onClick={() => setCameraPreset('isometric')}
+                title="Isometric View"
+                className={`px-2 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer vd-focus-ring ${
+                  cameraMode === 'isometric'
+                    ? 'glass-pill-active font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Iso</span>
+              </button>
 
-            <button
-              onClick={() => setCameraPreset('front')}
-              title="Direct Front View (VP)"
-              className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer ${
-                cameraMode === 'front'
-                  ? 'glass-pill-active font-semibold'
-                  : 'opacity-70 hover:opacity-100'
-              }`}
+              <button
+                type="button"
+                aria-label="FV — Direct Front View (VP)"
+                aria-pressed={cameraMode === 'front'}
+                onClick={() => setCameraPreset('front')}
+                title="Direct Front View (VP)"
+                className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer vd-focus-ring ${
+                  cameraMode === 'front'
+                    ? 'glass-pill-active font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                FV
+              </button>
+
+              <button
+                type="button"
+                aria-label="TV — Direct Top View (HP)"
+                aria-pressed={cameraMode === 'top'}
+                onClick={() => setCameraPreset('top')}
+                title="Direct Top View (HP)"
+                className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer vd-focus-ring ${
+                  cameraMode === 'top'
+                    ? 'glass-pill-active font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                TV
+              </button>
+
+              <button
+                type="button"
+                aria-label="LHSV — Direct Left Side View (RPP)"
+                aria-pressed={cameraMode === 'side'}
+                onClick={() => setCameraPreset('side')}
+                title="Direct Left Side View (RPP)"
+                className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer vd-focus-ring ${
+                  cameraMode === 'side'
+                    ? 'glass-pill-active font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                LHSV
+              </button>
+
+              <div className="w-[1px] h-3.5 bg-current/20 mx-0.5" />
+
+              <button
+                type="button"
+                aria-label="Reset — Camera & Orientation"
+                onClick={() => setCameraPreset('reset')}
+                title="Reset Camera & Orientation"
+                className="px-2 py-1 text-[11px] font-medium rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center gap-1 transition-all cursor-pointer vd-focus-ring"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Reset</span>
+              </button>
+            </div>
+
+            <div
+              role="toolbar"
+              aria-label="3D Camera orbit and zoom controls"
+              className="flex items-center gap-0.5 p-1 rounded-full glass-pill shadow-md"
             >
-              FV
-            </button>
-
-            <button
-              onClick={() => setCameraPreset('top')}
-              title="Direct Top View (HP)"
-              className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer ${
-                cameraMode === 'top'
-                  ? 'glass-pill-active font-semibold'
-                  : 'opacity-70 hover:opacity-100'
-              }`}
-            >
-              TV
-            </button>
-
-            <button
-              onClick={() => setCameraPreset('side')}
-              title="Direct Left Side View (RPP)"
-              className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer ${
-                cameraMode === 'side'
-                  ? 'glass-pill-active font-semibold'
-                  : 'opacity-70 hover:opacity-100'
-              }`}
-            >
-              LHSV
-            </button>
-
-            <div className="w-[1px] h-3.5 bg-current opacity-15 mx-0.5" />
-
-            <button
-              onClick={() => setCameraPreset('reset')}
-              title="Reset Camera & Orientation"
-              className="px-2 py-1 text-[11px] font-medium rounded-full opacity-70 hover:opacity-100 flex items-center gap-1 transition-all cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Reset</span>
-            </button>
+              <button
+                type="button"
+                aria-label="Orbit camera left"
+                onClick={() => orbitCameraBy(-0.25, 0)}
+                title="Orbit Left"
+                className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Orbit camera right"
+                onClick={() => orbitCameraBy(0.25, 0)}
+                title="Orbit Right"
+                className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom camera in"
+                onClick={() => zoomCameraBy(0.85)}
+                title="Zoom In"
+                className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom camera out"
+                onClick={() => zoomCameraBy(1.18)}
+                title="Zoom Out"
+                className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -924,8 +1052,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               </span>
               <button
                 type="button"
+                aria-label="Close Section Cut Panel"
                 onClick={() => setSectionCutOpen(false)}
-                className="p-1 rounded-full opacity-60 hover:opacity-100 cursor-pointer"
+                className="p-1 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer vd-focus-ring"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -939,7 +1068,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                   type="button"
                   onClick={() => setSectionAxis(axis)}
                   className={`flex-1 py-1 rounded-lg uppercase transition-all cursor-pointer ${
-                    sectionAxis === axis ? 'glass-pill-active' : 'opacity-60 hover:opacity-100'
+                    sectionAxis === axis
+                      ? 'glass-pill-active'
+                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   {axis}
@@ -951,7 +1082,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               <>
                 {/* Flip Direction */}
                 <div className="flex items-center justify-between text-xs">
-                  <span className="opacity-75">Flip Normal</span>
+                  <span className="text-[var(--ink-secondary)]">Flip Normal</span>
                   <button
                     type="button"
                     onClick={() => setSectionFlip((prev) => !prev)}
@@ -964,11 +1095,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 {/* Offset Slider */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="opacity-75">Slice Coordinate</span>
+                    <span className="text-[var(--ink-secondary)]">Slice Coordinate</span>
                     <span className="font-semibold tabular-nums">{sectionOffsetPct}%</span>
                   </div>
                   <input
                     type="range"
+                    aria-label="Section cut slice coordinate percentage"
                     min="-100"
                     max="100"
                     value={sectionOffsetPct}
@@ -1001,7 +1133,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 <Sparkles className="w-3.5 h-3.5 opacity-75" />
                 Glass Box Rotation
               </span>
-              <span className="text-[10px] opacity-55">
+              <span className="text-[10px] text-[var(--ink-muted)]">
                 Unfold HP &amp; RPP into 2D orthographic sheet
               </span>
             </div>
@@ -1009,9 +1141,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
           {/* Unfold Progress Slider */}
           <div className="flex items-center gap-2 flex-1 min-w-[140px] max-w-[220px]">
-            <span className="text-[10px] font-medium opacity-55">3D</span>
+            <span className="text-[10px] font-medium text-[var(--ink-muted)]">3D</span>
             <input
               type="range"
+              aria-label="Glass box unfold progress percentage"
               min="0"
               max="100"
               value={displayOptions.unfoldProgress}
@@ -1025,7 +1158,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               }}
               className="w-full cad-range"
             />
-            <span className="text-[10px] font-medium opacity-55">2D</span>
+            <span className="text-[10px] font-medium text-[var(--ink-muted)]">2D</span>
             <span className="text-[11px] font-semibold w-9 text-right tabular-nums">
               {displayOptions.unfoldProgress}%
             </span>
@@ -1051,13 +1184,21 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           </div>
 
           {/* CAD Studio Toolbar */}
-          <div className="flex items-center flex-wrap justify-center gap-1 p-1 rounded-full glass-pill shadow-xl mx-auto">
+          <div
+            role="toolbar"
+            aria-label="Viewport display toggles"
+            className="flex items-center flex-wrap justify-center gap-1 p-1 rounded-full glass-pill shadow-xl mx-auto"
+          >
             <button
               type="button"
+              aria-label="Wireframe — Toggle Wireframe"
+              aria-pressed={isWireframe}
               onClick={() => setIsWireframe((prev) => !prev)}
               title="Toggle Wireframe"
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-                isWireframe ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer vd-focus-ring ${
+                isWireframe
+                  ? 'glass-pill-active font-semibold'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               <Box className="w-3.5 h-3.5" />
@@ -1066,10 +1207,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
             <button
               type="button"
+              aria-label="X-Ray — Toggle X-Ray Glass"
+              aria-pressed={isXRay}
               onClick={() => setIsXRay((prev) => !prev)}
               title="Toggle X-Ray Glass"
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-                isXRay ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer vd-focus-ring ${
+                isXRay
+                  ? 'glass-pill-active font-semibold'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               <Eye className="w-3.5 h-3.5" />
@@ -1078,10 +1223,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
             <button
               type="button"
+              aria-label="Spin — Auto-Spin 3D Solid"
+              aria-pressed={isAutoSpin}
               onClick={() => setIsAutoSpin((prev) => !prev)}
               title="Auto-Spin 3D Solid"
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-                isAutoSpin ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer vd-focus-ring ${
+                isAutoSpin
+                  ? 'glass-pill-active font-semibold'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               <RotateCcw className={`w-3.5 h-3.5 ${isAutoSpin ? 'animate-spin' : ''}`} />
@@ -1090,10 +1239,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
             <button
               type="button"
+              aria-label="Explode — Explode Projection Planes"
+              aria-pressed={isExploded}
               onClick={() => setIsExploded((prev) => !prev)}
               title="Explode Projection Planes"
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
-                isExploded ? 'glass-pill-active font-semibold' : 'opacity-70 hover:opacity-100'
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer vd-focus-ring ${
+                isExploded
+                  ? 'glass-pill-active font-semibold'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -1102,25 +1255,28 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
             <button
               type="button"
+              aria-label="Section — Section Cut Plane"
+              aria-pressed={sectionAxis !== 'off' || sectionCutOpen}
               onClick={() => setSectionCutOpen((prev) => !prev)}
               title="Section Cut Plane"
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer ${
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer vd-focus-ring ${
                 sectionAxis !== 'off' || sectionCutOpen
                   ? 'glass-pill-active font-semibold'
-                  : 'opacity-70 hover:opacity-100'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               <Scissors className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">Section</span>
             </button>
 
-            <div className="w-[1px] h-3.5 bg-current opacity-15 mx-0.5" />
+            <div className="w-[1px] h-3.5 bg-current/20 mx-0.5" />
 
             <button
               type="button"
+              aria-label="Reset ISO — Reset Camera & Isometric View"
               onClick={() => setCameraPreset('reset')}
               title="Reset Camera & Isometric View"
-              className="px-2 py-1 text-[11px] font-medium rounded-full opacity-70 hover:opacity-100 flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2 py-1 text-[11px] font-medium rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center gap-1 transition-all cursor-pointer vd-focus-ring"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">Reset ISO</span>
@@ -1129,7 +1285,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
           {/* Real-time Orientation Readout */}
           <div className="px-2.5 py-1.5 rounded-full glass-pill text-[11px] font-cad-mono tabular-nums shrink-0">
-            <span className="opacity-55 hidden sm:inline">Angle: </span>
+            <span className="text-[var(--ink-muted)] hidden sm:inline">Angle: </span>
             <span className="font-semibold">X {rotation.x}°</span>
             <span className="opacity-35 mx-1">•</span>
             <span className="font-semibold">Y {rotation.y}°</span>

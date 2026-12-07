@@ -178,12 +178,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span className="text-sm font-semibold tracking-[-0.02em] block leading-tight">
                   VectorDesk
                 </span>
-                <span className="text-[9px] font-cad-mono opacity-50 block">DUAL-STREAM CAD</span>
+                <span className="text-[9px] font-cad-mono text-[var(--ink-muted)] block">
+                  DUAL-STREAM CAD
+                </span>
               </div>
             </div>
 
             <nav
-              className={`hidden md:flex items-center gap-6 text-xs font-medium ${isDark ? 'text-white/65' : 'text-zinc-600'}`}
+              aria-label="Primary navigation"
+              className={`hidden md:flex items-center gap-6 text-xs font-medium ${isDark ? 'text-white/80' : 'text-slate-700'}`}
             >
               <button
                 onClick={onOpenStudio}
@@ -225,12 +228,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <div className="flex items-center gap-2">
               <div
+                role="group"
+                aria-label="Accent color"
                 className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border ${isDark ? 'bg-white/[0.07] border-white/15' : 'bg-black/[0.04] border-black/15'}`}
               >
                 {ACCENT_THEMES.map((acc) => (
                   <button
                     key={acc.id}
                     type="button"
+                    aria-label={`Select ${acc.label} accent`}
+                    aria-pressed={accentId === acc.id}
                     onClick={() => handleSelectAccent(acc.id)}
                     title={acc.label}
                     className={`w-2.5 h-2.5 rounded-full ${acc.dotClass} transition-transform cursor-pointer ${
@@ -245,6 +252,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <button
+                type="button"
+                aria-label="Switch Dark or Light Mode"
                 onClick={onToggleTheme}
                 title="Switch Dark / Light Mode"
                 className={`p-2 rounded-full border transition-colors cursor-pointer ${
@@ -325,7 +334,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       >
                         Academic Stream
                       </span>
-                      <span className="text-[10px] opacity-55 font-cad-mono">24EST1004-C</span>
+                      <span className="text-[10px] text-[var(--ink-muted)] font-cad-mono">
+                        24EST1004-C
+                      </span>
                     </div>
                     <h2 className="text-base font-semibold transition-colors">
                       B.Tech Graphics Lab
@@ -449,6 +460,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {/* Right Column: Live Interactive 3D Hero Stage (Sleek CAD Screen Card) */}
             <div className="lg:col-span-5">
               <HeroProjectionStage
+                theme={theme}
                 accentHex={activeAccent.hex}
                 accentGlow={activeAccent.glow}
                 onLaunchSolid={onSelectSolidAndOpen}
@@ -459,7 +471,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {/* Quiet Minimalist Footer Bar */}
           <div
             className={`relative z-10 px-5 sm:px-8 py-3.5 border-t flex flex-wrap items-center justify-between gap-3 text-[10px] font-cad-mono ${
-              isDark ? 'border-white/10 text-white/50' : 'border-black/10 text-zinc-500'
+              isDark ? 'border-white/10 text-white/75' : 'border-black/15 text-slate-700'
             }`}
           >
             <span className="flex items-center gap-1.5">

@@ -7,6 +7,7 @@ export interface AccentConfig {
   label: string;
   hex: string;
   lightHex: string;
+  lightTextHex: string;
   glow: string;
   lightGlow: string;
   soft: string;
@@ -20,6 +21,7 @@ export const ACCENT_THEMES: AccentConfig[] = [
     label: 'Pure Mono',
     hex: '#f4f4f6',
     lightHex: '#0d0d10',
+    lightTextHex: '#0d0d10',
     glow: 'rgba(244, 244, 246, 0.22)',
     lightGlow: 'rgba(13, 13, 16, 0.16)',
     soft: 'rgba(244, 244, 246, 0.10)',
@@ -30,33 +32,36 @@ export const ACCENT_THEMES: AccentConfig[] = [
     id: 'cyan',
     label: 'Blueprint Cyan',
     hex: '#38bdf8',
-    lightHex: '#0284c7',
+    lightHex: '#0369a1',
+    lightTextHex: '#0369a1',
     glow: 'rgba(56, 189, 248, 0.28)',
-    lightGlow: 'rgba(2, 132, 199, 0.22)',
+    lightGlow: 'rgba(3, 105, 161, 0.22)',
     soft: 'rgba(56, 189, 248, 0.14)',
-    lightSoft: 'rgba(2, 132, 199, 0.11)',
+    lightSoft: 'rgba(3, 105, 161, 0.11)',
     dotClass: 'bg-sky-400',
   },
   {
     id: 'emerald',
     label: 'AutoCAD Emerald',
     hex: '#34d399',
-    lightHex: '#059669',
+    lightHex: '#047857',
+    lightTextHex: '#047857',
     glow: 'rgba(52, 211, 153, 0.28)',
-    lightGlow: 'rgba(5, 150, 105, 0.22)',
+    lightGlow: 'rgba(4, 120, 87, 0.22)',
     soft: 'rgba(52, 211, 153, 0.14)',
-    lightSoft: 'rgba(5, 150, 105, 0.11)',
+    lightSoft: 'rgba(4, 120, 87, 0.11)',
     dotClass: 'bg-emerald-400',
   },
   {
     id: 'amber',
     label: 'Amber Technical',
     hex: '#fbbf24',
-    lightHex: '#d97706',
+    lightHex: '#b45309',
+    lightTextHex: '#92400e',
     glow: 'rgba(251, 191, 36, 0.28)',
-    lightGlow: 'rgba(217, 119, 6, 0.22)',
+    lightGlow: 'rgba(180, 83, 9, 0.22)',
     soft: 'rgba(251, 191, 36, 0.14)',
-    lightSoft: 'rgba(217, 119, 6, 0.11)',
+    lightSoft: 'rgba(180, 83, 9, 0.11)',
     dotClass: 'bg-amber-400',
   },
 ];
@@ -79,6 +84,7 @@ export function getResolvedAccent(
   isDark: boolean
 ): {
   hex: string;
+  ink: string;
   glow: string;
   soft: string;
   onAccent: string;
@@ -87,6 +93,7 @@ export function getResolvedAccent(
   if (isDark) {
     return {
       hex: cfg.hex,
+      ink: cfg.hex,
       glow: cfg.glow,
       soft: cfg.soft,
       onAccent: '#09090b',
@@ -94,6 +101,7 @@ export function getResolvedAccent(
   }
   return {
     hex: cfg.lightHex,
+    ink: cfg.lightTextHex,
     glow: cfg.lightGlow,
     soft: cfg.lightSoft,
     onAccent: '#ffffff',

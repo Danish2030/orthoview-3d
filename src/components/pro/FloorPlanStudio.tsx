@@ -776,8 +776,9 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             </button>
             <button
               type="button"
+              aria-label="Close Room Inspector"
               onClick={() => setIsInspectorOpen(false)}
-              className="lg:hidden p-1.5 rounded-lg hover:bg-current/10 cursor-pointer"
+              className="lg:hidden p-1.5 rounded-lg hover:bg-current/10 cursor-pointer vd-focus-ring"
               title="Close Inspector"
             >
               <X className="w-4 h-4" />
@@ -1056,6 +1057,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                 >
                   <span className="font-bold font-cad-mono">{door.tag}</span>
                   <select
+                    aria-label={`Door ${door.tag} host wall`}
                     value={door.wall}
                     onChange={(e) => {
                       const nextDoors = [...selectedRoom.doors];
@@ -1093,13 +1095,15 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                     {formatLength(door.widthMm, project.unitSystem)}
                   </span>
                   <button
+                    type="button"
+                    aria-label={`Delete door ${door.tag}`}
                     onClick={() => {
                       handleUpdateRoom({
                         ...selectedRoom,
                         doors: selectedRoom.doors.filter((d) => d.id !== door.id),
                       });
                     }}
-                    className="text-rose-500 hover:opacity-100 cursor-pointer p-0.5"
+                    className="text-rose-500 hover:opacity-100 cursor-pointer p-0.5 vd-focus-ring"
                     title="Delete Door"
                   >
                     <Trash2 className="w-3 h-3" />

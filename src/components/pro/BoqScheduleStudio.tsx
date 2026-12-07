@@ -194,9 +194,12 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                   setIsExportingCsv(false);
                 }
               }}
-              className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 hover:text-[var(--accent-hex)] cursor-pointer disabled:opacity-60"
+              className="px-3 py-1.5 rounded-full glass-pill text-xs font-semibold flex items-center gap-1.5 hover:text-[var(--accent-ink)] cursor-pointer disabled:opacity-60 vd-focus-ring"
             >
               <Download className="w-3.5 h-3.5" />
+              <span className="sm:hidden sr-only">
+                {isExportingCsv ? 'Generating...' : 'Export CSV'}
+              </span>
               <span className="hidden sm:inline">
                 {isExportingCsv ? 'Generating...' : 'Export CSV'}
               </span>
@@ -351,7 +354,12 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-current/15 overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Bill of Quantities cost takeoff table"
+                className="rounded-2xl border border-current/15 overflow-x-auto vd-focus-ring"
+              >
                 <table className="w-full text-left text-xs min-w-[600px]">
                   <thead
                     className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}
@@ -496,7 +504,12 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-current/15 overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Door and window joinery schedule table"
+                className="rounded-2xl border border-current/15 overflow-x-auto vd-focus-ring"
+              >
                 <table className="w-full text-left text-xs min-w-[540px]">
                   <thead
                     className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}
@@ -549,7 +562,12 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-current/15 overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Room finishes schedule table"
+                className="rounded-2xl border border-current/15 overflow-x-auto vd-focus-ring"
+              >
                 <table className="w-full text-left text-xs min-w-[560px]">
                   <thead
                     className={`sticky top-0 z-10 backdrop-blur-sm ${isDark ? 'bg-zinc-900/95' : 'bg-slate-100/95'}`}
@@ -621,11 +639,12 @@ export const BoqScheduleStudio: React.FC<BoqScheduleStudioProps> = ({
             <span className="font-semibold text-sm">Rate Analysis</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] opacity-60 font-cad-mono">DSR 2026</span>
+            <span className="text-[10px] text-[var(--ink-muted)] font-cad-mono">Estimate Only</span>
             <button
               type="button"
+              aria-label="Close rate analysis inspector"
               onClick={() => setIsInspectorOpen(false)}
-              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer"
+              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer vd-focus-ring"
             >
               <X className="w-4 h-4" />
             </button>

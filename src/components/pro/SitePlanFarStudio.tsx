@@ -563,11 +563,12 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
             <span className="font-semibold text-sm">Site &amp; Setbacks</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] opacity-60 font-cad-mono">Bylaws 2026</span>
+            <span className="text-[10px] text-[var(--ink-muted)] font-cad-mono">Setback Rules</span>
             <button
               type="button"
+              aria-label="Close site setback inspector"
               onClick={() => setIsInspectorOpen(false)}
-              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer"
+              className="lg:hidden p-1 rounded-lg hover:bg-current/10 cursor-pointer vd-focus-ring"
             >
               <X className="w-4 h-4" />
             </button>

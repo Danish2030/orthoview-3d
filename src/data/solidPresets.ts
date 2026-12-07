@@ -46,7 +46,7 @@ export const SOLID_PRESETS: SolidPresetItem[] = [
   },
   {
     id: 'hex-prism',
-    name: 'Hexagonal Prism (ISO Standard)',
+    name: 'Hexagonal Prism (Regular)',
     category: 'Polyhedra',
     description:
       'Regular 6-sided prism. Demonstrates corner generators, face visibility, and symmetry axes.',
@@ -64,10 +64,9 @@ export const SOLID_PRESETS: SolidPresetItem[] = [
   },
   {
     id: 'cone-frustum',
-    name: 'Frustum of a Cone (ISO Symbol)',
+    name: 'Frustum of a Cone (Projection Symbol)',
     category: 'Conics',
-    description:
-      'Truncated cone standard. This exact solid defines the official ISO First-Angle Projection symbol!',
+    description: 'Truncated cone shape used in textbook First-Angle Projection symbol diagrams.',
     defaultDimensions: { length: 60, width: 60, height: 50 },
     iconName: 'Cone',
   },

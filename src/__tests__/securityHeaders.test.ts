@@ -27,8 +27,10 @@ describe('vercel.json security headers & index.html CSP compatibility', () => {
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
     expect(csp).not.toContain("'unsafe-eval'");
-    expect(csp).toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com");
-    expect(csp).toContain("font-src 'self' https://fonts.gstatic.com data:");
+    expect(csp).toContain("style-src 'self' 'unsafe-inline'");
+    expect(csp).not.toContain('fonts.googleapis.com');
+    expect(csp).toContain("font-src 'self' data:");
+    expect(csp).not.toContain('fonts.gstatic.com');
     expect(csp).toContain("img-src 'self' data: blob:");
     expect(csp).toContain("worker-src 'self' blob:");
     expect(csp).toContain("object-src 'none'");
@@ -41,9 +43,11 @@ describe('vercel.json security headers & index.html CSP compatibility', () => {
     expect(headerMap.get('X-Frame-Options')).toBe('DENY');
   });
 
-  it('keeps index.html free of inline <script> blocks so script-src self never blocks boot', () => {
+  it('keeps index.html free of inline <script> blocks and external Google Fonts CDN links', () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
     const inlineScripts = indexHtml.match(/<script(?![^>]*\bsrc=)[^>]*>/gi);
     expect(inlineScripts).toBeNull();
+    expect(indexHtml).not.toContain('fonts.googleapis.com');
+    expect(indexHtml).not.toContain('fonts.gstatic.com');
   });
 });

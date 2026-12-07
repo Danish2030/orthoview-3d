@@ -49,17 +49,18 @@ export const ViewCube: React.FC<ViewCubeProps> = ({ cameraMatrix, onSelectView, 
         >
           <button
             type="button"
-            aria-label="Front view (Vertical Plane)"
+            title="Front view (Vertical Plane)"
             onClick={() => onSelectView('front')}
             className={faceBaseClass}
             style={{ transform: `translateZ(${halfSize}px)` }}
           >
             <span>FRONT</span>
             <span className="text-[8px] opacity-60">V.P.</span>
+            <span className="sr-only"> Vertical Plane view</span>
           </button>
           <button
             type="button"
-            aria-label="Back view"
+            aria-label="BACK — Rear Elevation view"
             onClick={() => onSelectView('back')}
             className={faceBaseClass}
             style={{ transform: `rotateY(180deg) translateZ(${halfSize}px)` }}
@@ -68,17 +69,18 @@ export const ViewCube: React.FC<ViewCubeProps> = ({ cameraMatrix, onSelectView, 
           </button>
           <button
             type="button"
-            aria-label="Top view (Horizontal Plane)"
+            title="Top view (Horizontal Plane)"
             onClick={() => onSelectView('top')}
             className={faceBaseClass}
             style={{ transform: `rotateX(90deg) translateZ(${halfSize}px)` }}
           >
             <span>TOP</span>
             <span className="text-[8px] opacity-60">H.P.</span>
+            <span className="sr-only"> Horizontal Plane view</span>
           </button>
           <button
             type="button"
-            aria-label="Bottom view"
+            aria-label="BOTTOM — Plan view"
             onClick={() => onSelectView('bottom')}
             className={faceBaseClass}
             style={{ transform: `rotateX(-90deg) translateZ(${halfSize}px)` }}
@@ -87,7 +89,7 @@ export const ViewCube: React.FC<ViewCubeProps> = ({ cameraMatrix, onSelectView, 
           </button>
           <button
             type="button"
-            aria-label="Right view"
+            aria-label="RIGHT — Right Profile Plane view"
             onClick={() => onSelectView('right')}
             className={faceBaseClass}
             style={{ transform: `rotateY(90deg) translateZ(${halfSize}px)` }}
@@ -96,13 +98,14 @@ export const ViewCube: React.FC<ViewCubeProps> = ({ cameraMatrix, onSelectView, 
           </button>
           <button
             type="button"
-            aria-label="Left view (Profile Plane)"
+            title="Left view (Profile Plane)"
             onClick={() => onSelectView('left')}
             className={faceBaseClass}
             style={{ transform: `rotateY(-90deg) translateZ(${halfSize}px)` }}
           >
             <span>LEFT</span>
             <span className="text-[8px] opacity-60">R.P.P.</span>
+            <span className="sr-only"> Right Profile Plane view</span>
           </button>
         </div>
       </div>

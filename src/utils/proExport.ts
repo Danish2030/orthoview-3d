@@ -175,7 +175,7 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
   // 3. Plastering Area: Both faces of exact deduplicated net masonry walls + clear ceiling soffit (carpet area)
   const plasterAreaSqM = netWallAreaSqM * 2.0 + totalCarpetAreaSqM;
 
-  // 4. Flooring Tiles: Clear carpet floor area (+10% cutting wastage per IS 1200)
+  // 4. Flooring Tiles: Clear carpet floor area (+10% estimated cutting allowance)
   const tileSideM = (settings.tileSizeMm ?? 600) / 1000;
   const singleTileArea = Math.max(0.01, tileSideM * tileSideM);
   const tileCount = Math.ceil((totalCarpetAreaSqM * 1.1) / singleTileArea);
@@ -187,7 +187,7 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
   const rows: BoqRow[] = [
     {
       itemNo: '1.01',
-      desc: 'Earthwork excavation in foundation trenches including shoring & dewatering as per IS 1200',
+      desc: 'Earthwork excavation in foundation trenches including shoring & dewatering (preliminary estimate)',
       unit: 'm³',
       qty: footingsCuM * 1.8,
       rate: 350,
@@ -203,7 +203,7 @@ export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
     },
     {
       itemNo: '3.01',
-      desc: 'High-yield Fe500D TMT reinforcement steel bars including cutting, bending & placing (IS 1786)',
+      desc: 'High-yield Fe500D TMT reinforcement steel bars including cutting, bending & placing (estimated quantity)',
       unit: 'kg',
       qty: totalSteelKg,
       rate: settings.steelRateKg,

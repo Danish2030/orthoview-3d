@@ -10,7 +10,8 @@ export interface DailyChallengeItem {
 export const DAILY_CHALLENGES: DailyChallengeItem[] = [
   {
     id: 'dc-1',
-    prompt: 'In First-Angle Projection (ISO 128), where is the Left-Hand Side View (LHSV) drawn?',
+    prompt:
+      'In First-Angle Projection (textbook ISO 128 convention), where is the Left-Hand Side View (LHSV) drawn?',
     solidHint: 'First-Angle Quadrant Rule',
     options: ['Left of Front View', 'Right of Front View', 'Below Top View'],
     correctIdx: 1,
@@ -35,7 +36,7 @@ export const DAILY_CHALLENGES: DailyChallengeItem[] = [
     options: ['Thin continuous lines', 'Short-dash hidden lines', 'Chain thin centerlines only'],
     correctIdx: 1,
     explanation:
-      'Internal unseen contours like blind bores are drawn using uniform short-dashed ISO hidden lines.',
+      'Internal unseen contours like blind bores are drawn using uniform short-dashed hidden lines.',
   },
   {
     id: 'dc-4',
