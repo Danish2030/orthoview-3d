@@ -1,19 +1,24 @@
 # VectorDesk — Live Progress Log
 
 **Last Updated:** 2026-12-07  
-**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 0 Complete (Awaiting Approval)**  
-**Current Branch Status:** `main` synced at `59f304c`; `phase-cd-experience` branched from `59f304c` with docs-only Stage 0 deliverables (`AAA-EXPERIENCE-AND-REALISM-BRIEF.md`, `AAA-PROGRAM-AMENDMENTS.md`, `experience-and-render-plan.md`, `adr/0001-render-architecture.md`, `RISK-REGISTER.md`, `BACKLOG.md`, `AAA-PROGRESS.md`, `AAA-QA-MATRIX.md`, `pr/STAGE-00.md`). Zero application code touched; awaiting Stage 0 review & approval (`APPROVED STAGE 1`).
+**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 1 Complete (Awaiting Approval)**  
+**Current Branch Status:** `main` at `59f304c`; `phase-cd-experience` at `6766d31` (Stage 0 docs); **`phase-cd-stage-1`** stacked on `6766d31` with full Stage 1 implementation + docs, awaiting Stage 1 PR review & `APPROVED STAGE 2`.
 
 ---
 
-## Program Progress (`phase-cd-experience`)
+## Program Progress (`phase-cd-stage-1`)
 
-- **Stage 0 — Plan, ADR, Measurements & Risk Register (COMPLETE — Docs Only, Awaiting PR & Approval):**
-  - Captured `66` real baseline PNGs across `390×844`, `768×1024`, and `1440×900` (`blueprint` & `paper`) on `main@59f304c`.
-  - Audited UI/UX bugs (`HeroProjectionStage` paper contrast, `Dashboard` mixed dark cards, `OrthographicSheet` overlaps & `390px` `TitleBlock` clip, `ProDashboard` KPI wrapping & odd 7-card grid, `ProWorkspace` mobile clip), Standards wording (`S-1`: `IS 962 CAD`, `IS 732 / NBC`, `ISO 128`, `IS 1200`), Fonts (`S-2`), Sanitizer unknown-field stripping (`A10` at `src/types/pro.ts:1211-1226`), and Accessibility baseline (`10` rules / `182` nodes in `tests/a11y-baseline.json`).
-  - Measured `dist/` bundle bytes (`92.32 kB` gz core / `102.47 kB` gz incl. `vendor-icons`; `155.39 kB` gz `vendor-three`) and uncommitted WebGL telemetry (`5` concurrent contexts on `#/studio`, `120–125` un-merged draw calls on `FloorPlan3DCanvas`, `23–50` idle damping frames `4.5s` post-drag via `threeLifecycle.ts:135`).
-  - Audited `three@0.160.0` JSM internals (`GTAOPass.js:64` `definesPERSPECTIVE_CAMERA` typo & `:150-163` leaked `dispose()` materials/depthTexture) and aligned all v1.1 Amendments (`A1`–`A17`) & Findings (`S-1`–`S-7`) across `docs/adr/0001-render-architecture.md`, `docs/experience-and-render-plan.md`, `docs/BACKLOG.md`, `docs/RISK-REGISTER.md`, `docs/AAA-QA-MATRIX.md`, and `docs/pr/STAGE-00.md`.
-  - Verified clean tree via `node scripts/verify-all.mjs --skip-legacy-build` (**`9 PASS | 0 FAIL | 2 SKIPPED`**).
+- **Stage 0 — Plan, ADR, Measurements & Risk Register (COMPLETE — `6766d31`):**
+  - Captured `66` baseline PNGs across `390×844`, `768×1024`, and `1440×900` on `main@59f304c`; measured baseline bundles and WebGL proxy metrics; aligned all v1.1 Amendments (`A1`–`A17`) & Findings (`S-1`–`S-7`).
+- **Stage 1 — Design System, Self-Hosted Fonts, Light Contrast, `S-1`, `S-2`, & `A10` (COMPLETE — Awaiting `APPROVED STAGE 2`):**
+  - Saved verbatim Nerd Master Prompt into `docs/AAA-NERD-MASTER-PROMPT.md` (`4f99df5`).
+  - Recorded pre-coding visual diffs & planned Axe removals in `docs/pr/STAGE-01.md` (`5e050ff`).
+  - **`S-2` Self-hosted fonts & CSP (`ade48b8`):** Self-hosted `Inter Variable` Latin (`48,256 B <= 60 kB`, preloaded) + lazy `JetBrains Mono` (`21,168 B` + `21,860 B`); stripped Google Fonts CDN from `index.html` and `vercel.json` CSP. Landing entry transfer `+4.57%` (`102.47 kB` -> `104.63 kB` gz).
+  - **`A10` Sanitizer (`094de0f`):** Preserved unknown fields in bounded opaque bag (`_preservedUnknown`, max `16 KB` / `32` keys / depth `4`, never rendered or exported) + tests in `src/__tests__/sanitizerUnknownFields.test.ts`.
+  - **Design System (`bdd196e`):** Added semantic surface/ink/accent/spacing/radius/elevation/focus/motion/z-index tokens in `src/styles/tokens.css`, WCAG AA dual-token light accents (`lightHex` + `lightTextHex`) in `src/utils/accentTheme.ts`, full 21-primitive library in `src/components/ui/` (incl. `NumericInput` with feet-inches parser `10'6"` & visible error state), and unit tests (`src/__tests__/designSystemUi.test.tsx`).
+  - **`S-1` Standards Cleanup (`1744137`, `94516be`):** Removed unverified badges (`IS 962 CAD`, `IS 732 / NBC`, `DSR 2026`, `Bylaws 2026`), reframed textbook references (`TheoryModal`, `QuizModal`, `dailyChallenges.ts`, `solidPresets.ts`), and updated BOQ CSV (`IS 1200`/`IS 1786`) with intentional 2-line CSV snapshot update (`DXF`/`SVG`/`STL` unchanged).
+  - **Light-mode Contrast & Axe Zero Baseline (`ee3f28b`):** Fixed hardcoded dark cards (`HeroProjectionStage`, `Dashboard`), Pro launch CTA contrast (`bg-sky-700`), `useViewportKeyboard` shared `A5` interactive canvas accessibility (`HeroProjectionStage`, `InteractiveOrb`, `Viewport3D`, `FloorPlan3DCanvas`, `Staircase3DCanvas`), `ViewCube` label parity, and mobile `button-name`/`select-name`/`scrollable-region-focusable` across all studios -> shrunk `tests/a11y-baseline.json` from **`17` entries (`182` nodes) to `0` (`0` violations across `88` scanned states)** + automated `A5` Playwright assertions.
+  - **Docs & Screenshots:** Authored [`docs/AAA-DESIGN-SYSTEM.md`](AAA-DESIGN-SYSTEM.md), updated [`docs/pr/STAGE-01.md`](pr/STAGE-01.md), refreshed `44` pack + `7` tablet/4-accent screenshots (`0` errors).
 
 ---
 
@@ -27,4 +32,4 @@
 
 ## Exact Next Step (`A1`)
 
-- Open Docs-Only PR from `phase-cd-experience` -> `main` using `docs/pr/STAGE-00.md` and reply **`APPROVED STAGE 1`** to begin Stage 1.
+- Push `phase-cd-stage-1` and open PR into `phase-cd-experience` (or updated target base) using [`docs/pr/STAGE-01.md`](pr/STAGE-01.md), then reply **`APPROVED STAGE 2`** to begin Stage 2.
