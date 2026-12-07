@@ -1,7 +1,13 @@
 import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { Plus, Trash2, DoorOpen, LayoutTemplate } from 'lucide-react';
 import { FormulaTooltip } from './FormulaTooltip';
-import { CadLayerId, FloorPlanLevel, ProProjectState, ProRoom } from '../../types/pro';
+import {
+  CadLayerId,
+  ExteriorCameraPreset,
+  FloorPlanLevel,
+  ProProjectState,
+  ProRoom,
+} from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { PRO_STARTER_PRESETS, ProPresetId, applyStarterPreset } from '../../utils/proPresets';
@@ -20,6 +26,9 @@ const FloorPlan3DCanvas = lazy(() =>
 );
 const MaterialPicker = lazy(() =>
   import('../render/MaterialPicker').then((m) => ({ default: m.MaterialPicker }))
+);
+const ExteriorControls = lazy(() =>
+  import('../render/ExteriorControls').then((m) => ({ default: m.ExteriorControls }))
 );
 
 interface FloorPlanStudioProps {
@@ -114,7 +123,13 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
   const accentHex = getResolvedAccent(accentId, isDark).hex;
   const [activeFloorIdx, setActiveFloorIdx] = useState<number>(0);
   const [selectedRoomId, setSelectedRoomId] = useState<string>(project.rooms[0]?.id || '');
-  const [inspectorSection, setInspectorSection] = useState<'rooms' | 'materials'>('rooms');
+  const [inspectorSection, setInspectorSection] = useState<'rooms' | 'materials' | 'exterior'>(
+    'rooms'
+  );
+  const [cameraPresetReq, setCameraPresetReq] = useState<{
+    preset: ExteriorCameraPreset;
+    nonce: number;
+  } | null>(null);
   const [viewMode, setViewMode] = useState<'2d' | 'split' | '3d'>('split');
   const [webglFallbackReason, setWebglFallbackReason] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
@@ -780,6 +795,15 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             mode={webglFallbackReason ? 'technical' : settings.renderMode}
             qualityPref={settings.renderQuality}
             renderConfig={project.render}
+            sitePlot={project.sitePlot}
+            reducedMotion={
+              settings.reducedMotion === 'reduce' ||
+              (settings.reducedMotion === 'system' &&
+                typeof window !== 'undefined' &&
+                typeof window.matchMedia === 'function' &&
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+            }
+            cameraPresetRequest={cameraPresetReq}
             onWebGLFallback={setWebglFallbackReason}
             onTextureFallback={(ev: TextureFallbackEvent) => {
               onToast?.({
@@ -796,11 +820,11 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
 
   const inspectorContent = (
     <div className="space-y-4">
-      {/* Room Properties vs PBR Materials Inspector Section Tabs (`S4`) */}
+      {/* Room Properties vs PBR Materials vs Exterior Solar/Site Inspector Tabs (`S4`, `S5`) */}
       <div
         role="tablist"
         aria-label="Floor Plan Inspector Sections"
-        className="grid grid-cols-2 gap-1 p-1 rounded-xl glass-pill text-[11px] font-semibold"
+        className="grid grid-cols-3 gap-1 p-1 rounded-xl glass-pill text-[11px] font-semibold"
       >
         <button
           type="button"
@@ -826,6 +850,18 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
         >
           Materials
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={inspectorSection === 'exterior'}
+          data-testid="inspector-tab-exterior"
+          onClick={() => setInspectorSection('exterior')}
+          className={`py-1.5 rounded-lg transition-colors cursor-pointer vd-focus-ring ${
+            inspectorSection === 'exterior' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+          }`}
+        >
+          Exterior
+        </button>
       </div>
 
       {inspectorSection === 'materials' ? (
@@ -843,6 +879,26 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
               onUpdateProject(nextProj, historyOpts);
             }}
             onSwitchToRealistic={() => onUpdateSettings({ renderMode: 'realistic' })}
+          />
+        </Suspense>
+      ) : inspectorSection === 'exterior' ? (
+        <Suspense fallback={<StudioSkeleton label="Loading Solar & Site Exterior Controls..." />}>
+          <ExteriorControls
+            renderConfig={project.render}
+            renderMode={webglFallbackReason ? 'technical' : settings.renderMode}
+            onUpdateRenderConfig={(nextRender, historyOpts) => {
+              const nextProj: ProProjectState = { ...project };
+              if (nextRender) {
+                nextProj.render = nextRender;
+              } else {
+                delete nextProj.render;
+              }
+              onUpdateProject(nextProj, historyOpts);
+            }}
+            onSwitchToRealistic={() => onUpdateSettings({ renderMode: 'realistic' })}
+            onSelectCameraPreset={(preset) =>
+              setCameraPresetReq((prev) => ({ preset, nonce: (prev?.nonce ?? 0) + 1 }))
+            }
           />
         </Suspense>
       ) : (

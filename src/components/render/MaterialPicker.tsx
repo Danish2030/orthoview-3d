@@ -50,7 +50,11 @@ export const MaterialPicker: React.FC<MaterialPickerProps> = ({
     const cleanColors = { ...nextPaintColors };
     const hasMats = Object.keys(cleanMaterials).length > 0;
     const hasCols = Object.keys(cleanColors).length > 0;
-    if (!hasMats && !hasCols) {
+    const hasTime = Boolean(renderConfig?.time && Object.keys(renderConfig.time).length > 0);
+    const hasExterior = Boolean(
+      renderConfig?.exterior && Object.keys(renderConfig.exterior).length > 0
+    );
+    if (!hasMats && !hasCols && !hasTime && !hasExterior) {
       onUpdateRenderConfig(undefined, historyOptions);
       return;
     }
@@ -58,6 +62,8 @@ export const MaterialPicker: React.FC<MaterialPickerProps> = ({
       {
         ...(hasMats ? { materials: cleanMaterials } : {}),
         ...(hasCols ? { paintColors: cleanColors } : {}),
+        ...(hasTime ? { time: renderConfig!.time } : {}),
+        ...(hasExterior ? { exterior: renderConfig!.exterior } : {}),
       },
       historyOptions
     );
@@ -99,7 +105,7 @@ export const MaterialPicker: React.FC<MaterialPickerProps> = ({
   };
 
   const handleResetAll = () => {
-    onUpdateRenderConfig(undefined);
+    commitRender({}, {});
   };
 
   const hasAnyOverride =
