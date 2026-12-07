@@ -54,9 +54,12 @@ export default defineConfig(({ mode }) => {
             'render-core': [
               './src/render/core/index.ts',
               './src/render/lighting/StudioLighting.ts',
+              './src/render/lighting/solar.ts',
+              './src/render/lighting/sunSky.ts',
               './src/render/post/SafeGTAOPass.ts',
               './src/render/post/PostPipeline.ts',
               './src/render/scenes/buildingScene.ts',
+              './src/render/scenes/siteScene.ts',
             ],
             'render-pack': [
               './src/render/materials/library.ts',

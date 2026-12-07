@@ -1,3 +1,55 @@
+export const TIME_OF_DAY_PRESETS = ['day', 'golden', 'dusk', 'night'] as const;
+export type TimeOfDayPreset = (typeof TIME_OF_DAY_PRESETS)[number];
+
+export const ROOF_TYPES = ['flat', 'mono', 'gable'] as const;
+export type RoofType = (typeof ROOF_TYPES)[number];
+
+export const EXTERIOR_CAMERA_PRESETS = ['corner', 'front', 'aerial'] as const;
+export type ExteriorCameraPreset = (typeof EXTERIOR_CAMERA_PRESETS)[number];
+
+const TIME_PRESET_SET = new Set<string>(TIME_OF_DAY_PRESETS);
+const ROOF_TYPE_SET = new Set<string>(ROOF_TYPES);
+
+export function isTimeOfDayPreset(val: unknown): val is TimeOfDayPreset {
+  return typeof val === 'string' && TIME_PRESET_SET.has(val);
+}
+
+export function isRoofType(val: unknown): val is RoofType {
+  return typeof val === 'string' && ROOF_TYPE_SET.has(val);
+}
+
+export interface ProSolarConfig {
+  /** Calendar date YYYY-MM-DD (manual entry; no unrequested geolocation). */
+  dateISO?: string;
+  /** Local clock minutes from midnight [0, 1439]. */
+  minutes?: number;
+  /** Observer latitude in degrees [-89.999, 89.999]. */
+  latitude?: number;
+  /** Observer longitude in degrees [-180, 180]. */
+  longitude?: number;
+  /** Optional quick time-of-day preset. */
+  preset?: TimeOfDayPreset;
+}
+
+export interface ProExteriorConfig {
+  /** Render grass plot, compound wall, gate, road, driveway, neighbours & trees in Realistic mode. */
+  showSiteContext?: boolean;
+  /** Roof massing style rendered in Realistic exterior mode. */
+  roofType?: RoofType;
+  /** Render projecting concrete window chajjas / sunshades. */
+  showChajjas?: boolean;
+  /** Render balcony slabs & railings on balcony/terrace rooms. */
+  showBalcony?: boolean;
+  /** Render simplified neighbouring building massing boxes outside the plot. */
+  showNeighbours?: boolean;
+  /** Neighbour building massing height in mm (clamped 3000..15000). */
+  neighbourHeightMm?: number;
+  /** Render mulberry32-seeded InstancedMesh trees & shrubs. */
+  showTrees?: boolean;
+  /** Deterministic seed for instanced tree placement. */
+  treeSeed?: number;
+}
+
 export const SURFACE_IDS = [
   'exterior-wall',
   'interior-wall',
@@ -283,6 +335,10 @@ export interface FloorPlanLevel {
 export interface ProRenderConfig {
   materials?: Partial<Record<SurfaceId, PbrMaterialId>>;
   paintColors?: Partial<Record<SurfaceId, string>>;
+  /** Optional Stage 5 solar date/time/location & preset settings. */
+  time?: ProSolarConfig;
+  /** Optional Stage 5 exterior roof, chajja, balcony & site context settings. */
+  exterior?: ProExteriorConfig;
 }
 
 export interface ProProjectState {
@@ -1039,12 +1095,62 @@ function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefine
     }
   }
 
-  if (!cleanMaterials && !cleanPaintColors) {
+  let cleanTime: ProSolarConfig | undefined;
+  if (rec.time && typeof rec.time === 'object' && !Array.isArray(rec.time)) {
+    const rawTime = rec.time as Record<string, unknown>;
+    const tOut: ProSolarConfig = {};
+    if (typeof rawTime.dateISO === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawTime.dateISO.trim())) {
+      tOut.dateISO = rawTime.dateISO.trim();
+    }
+    if (typeof rawTime.minutes === 'number' && Number.isFinite(rawTime.minutes)) {
+      tOut.minutes = Math.max(0, Math.min(1439, Math.round(rawTime.minutes)));
+    }
+    if (typeof rawTime.latitude === 'number' && Number.isFinite(rawTime.latitude)) {
+      tOut.latitude = Math.max(-89.999, Math.min(89.999, rawTime.latitude));
+    }
+    if (typeof rawTime.longitude === 'number' && Number.isFinite(rawTime.longitude)) {
+      tOut.longitude = Math.max(-180, Math.min(180, rawTime.longitude));
+    }
+    if (isTimeOfDayPreset(rawTime.preset)) {
+      tOut.preset = rawTime.preset;
+    }
+    if (Object.keys(tOut).length > 0) {
+      cleanTime = tOut;
+    }
+  }
+
+  let cleanExterior: ProExteriorConfig | undefined;
+  if (rec.exterior && typeof rec.exterior === 'object' && !Array.isArray(rec.exterior)) {
+    const rawExt = rec.exterior as Record<string, unknown>;
+    const eOut: ProExteriorConfig = {};
+    if (typeof rawExt.showSiteContext === 'boolean') eOut.showSiteContext = rawExt.showSiteContext;
+    if (isRoofType(rawExt.roofType)) eOut.roofType = rawExt.roofType;
+    if (typeof rawExt.showChajjas === 'boolean') eOut.showChajjas = rawExt.showChajjas;
+    if (typeof rawExt.showBalcony === 'boolean') eOut.showBalcony = rawExt.showBalcony;
+    if (typeof rawExt.showNeighbours === 'boolean') eOut.showNeighbours = rawExt.showNeighbours;
+    if (typeof rawExt.neighbourHeightMm === 'number' && Number.isFinite(rawExt.neighbourHeightMm)) {
+      eOut.neighbourHeightMm = Math.max(
+        3000,
+        Math.min(15000, Math.round(rawExt.neighbourHeightMm))
+      );
+    }
+    if (typeof rawExt.showTrees === 'boolean') eOut.showTrees = rawExt.showTrees;
+    if (typeof rawExt.treeSeed === 'number' && Number.isFinite(rawExt.treeSeed)) {
+      eOut.treeSeed = Math.max(1, Math.min(999999, Math.round(rawExt.treeSeed)));
+    }
+    if (Object.keys(eOut).length > 0) {
+      cleanExterior = eOut;
+    }
+  }
+
+  if (!cleanMaterials && !cleanPaintColors && !cleanTime && !cleanExterior) {
     return undefined;
   }
   return {
     ...(cleanMaterials ? { materials: cleanMaterials } : {}),
     ...(cleanPaintColors ? { paintColors: cleanPaintColors } : {}),
+    ...(cleanTime ? { time: cleanTime } : {}),
+    ...(cleanExterior ? { exterior: cleanExterior } : {}),
   };
 }
 
