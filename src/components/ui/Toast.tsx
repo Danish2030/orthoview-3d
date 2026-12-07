@@ -67,7 +67,7 @@ export const Toast: React.FC<ToastProps> = ({ id, title, detail, tone = 'info', 
         )}
       </div>
       <IconButton
-        aria-label={`Dismiss ${title}`}
+        aria-label="Dismiss notification"
         onClick={() => onDismiss(id)}
         size="xs"
         variant="ghost"

@@ -55,7 +55,8 @@ Baseline state before Stage 1 edits (`tests/a11y-baseline.json`): `17` surface/r
 6. `1744137` — `chore(standards): remove or reword unverified standards claims (S-1)`
 7. `ee3f28b` — `fix(a11y): fix paper-theme contrast, A5 canvas accessibility, and zero Axe baseline`
 8. `94516be` — `chore(polish): align Viewport3D camera bar and solidPresets wording (S-1)`
-9. _(Final Commit)_ — `docs(stage-1): document design system, QA progress, and measured Stage 1 PR report`
+9. `e96743c` — `docs(stage-1): document design system, QA progress, and measured Stage 1 PR report`
+10. _(Head)_ — `fix(toast): keep dismiss aria-label generic so notification close buttons do not collide with CTA locators`
 
 ### 2. Fonts Budget (`S-2`) & Landing Bundle Delta
 
