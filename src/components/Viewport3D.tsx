@@ -896,121 +896,129 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           </div>
 
           {/* Quick Camera Preset & A5 Keyboard/Pointer Camera Bar */}
-          <div
-            role="toolbar"
-            aria-label="3D Camera controls"
-            className="flex items-center flex-wrap gap-1 p-1 rounded-full glass-pill shadow-lg"
-          >
-            <button
-              type="button"
-              aria-label="Iso — Isometric camera view"
-              aria-pressed={cameraMode === 'isometric'}
-              onClick={() => setCameraPreset('isometric')}
-              title="Isometric View"
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer vd-focus-ring ${
-                cameraMode === 'isometric'
-                  ? 'glass-pill-active font-semibold'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
+          <div className="flex flex-col items-start gap-1.5">
+            <div
+              role="toolbar"
+              aria-label="3D Camera controls"
+              className="flex items-center flex-wrap gap-0.5 p-1 rounded-full glass-pill shadow-lg"
             >
-              <Compass className="w-3.5 h-3.5" />
-              <span>Iso</span>
-            </button>
+              <button
+                type="button"
+                aria-label="Iso — Isometric camera view"
+                aria-pressed={cameraMode === 'isometric'}
+                onClick={() => setCameraPreset('isometric')}
+                title="Isometric View"
+                className={`px-2 py-1 text-[11px] font-medium rounded-full flex items-center gap-1 transition-all cursor-pointer vd-focus-ring ${
+                  cameraMode === 'isometric'
+                    ? 'glass-pill-active font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Iso</span>
+              </button>
 
-            <button
-              type="button"
-              aria-label="FV — Direct Front View (VP)"
-              aria-pressed={cameraMode === 'front'}
-              onClick={() => setCameraPreset('front')}
-              title="Direct Front View (VP)"
-              className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer vd-focus-ring ${
-                cameraMode === 'front'
-                  ? 'glass-pill-active font-semibold'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              FV
-            </button>
+              <button
+                type="button"
+                aria-label="FV — Direct Front View (VP)"
+                aria-pressed={cameraMode === 'front'}
+                onClick={() => setCameraPreset('front')}
+                title="Direct Front View (VP)"
+                className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer vd-focus-ring ${
+                  cameraMode === 'front'
+                    ? 'glass-pill-active font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                FV
+              </button>
 
-            <button
-              type="button"
-              aria-label="TV — Direct Top View (HP)"
-              aria-pressed={cameraMode === 'top'}
-              onClick={() => setCameraPreset('top')}
-              title="Direct Top View (HP)"
-              className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer vd-focus-ring ${
-                cameraMode === 'top'
-                  ? 'glass-pill-active font-semibold'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              TV
-            </button>
+              <button
+                type="button"
+                aria-label="TV — Direct Top View (HP)"
+                aria-pressed={cameraMode === 'top'}
+                onClick={() => setCameraPreset('top')}
+                title="Direct Top View (HP)"
+                className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer vd-focus-ring ${
+                  cameraMode === 'top'
+                    ? 'glass-pill-active font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                TV
+              </button>
 
-            <button
-              type="button"
-              aria-label="LHSV — Direct Left Side View (RPP)"
-              aria-pressed={cameraMode === 'side'}
-              onClick={() => setCameraPreset('side')}
-              title="Direct Left Side View (RPP)"
-              className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer vd-focus-ring ${
-                cameraMode === 'side'
-                  ? 'glass-pill-active font-semibold'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              LHSV
-            </button>
+              <button
+                type="button"
+                aria-label="LHSV — Direct Left Side View (RPP)"
+                aria-pressed={cameraMode === 'side'}
+                onClick={() => setCameraPreset('side')}
+                title="Direct Left Side View (RPP)"
+                className={`px-2 py-1 text-[11px] font-medium rounded-full transition-all cursor-pointer vd-focus-ring ${
+                  cameraMode === 'side'
+                    ? 'glass-pill-active font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                LHSV
+              </button>
 
-            <div className="w-[1px] h-3.5 bg-current/20 mx-0.5" />
+              <div className="w-[1px] h-3.5 bg-current/20 mx-0.5" />
 
-            <button
-              type="button"
-              aria-label="Orbit camera left"
-              onClick={() => orbitCameraBy(-0.25, 0)}
-              title="Orbit Left"
-              className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Orbit camera right"
-              onClick={() => orbitCameraBy(0.25, 0)}
-              title="Orbit Right"
-              className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Zoom camera in"
-              onClick={() => zoomCameraBy(0.85)}
-              title="Zoom In"
-              className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Zoom camera out"
-              onClick={() => zoomCameraBy(1.18)}
-              title="Zoom Out"
-              className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
+              <button
+                type="button"
+                aria-label="Reset — Camera & Orientation"
+                onClick={() => setCameraPreset('reset')}
+                title="Reset Camera & Orientation"
+                className="px-2 py-1 text-[11px] font-medium rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center gap-1 transition-all cursor-pointer vd-focus-ring"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Reset</span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              aria-label="Reset — Camera & Orientation"
-              onClick={() => setCameraPreset('reset')}
-              title="Reset Camera & Orientation"
-              className="px-2 py-1 text-[11px] font-medium rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center gap-1 transition-all cursor-pointer vd-focus-ring"
+            <div
+              role="toolbar"
+              aria-label="3D Camera orbit and zoom controls"
+              className="flex items-center gap-0.5 p-1 rounded-full glass-pill shadow-md"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Reset</span>
-            </button>
+              <button
+                type="button"
+                aria-label="Orbit camera left"
+                onClick={() => orbitCameraBy(-0.25, 0)}
+                title="Orbit Left"
+                className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Orbit camera right"
+                onClick={() => orbitCameraBy(0.25, 0)}
+                title="Orbit Right"
+                className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom camera in"
+                onClick={() => zoomCameraBy(0.85)}
+                title="Zoom In"
+                className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom camera out"
+                onClick={() => zoomCameraBy(1.18)}
+                title="Zoom Out"
+                className="p-1 text-[11px] rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer vd-focus-ring"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
