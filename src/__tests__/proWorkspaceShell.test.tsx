@@ -27,16 +27,38 @@ describe('Stage 2: ProWorkspaceShell, A3 Render Mode Switch & ProSettingsModal',
     });
   });
 
-  it('A3: exposes Technical-only render control with Shaded and Realistic completely absent from DOM', () => {
-    render(<ViewportRenderModeControl />);
+  it('A3 (Stage 3): exposes Technical, Shaded, and Realistic radio buttons and switches modes cleanly', () => {
+    const onChange = vi.fn();
+    render(<ViewportRenderModeControl value="technical" onChange={onChange} />);
 
     const group = screen.getByRole('radiogroup', { name: /Viewport render mode/i });
     expect(group).toBeInTheDocument();
 
     const technicalBtn = screen.getByRole('radio', { name: 'Technical' });
+    const shadedBtn = screen.getByRole('radio', { name: 'Shaded' });
+    const realisticBtn = screen.getByRole('radio', { name: 'Realistic' });
+
     expect(technicalBtn).toHaveAttribute('aria-checked', 'true');
-    expect(screen.queryByText(/Shaded/i)).toBeNull();
-    expect(screen.queryByText(/Realistic/i)).toBeNull();
+    expect(shadedBtn).toHaveAttribute('aria-checked', 'false');
+    expect(realisticBtn).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(shadedBtn);
+    expect(onChange).toHaveBeenCalledWith('shaded');
+    fireEvent.click(realisticBtn);
+    expect(onChange).toHaveBeenCalledWith('realistic');
+  });
+
+  it('A15: disables Shaded and Realistic cleanly when WebGL2 fallback is supplied', () => {
+    render(
+      <ViewportRenderModeControl
+        value="technical"
+        disabledModes={['shaded', 'realistic']}
+        fallbackReason="WebGL2 unavailable"
+      />
+    );
+    expect(screen.getByRole('radio', { name: 'Technical' })).not.toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Shaded' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Realistic' })).toBeDisabled();
   });
 
   it('renders shell tool palette, status bar telemetry, and toggles Grid & Snap settings', () => {
@@ -68,7 +90,11 @@ describe('Stage 2: ProWorkspaceShell, A3 Render Mode Switch & ProSettingsModal',
       'aria-checked',
       'true'
     );
-    expect(screen.queryByText(/Shaded/i)).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Shaded' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Realistic' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Realistic' }));
+    expect(onUpdateSettings).toHaveBeenCalledWith({ renderMode: 'realistic' });
 
     // Status bar grid button toggles gridVisible
     fireEvent.click(screen.getByRole('button', { name: /Grid On/i }));

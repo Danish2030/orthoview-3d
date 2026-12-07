@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { SolidDimensions, SolidRotation, ThemeMode } from '../types';
+import { acquireSharedAcademicRenderer } from '../render/core/SharedAcademicRenderer';
 import { disposeObject3D } from '../utils/threeLifecycle';
 
 interface ViewCanvas2DProps {
@@ -57,19 +58,9 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
     const visibleEdgeColor = isDark ? 0xf4f4f6 : 0x0d0d10;
     const hiddenEdgeColor = isDark ? 0x71717a : 0x9ca3af;
 
-    // Renderer
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: false,
-      preserveDrawingBuffer: true,
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setClearColor(bgColor, 1);
-
     // Scene
     const scene = new THREE.Scene();
+    scene.background = new THREE.Color(bgColor);
 
     // Lighting
     const ambientLight = new THREE.AmbientLight(0xffffff, isDark ? 0.9 : 1.0);
@@ -225,18 +216,31 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
 
     camera.updateProjectionMatrix();
 
-    // Render
     const render = () => {
-      renderer.render(scene, camera);
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      lease.renderToCanvas2D({
+        targetCanvas: canvas,
+        scene,
+        camera,
+        cssWidth: w,
+        cssHeight: h,
+        dpr: Math.min(window.devicePixelRatio || 1, 2),
+        clearColor: bgColor,
+        clearAlpha: 1,
+        useShadows: false,
+      });
     };
-    const handleContextLost = (e: Event) => {
-      e.preventDefault();
-    };
-    const handleContextRestored = () => {
-      render();
-    };
-    canvas.addEventListener('webglcontextlost', handleContextLost, false);
-    canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
+
+    const lease = acquireSharedAcademicRenderer({
+      onContextLost: () => {
+        // Shared renderer handles preventing default browser blackouts; restore repaints automatically
+      },
+      onContextRestored: () => {
+        render();
+      },
+    });
     render();
 
     // Resize handler
@@ -259,7 +263,6 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
       camera.bottom = -activeFrustum / 2;
       camera.updateProjectionMatrix();
 
-      renderer.setSize(w, h);
       render();
     };
 
@@ -267,11 +270,9 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
     resizeObserver.observe(container);
 
     return () => {
-      canvas.removeEventListener('webglcontextlost', handleContextLost);
-      canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       resizeObserver.disconnect();
       disposeObject3D(scene, new Set([geometry]));
-      renderer.dispose();
+      lease.release();
     };
   }, [
     viewType,

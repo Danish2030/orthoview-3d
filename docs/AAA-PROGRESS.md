@@ -1,24 +1,24 @@
 # VectorDesk — Live Progress Log
 
 **Last Updated:** 2026-12-07  
-**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 1 Complete (Awaiting Approval)**  
-**Current Branch Status:** `main` at `59f304c`; `phase-cd-experience` at `6766d31` (Stage 0 docs); **`phase-cd-stage-1`** stacked on `6766d31` with full Stage 1 implementation + docs, awaiting Stage 1 PR review & `APPROVED STAGE 2`.
+**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 3 Complete (Awaiting Approval)**  
+**Current Branch Status:** `main` at `fb3782c` (Stages 1 & 2 merged via PRs #12–#14); **`phase-cd-stage-3`** cut off `fb3782c` with Stage 3 Render Foundation complete and awaiting PR review & Stage 4 kickoff.
 
 ---
 
-## Program Progress (`phase-cd-stage-1`)
+## Program Progress (`phase-cd-stage-3`)
 
 - **Stage 0 — Plan, ADR, Measurements & Risk Register (COMPLETE — `6766d31`):**
   - Captured `66` baseline PNGs across `390×844`, `768×1024`, and `1440×900` on `main@59f304c`; measured baseline bundles and WebGL proxy metrics; aligned all v1.1 Amendments (`A1`–`A17`) & Findings (`S-1`–`S-7`).
-- **Stage 1 — Design System, Self-Hosted Fonts, Light Contrast, `S-1`, `S-2`, & `A10` (COMPLETE — Awaiting `APPROVED STAGE 2`):**
-  - Saved verbatim Nerd Master Prompt into `docs/AAA-NERD-MASTER-PROMPT.md` (`4f99df5`).
-  - Recorded pre-coding visual diffs & planned Axe removals in `docs/pr/STAGE-01.md` (`5e050ff`).
-  - **`S-2` Self-hosted fonts & CSP (`ade48b8`):** Self-hosted `Inter Variable` Latin (`48,256 B <= 60 kB`, preloaded) + lazy `JetBrains Mono` (`21,168 B` + `21,860 B`); stripped Google Fonts CDN from `index.html` and `vercel.json` CSP. Landing entry transfer `+4.57%` (`102.47 kB` -> `104.63 kB` gz).
-  - **`A10` Sanitizer (`094de0f`):** Preserved unknown fields in bounded opaque bag (`_preservedUnknown`, max `16 KB` / `32` keys / depth `4`, never rendered or exported) + tests in `src/__tests__/sanitizerUnknownFields.test.ts`.
-  - **Design System (`bdd196e`):** Added semantic surface/ink/accent/spacing/radius/elevation/focus/motion/z-index tokens in `src/styles/tokens.css`, WCAG AA dual-token light accents (`lightHex` + `lightTextHex`) in `src/utils/accentTheme.ts`, full 21-primitive library in `src/components/ui/` (incl. `NumericInput` with feet-inches parser `10'6"` & visible error state), and unit tests (`src/__tests__/designSystemUi.test.tsx`).
-  - **`S-1` Standards Cleanup (`1744137`, `94516be`):** Removed unverified badges (`IS 962 CAD`, `IS 732 / NBC`, `DSR 2026`, `Bylaws 2026`), reframed textbook references (`TheoryModal`, `QuizModal`, `dailyChallenges.ts`, `solidPresets.ts`), and updated BOQ CSV (`IS 1200`/`IS 1786`) with intentional 2-line CSV snapshot update (`DXF`/`SVG`/`STL` unchanged).
-  - **Light-mode Contrast & Axe Zero Baseline (`ee3f28b`):** Fixed hardcoded dark cards (`HeroProjectionStage`, `Dashboard`), Pro launch CTA contrast (`bg-sky-700`), `useViewportKeyboard` shared `A5` interactive canvas accessibility (`HeroProjectionStage`, `InteractiveOrb`, `Viewport3D`, `FloorPlan3DCanvas`, `Staircase3DCanvas`), `ViewCube` label parity, and mobile `button-name`/`select-name`/`scrollable-region-focusable` across all studios -> shrunk `tests/a11y-baseline.json` from **`17` entries (`182` nodes) to `0` (`0` violations across `88` scanned states)** + automated `A5` Playwright assertions.
-  - **Docs & Screenshots:** Authored [`docs/AAA-DESIGN-SYSTEM.md`](AAA-DESIGN-SYSTEM.md), updated [`docs/pr/STAGE-01.md`](pr/STAGE-01.md), refreshed `44` pack + `7` tablet/4-accent screenshots (`0` errors).
+- **Stage 1 — Design System, Self-Hosted Fonts, Light Contrast, `S-1`, `S-2`, & `A10` (MERGED):**
+  - Self-hosted `Inter Variable` + `JetBrains Mono`, stripped CDN calls, WCAG AA tokens, 21-primitive UI kit, unverified standards cleanup, `A10` unknown-field bag, `0`-entry Axe baseline across `88` states.
+- **Stage 2 — Pro Workstation Shell, Command Palette, Shortcuts, Settings & Gallery (MERGED — `fb3782c`):**
+  - Unified `ProWorkspaceShell` across all 7 Pro modules (`Technical`-only pre-Stage 3), Command Palette (`Ctrl/Cmd+K`), Keyboard Shortcuts (`?`), persisted `WorkspaceSettings`, and geometry-thumbnail Project Gallery.
+- **Stage 3 — Render Foundation (`S-3`..`S-7`, `A3`, `A7`..`A9`, `A12`, `A15`) (COMPLETE on `phase-cd-stage-3`):**
+  - **`src/render/core/` (`S3-01`, `S-7`, `A7`, `A12`, `A15`):** `units.ts` (`MM_TO_M = 0.001`), `ColorManagement.ts` (`SRGBColorSpace` + `ACESFilmicToneMapping` default), `QualityManager.ts` (`auto | low | medium | high` + `EXT_color_buffer_float` & WebGL2-unavailable Technical fallbacks), `ResourceTracker.ts`, `ContextLoss.ts`, `RenderLoop.ts` (`0` idle renders after normalized settle), `RenderProbe.ts`, `RenderHost.ts`, and `SharedAcademicRenderer.ts` (`5 -> 1` shared WebGL2 context across `Viewport3D` + 4 `ViewCanvas2D` canvases + `WEBGL_lose_context` recovery).
+  - **Scene Merging, Lighting, Procedural PBR & Post (`S-5`, `S-6`, `A3`, `A8`, `A9`):** `buildingScene.ts` (`mergeGeometries` + world-space metre UVs bringing Floor Plan Low-tier down to **`9` draw calls** `<= 80`), `StudioLighting.ts` (`RoomEnvironment` neutral PMREM + metre shadows), `ProceduralMaterials.ts` (seeded offline `CanvasTexture` maps), `SafeGTAOPass.ts` (fixes r160 `defines.PERSPECTIVE_CAMERA` typo & full G-buffer/shader disposal), `PostPipeline.ts` (`SMAAPass` inside composer `A8`, zero daylight bloom `A9`), plus per-scene `MeshDepthMaterial` scoping in `RenderHost` fixing `WebGLShadowMap`'s stale `_depthMaterial.map` uniform leak (`0` leaked geometries/textures across 21 rapid switches).
+  - **UI Switch (`A3`) & CI Split:** Exposed persisted `Technical | Shaded | Realistic` radio toggle on `ViewportRenderModeControl` + live StatusBar indicator + `390 px` responsive wrap; lazy `'render-core'` chunk (`68.2 kB` gz, `0 B` in Landing preloads; full Landing shell `+8.81% <= +10%`); split `tests/e2e/accessibility.spec.ts` into `blueprint`/`paper` jobs under `180 s`.
+  - **Side-by-Side Tone Mapping (`A7`) & Docs:** Captured `ACES` vs `AgX` Realistic comparisons (keeping `ACESFilmicToneMapping` default); recorded full Stage 3 plan & results in [`docs/pr/STAGE-03.md`](pr/STAGE-03.md).
 
 ---
 
@@ -32,4 +32,4 @@
 
 ## Exact Next Step (`A1`)
 
-- Push `phase-cd-stage-1` and open PR into `phase-cd-experience` (or updated target base) using [`docs/pr/STAGE-01.md`](pr/STAGE-01.md), then reply **`APPROVED STAGE 2`** to begin Stage 2.
+- Push `phase-cd-stage-3` and open PR into `main` (`https://github.com/Danish2030/orthoview-3d/compare/main...phase-cd-stage-3?expand=1`) using [`docs/pr/STAGE-03.md`](pr/STAGE-03.md), then reply **`APPROVED STAGE 4`** to begin Stage 4.

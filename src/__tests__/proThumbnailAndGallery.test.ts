@@ -106,8 +106,12 @@ describe('Stage 2: Pro Thumbnails, Gallery, and Workspace Settings', () => {
       autosaveEnabled: false,
       reducedMotion: 'reduce',
       renderQuality: 'high',
+      renderMode: 'technical',
       drawingScale: '1:50',
     });
+
+    const withRealistic = sanitizeWorkspaceSettings({ ...sanitized, renderMode: 'realistic' });
+    expect(withRealistic.renderMode).toBe('realistic');
 
     expect(saveWorkspaceSettings(sanitized)).toBe(true);
     expect(loadWorkspaceSettings()).toEqual(sanitized);

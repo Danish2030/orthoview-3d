@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { readStorageJson, STORAGE_KEYS, writeStorageJson } from './storage';
 
+import type { ViewportRenderMode } from '../components/pro/ViewportRenderModeControl';
+
 export type SnapIntervalMm = 50 | 100 | 250 | 500 | 1000;
 export type ReducedMotionPref = 'system' | 'reduce' | 'full';
 export type RenderQualityPref = 'auto' | 'low' | 'medium' | 'high';
@@ -12,6 +14,7 @@ export interface WorkspaceSettings {
   autosaveEnabled: boolean;
   reducedMotion: ReducedMotionPref;
   renderQuality: RenderQualityPref;
+  renderMode: ViewportRenderMode;
   drawingScale: DrawingScaleOption;
 }
 
@@ -29,6 +32,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   autosaveEnabled: true,
   reducedMotion: 'system',
   renderQuality: 'auto',
+  renderMode: 'technical',
   drawingScale: '1:100',
 };
 
@@ -36,6 +40,7 @@ const VALID_SNAPS = new Set<number>(SNAP_INTERVAL_OPTIONS);
 const VALID_SCALES = new Set<string>(DRAWING_SCALE_OPTIONS);
 const VALID_MOTION = new Set<string>(['system', 'reduce', 'full']);
 const VALID_QUALITY = new Set<string>(['auto', 'low', 'medium', 'high']);
+const VALID_RENDER_MODES = new Set<string>(['technical', 'shaded', 'realistic']);
 
 /**
  * Normalizes untrusted workspace settings payloads safely without throwing.
@@ -57,6 +62,10 @@ export function sanitizeWorkspaceSettings(raw: unknown): WorkspaceSettings {
     typeof obj.renderQuality === 'string' && VALID_QUALITY.has(obj.renderQuality)
       ? (obj.renderQuality as RenderQualityPref)
       : DEFAULT_WORKSPACE_SETTINGS.renderQuality;
+  const renderMode =
+    typeof obj.renderMode === 'string' && VALID_RENDER_MODES.has(obj.renderMode)
+      ? (obj.renderMode as ViewportRenderMode)
+      : DEFAULT_WORKSPACE_SETTINGS.renderMode;
   const drawingScale =
     typeof obj.drawingScale === 'string' && VALID_SCALES.has(obj.drawingScale)
       ? (obj.drawingScale as DrawingScaleOption)
@@ -74,6 +83,7 @@ export function sanitizeWorkspaceSettings(raw: unknown): WorkspaceSettings {
         : DEFAULT_WORKSPACE_SETTINGS.autosaveEnabled,
     reducedMotion,
     renderQuality,
+    renderMode,
     drawingScale,
   };
 }

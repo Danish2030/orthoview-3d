@@ -107,6 +107,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
   const [activeFloorIdx, setActiveFloorIdx] = useState<number>(0);
   const [selectedRoomId, setSelectedRoomId] = useState<string>(project.rooms[0]?.id || '');
   const [viewMode, setViewMode] = useState<'2d' | 'split' | '3d'>('split');
+  const [webglFallbackReason, setWebglFallbackReason] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [cursorCoord, setCursorCoord] = useState<ProCursorCoordMm | null>(null);
@@ -767,6 +768,9 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             showWalls={showWalls}
             showDoors={showDoors}
             isSplit={viewMode === 'split'}
+            mode={webglFallbackReason ? 'technical' : settings.renderMode}
+            qualityPref={settings.renderQuality}
+            onWebGLFallback={setWebglFallbackReason}
           />
         </Suspense>
       )}
@@ -1151,6 +1155,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
       onSetInspectorOpenMobile={setIsInspectorOpen}
       activeTool={activeTool}
       onSelectTool={setActiveTool}
+      webglFallbackReason={webglFallbackReason}
       statusExtra={
         <span>
           {activeFloorMetrics.label} • {activeRooms.length} rooms
