@@ -1,4 +1,5 @@
 import React, { useId, useState, useEffect, lazy, Suspense } from 'react';
+import '../../styles/fonts-mono.css';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import {
   ArrowLeft,

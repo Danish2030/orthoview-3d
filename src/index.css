@@ -1,3 +1,5 @@
+@import './styles/fonts.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -49,8 +51,7 @@
     margin: 0;
     padding: 0;
     font-family:
-      'Plus Jakarta Sans',
-      'Inter',
+      'Inter Variable',
       system-ui,
       -apple-system,
       sans-serif;

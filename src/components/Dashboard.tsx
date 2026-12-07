@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import '../styles/fonts-mono.css';
 import confetti from 'canvas-confetti';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import {

@@ -343,7 +343,7 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
             ref={svgRef}
             viewBox="0 0 760 500"
             className="w-full h-full max-h-[560px]"
-            style={{ fontFamily: 'Plus Jakarta Sans, Inter, sans-serif' }}
+            style={{ fontFamily: "'Inter Variable', system-ui, sans-serif" }}
           >
             {/* Subtle Dot Grid Background */}
             <defs>

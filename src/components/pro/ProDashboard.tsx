@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import '../../styles/fonts-mono.css';
 import {
   ArrowLeft,
   Building2,

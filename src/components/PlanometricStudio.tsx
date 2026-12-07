@@ -309,7 +309,7 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
             ref={svgRef}
             viewBox="0 0 720 460"
             className="w-full h-full max-h-[540px]"
-            style={{ fontFamily: 'Plus Jakarta Sans, Inter, sans-serif' }}
+            style={{ fontFamily: "'Inter Variable', system-ui, sans-serif" }}
           >
             <rect width="720" height="460" fill={isDark ? '#0b0b0e' : '#fafafb'} />
 

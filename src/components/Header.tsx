@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import '../styles/fonts-mono.css';
 import {
   Download,
   BookOpen,
