@@ -342,7 +342,7 @@ export function buildPbrMaterialForPreset(
   }
 
   const validTint = preset.paintable ? normalizeRenderPaintHex(paintHex) : undefined;
-  const texSize = tier === 'high' ? 256 : 128;
+  const texSize = 128;
 
   const hasExternalAlbedo = Boolean(externalMaps?.albedo);
   const proc =
