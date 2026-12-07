@@ -7,6 +7,8 @@ export const STORAGE_KEYS = {
   ACCENT: 'orthoview-accent',
   DAILY_SOLVED: 'orthoview-daily-solved',
   PRO_PROJECT: 'vectordesk-pro-project',
+  PRO_GALLERY: 'vectordesk-pro-gallery',
+  WORKSPACE_SETTINGS: 'vectordesk-workspace-settings',
 } as const;
 
 export const CURRENT_STORAGE_SCHEMA_VERSION = 1;
