@@ -1,0 +1,191 @@
+/**
+ * VectorDesk AAA Design System Tokens
+ * Semantic surfaces, borders, WCAG AA inks, spacing, typography, elevation, focus rings, motion, and z-index layers.
+ * Glass/blur is restricted to non-obscuring floating HUD shells over canvas regions and never reduces text contrast below 4.5:1.
+ */
+:root {
+  /* Fonts */
+  --font-sans:
+    'Inter Variable', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+  /* Type scale */
+  --text-2xs: 0.625rem; /* 10px */
+  --text-xs: 0.6875rem; /* 11px */
+  --text-sm: 0.75rem; /* 12px */
+  --text-base: 0.875rem; /* 14px */
+  --text-lg: 1rem; /* 16px */
+  --text-xl: 1.25rem; /* 20px */
+  --text-2xl: 1.5rem; /* 24px */
+
+  /* Spacing scale */
+  --space-0: 0px;
+  --space-0_5: 2px;
+  --space-1: 4px;
+  --space-1_5: 6px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-pill: 9999px;
+
+  /* Z-index hierarchy */
+  --z-base: 0;
+  --z-dock: 10;
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-popover: 40;
+  --z-drawer: 45;
+  --z-modal: 50;
+  --z-command: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
+
+  /* Motion */
+  --duration-instant: 80ms;
+  --duration-fast: 140ms;
+  --duration-normal: 220ms;
+  --duration-slow: 360ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-decel: cubic-bezier(0, 0, 0.2, 1);
+
+  /* Paper (Light) Surfaces */
+  --surface-canvas: #eceef1;
+  --surface-panel: #f7f8fa;
+  --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-sunken: #e2e5ea;
+  --surface-hover: #eaedf2;
+  --surface-glass: rgba(255, 255, 255, 0.9);
+  --surface-overlay: rgba(15, 23, 42, 0.45);
+
+  /* Paper (Light) Borders */
+  --border-subtle: rgba(15, 23, 42, 0.13);
+  --border-strong: rgba(15, 23, 42, 0.26);
+
+  /* Paper (Light) Ink — strictly >= 4.5:1 AA on --surface-canvas & --surface-card */
+  --ink-primary: #0d0d10;
+  --ink-secondary: #334155;
+  --ink-muted: #475569;
+  --ink-subtle: #52555e;
+
+  /* Semantic Status Tones (Light) */
+  --tone-info-ink: #0369a1;
+  --tone-info-bg: rgba(3, 105, 161, 0.11);
+  --tone-info-border: rgba(3, 105, 161, 0.28);
+
+  --tone-success-ink: #047857;
+  --tone-success-bg: rgba(4, 120, 87, 0.11);
+  --tone-success-border: rgba(4, 120, 87, 0.28);
+
+  --tone-warning-ink: #92400e;
+  --tone-warning-bg: rgba(180, 83, 9, 0.12);
+  --tone-warning-border: rgba(180, 83, 9, 0.32);
+
+  --tone-danger-ink: #b91c1c;
+  --tone-danger-bg: rgba(185, 28, 28, 0.11);
+  --tone-danger-border: rgba(185, 28, 28, 0.28);
+
+  /* Default Accent fallbacks (overridden dynamically by theme/accent state) */
+  --accent-hex: #0d0d10;
+  --accent-ink: #0d0d10;
+  --accent-on: #ffffff;
+  --accent-soft: rgba(13, 13, 16, 0.08);
+  --accent-glow: rgba(13, 13, 16, 0.16);
+
+  /* Elevation Shadows (Light) */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 6px 20px -4px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 18px 40px -8px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.06);
+  --shadow-hud: 0 8px 24px -4px rgba(15, 23, 42, 0.14);
+
+  /* Focus Ring */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-color: var(--accent-ink);
+}
+
+.dark {
+  /* Blueprint (Dark) Surfaces */
+  --surface-canvas: #0b0c10;
+  --surface-panel: #111318;
+  --surface-card: #161922;
+  --surface-elevated: #1c202b;
+  --surface-sunken: #07080b;
+  --surface-hover: #1f2430;
+  --surface-glass: rgba(17, 19, 24, 0.88);
+  --surface-overlay: rgba(4, 6, 12, 0.76);
+
+  /* Blueprint (Dark) Borders */
+  --border-subtle: rgba(244, 244, 246, 0.12);
+  --border-strong: rgba(244, 244, 246, 0.24);
+
+  /* Blueprint (Dark) Ink */
+  --ink-primary: #f4f4f6;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #a1a1aa;
+  --ink-subtle: #94a3b8;
+
+  /* Semantic Status Tones (Dark) */
+  --tone-info-ink: #38bdf8;
+  --tone-info-bg: rgba(56, 189, 248, 0.14);
+  --tone-info-border: rgba(56, 189, 248, 0.34);
+
+  --tone-success-ink: #34d399;
+  --tone-success-bg: rgba(52, 211, 153, 0.14);
+  --tone-success-border: rgba(52, 211, 153, 0.34);
+
+  --tone-warning-ink: #fbbf24;
+  --tone-warning-bg: rgba(251, 191, 36, 0.14);
+  --tone-warning-border: rgba(251, 191, 36, 0.34);
+
+  --tone-danger-ink: #fb7185;
+  --tone-danger-bg: rgba(251, 113, 133, 0.15);
+  --tone-danger-border: rgba(251, 113, 133, 0.36);
+
+  /* Default Dark Accent fallbacks */
+  --accent-hex: #f4f4f6;
+  --accent-ink: #f4f4f6;
+  --accent-on: #09090b;
+  --accent-soft: rgba(244, 244, 246, 0.11);
+  --accent-glow: rgba(244, 244, 246, 0.22);
+
+  /* Elevation Shadows (Dark) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.52);
+  --shadow-lg: 0 24px 56px -12px rgba(0, 0, 0, 0.72);
+  --shadow-hud: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.vd-num-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.vd-focus-ring:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 1ms;
+    --duration-fast: 1ms;
+    --duration-normal: 1ms;
+    --duration-slow: 1ms;
+  }
+}

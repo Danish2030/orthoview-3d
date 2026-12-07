@@ -16,8 +16,10 @@ export function useThemeAccent(onQuotaExceeded?: (key: string) => void) {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', isDark);
+    root.dataset.theme = theme;
+    root.dataset.accent = accentId;
     writeStorageString(STORAGE_KEYS.THEME, theme, onQuotaExceeded);
-  }, [theme, isDark, onQuotaExceeded]);
+  }, [theme, isDark, accentId, onQuotaExceeded]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'blueprint' ? 'paper' : 'blueprint'));

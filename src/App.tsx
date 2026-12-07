@@ -662,6 +662,7 @@ export function App() {
       style={
         {
           '--accent-hex': resolvedAccent.hex,
+          '--accent-ink': resolvedAccent.ink,
           '--accent-glow': resolvedAccent.glow,
           '--accent-soft': resolvedAccent.soft,
           '--accent-on': resolvedAccent.onAccent,
