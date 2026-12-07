@@ -39,7 +39,7 @@
     "@fontsource-variable/inter": "5.3.1",
     "@fontsource/jetbrains-mono": "5.3.1",
     "canvas-confetti": "^1.9.2",
-    "lucide-react": "^0.344.0",
+    "lucide-react": "^1.87.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.160.0",
