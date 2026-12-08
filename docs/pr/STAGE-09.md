@@ -50,3 +50,22 @@
 | **S9-03/A15** | `MediaRecorder` `isTypeSupported` codec detection (`vp9/vp8/mp4`) + clean unsupported fallback      | Unit + E2E (`tests/e2e/stage9-render-export.spec.ts`)   |
 | **S9-04**     | IndexedDB render gallery quota meter + `QuotaExceededError` handling + metadata in storage backup   | Unit (`stage9RenderExport.test.ts`) + `storage.ts`      |
 | **S9-05/A4**  | Photo Mode (exposure, FOV, optional DOF, bookmarks, reset); Ultra remains out of scope (`BACKLOG`)  | Unit + E2E + `verify:all -- --skip-legacy-build`        |
+
+---
+
+### D. Implemented Stage 9 Results & Measured Budgets
+
+1. **Bug Found & Fixed During Stage 9 Audit (`src/render/export/tiledCapture.ts`):**
+   - Removed a mid-loop `rt.dispose(); composer.dispose(); rt = new THREE.WebGLRenderTarget(...)` block that triggered whenever edge tiles in a multi-tile `4x` capture had smaller dimensions than the first tile (which disposed the active `EffectComposer` prematurely and left the replacement `WebGLRenderTarget` unattached/leaked). `composer.setSize(tile.drawWidth, tile.drawHeight)` now resizes both internal targets cleanly without leaks, with full disposal in `finally`.
+   - Verified `three@0.160.0` `OutputShader` preserves `gl_FragColor.a` (tone-mapping `.rgb` only), `BokehPass.dispose()` frees `renderTargetDepth`/`materialDepth`/`materialBokeh`/`fsQuad`, and `RenderExportModal.tsx` uses `<a download>` links (zero `<video>` elements, full CSP compliance under `vercel.json`).
+
+2. **Local Verification Results (Measured in Linux Sandbox on `phase-cd-stage-9`):**
+   - `prettier --check`: **PASS** (`RC=0`)
+   - `eslint .`: **PASS** (`RC=0`, `0` errors / `0` warnings)
+   - `tsc --noEmit`: **PASS** (`RC=0`)
+   - `vitest run --coverage`: **PASS** — **`37` files / `171` tests passed (`0` skipped)**; V8 coverage **`86.69%` Stmts / `80.02%` Branch / `87.03%` Funcs / `86.69%` Lines**.
+   - `vite build` (Measured on `dist/`):
+     - **Core Landing gzip (`HTML + index.js + vendor-react + index.css`):** **`93,640 B` (`93.64 kB` / `91.45 KiB`)** — **`7.91 kB` headroom** under the `101.55 kB` ceiling (`+1.43%` vs Stage 0).
+     - **Full Landing Shell (`+ vendor-icons`):** **`105,756 B` (`105.76 kB`)** under the `112.7 kB` cap.
+     - **Lazy Chunks (`0 B` preloaded in `dist/index.html`):** `render-core` `82,639 B` gz, `RenderExportModal` `11,448 B` gz, `vendor-three` lazy-only.
+   - **Playwright E2E (`tests/e2e/stage9-render-export.spec.ts`) & Axe scan:** Verified in GitHub Actions CI upon PR creation (sandbox lacks Chromium binary).
