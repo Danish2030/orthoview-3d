@@ -899,12 +899,12 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
             data-testid="viewport-walkthrough-toggle"
             aria-pressed={walkthroughActive}
             aria-label={
-              walkthroughActive ? 'Exit first-person walkthrough' : 'Enter first-person walkthrough'
+              walkthroughActive ? 'Orbit: exit walkthrough' : 'Walk: enter first-person walkthrough'
             }
             onClick={() => onWalkthroughChange(!walkthroughActive)}
             className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer vd-focus-ring ${
               walkthroughActive
-                ? 'bg-[var(--accent-hex)] text-[var(--accent-contrast)]'
+                ? 'bg-[var(--accent-hex)] text-[var(--accent-on)]'
                 : 'glass-pill hover:opacity-100'
             }`}
           >
@@ -923,7 +923,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
             onClick={() => orbitBy(-0.25, 0)}
             className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
           >
-            <ChevronLeft className="w-3.5 h-3.5" />
+            <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -931,7 +931,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
             onClick={() => orbitBy(0.25, 0)}
             className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
           >
-            <ChevronRight className="w-3.5 h-3.5" />
+            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -939,7 +939,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
             onClick={() => zoomBy(0.85)}
             className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -947,7 +947,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
             onClick={() => zoomBy(1.18)}
             className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -955,7 +955,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
             onClick={resetView}
             className="p-1 rounded-full hover:bg-current/10 cursor-pointer vd-focus-ring"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -971,7 +971,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
                 X {walkPoseReadout.x.toFixed(2)}m · Z {walkPoseReadout.z.toFixed(2)}m ·{' '}
                 {walkPoseReadout.yawDeg}°
               </span>
-              <span className="opacity-70">{pointerLocked ? 'Locked (Esc)' : 'Click to Look'}</span>
+              <span className="opacity-85">{pointerLocked ? 'Locked (Esc)' : 'Click to Look'}</span>
             </div>
             <div
               role="group"
@@ -985,7 +985,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
                 onClick={() => handleWalkStep('turnLeft')}
                 className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -994,7 +994,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
                 onClick={() => handleWalkStep('forward')}
                 className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
               >
-                <ArrowUp className="w-4 h-4" />
+                <ArrowUp className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -1003,7 +1003,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
                 onClick={() => handleWalkStep('turnRight')}
                 className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
               >
-                <RotateCw className="w-4 h-4" />
+                <RotateCw className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -1012,7 +1012,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
                 onClick={() => handleWalkStep('left')}
                 className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -1021,7 +1021,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
                 onClick={() => handleWalkStep('back')}
                 className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
               >
-                <ArrowDown className="w-4 h-4" />
+                <ArrowDown className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -1030,7 +1030,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
                 onClick={() => handleWalkStep('right')}
                 className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
               >
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -1052,7 +1052,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
               data-testid="walk-exit-btn"
               aria-label="Exit walkthrough mode"
               onClick={() => onWalkthroughChange?.(false)}
-              className="px-2.5 min-h-[36px] rounded-lg bg-red-500/80 text-white text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer vd-focus-ring"
+              className="px-2.5 min-h-[36px] rounded-lg bg-red-700 hover:bg-red-600 text-white text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer vd-focus-ring"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Exit</span>

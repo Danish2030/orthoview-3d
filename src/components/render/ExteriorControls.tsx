@@ -171,7 +171,7 @@ export const ExteriorControls: React.FC<ExteriorControlsProps> = ({
             type="button"
             onClick={onSwitchToRealistic}
             data-testid="exterior-switch-realistic"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--accent-hex)] text-[var(--accent-contrast)] text-[11px] font-semibold cursor-pointer vd-focus-ring"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--accent-hex)] text-[var(--accent-on)] text-[11px] font-semibold cursor-pointer vd-focus-ring"
           >
             <CloudSun className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Switch to Realistic</span>

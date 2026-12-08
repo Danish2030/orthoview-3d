@@ -445,9 +445,9 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
                   className="px-2.5 py-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:border-[var(--border-strong)] vd-focus-ring"
                 >
                   {isDesktopInspectorOpen ? (
-                    <PanelRightClose className="w-3.5 h-3.5" />
+                    <PanelRightClose className="w-3.5 h-3.5" aria-hidden="true" />
                   ) : (
-                    <PanelRightOpen className="w-3.5 h-3.5" />
+                    <PanelRightOpen className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                   <span className="hidden xl:inline">Inspector</span>
                 </button>
@@ -571,11 +571,11 @@ export const ProWorkspaceShell: React.FC<ProWorkspaceShellProps> = ({
               <div className="pt-2 flex justify-end">
                 <button
                   type="button"
-                  aria-label={inspectorCloseLabel}
+                  aria-label={`Done — ${inspectorCloseLabel}`}
                   onClick={() => onSetInspectorOpenMobile(false)}
                   className="px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Done</span>
                 </button>
               </div>

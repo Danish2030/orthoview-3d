@@ -253,7 +253,7 @@ export const InteriorControls: React.FC<InteriorControlsProps> = ({
             type="button"
             onClick={onSwitchToRealistic}
             data-testid="interior-switch-realistic"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--accent-hex)] text-[var(--accent-contrast)] text-[11px] font-semibold cursor-pointer vd-focus-ring"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--accent-hex)] text-[var(--accent-on)] text-[11px] font-semibold cursor-pointer vd-focus-ring"
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Switch to Realistic</span>
@@ -282,10 +282,11 @@ export const InteriorControls: React.FC<InteriorControlsProps> = ({
         <button
           type="button"
           data-testid="interior-walkthrough-toggle"
+          aria-pressed={walkthroughActive}
           onClick={() => onToggleWalkthrough(!walkthroughActive, activeRoom?.id)}
           className={`w-full py-2 px-3 rounded-xl font-semibold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer vd-focus-ring ${
             walkthroughActive
-              ? 'bg-[var(--accent-hex)] text-[var(--accent-contrast)]'
+              ? 'bg-[var(--accent-hex)] text-[var(--accent-on)]'
               : 'glass-pill hover:opacity-100'
           }`}
         >
@@ -296,7 +297,7 @@ export const InteriorControls: React.FC<InteriorControlsProps> = ({
               : `Enter Walkthrough (${activeRoom?.name ?? 'Room'}, 1.6m Eye)`}
           </span>
         </button>
-        <p className="text-[10px] opacity-65 leading-snug">
+        <p className="text-[10px] opacity-80 leading-snug">
           WASD / Arrows move, click canvas to look (Esc unlocks), or use the on-screen stepper.
         </p>
       </div>
@@ -357,13 +358,13 @@ export const InteriorControls: React.FC<InteriorControlsProps> = ({
               <PaintBucket className="w-3.5 h-3.5 text-[var(--accent-hex)]" aria-hidden="true" />
               <span>Room Finishes</span>
             </span>
-            <span className="text-[10px] font-cad-mono opacity-70 uppercase">
+            <span className="text-[10px] font-cad-mono opacity-80 uppercase">
               {activeRoomFinishes.category}
             </span>
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="int-room-select" className="text-[10px] opacity-70">
+            <label htmlFor="int-room-select" className="text-[10px] opacity-80">
               Active Room
             </label>
             <select
@@ -386,7 +387,7 @@ export const InteriorControls: React.FC<InteriorControlsProps> = ({
 
           <div className="grid grid-cols-2 gap-1.5">
             <div className="space-y-0.5">
-              <label htmlFor="int-floor-mat" className="text-[10px] opacity-70">
+              <label htmlFor="int-floor-mat" className="text-[10px] opacity-80">
                 Floor Finish
               </label>
               <select
@@ -406,7 +407,7 @@ export const InteriorControls: React.FC<InteriorControlsProps> = ({
               </select>
             </div>
             <div className="space-y-0.5">
-              <label htmlFor="int-skirt-mat" className="text-[10px] opacity-70">
+              <label htmlFor="int-skirt-mat" className="text-[10px] opacity-80">
                 Skirting
               </label>
               <select
@@ -439,7 +440,7 @@ export const InteriorControls: React.FC<InteriorControlsProps> = ({
             type="button"
             data-testid="interior-auto-furnish"
             onClick={handleAutoFurnish}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--accent-hex)] text-[var(--accent-contrast)] text-[10px] font-semibold cursor-pointer vd-focus-ring"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--accent-hex)] text-[var(--accent-on)] text-[10px] font-semibold cursor-pointer vd-focus-ring"
           >
             <Sparkles className="w-3 h-3" aria-hidden="true" />
             <span>Auto-Furnish</span>
@@ -477,7 +478,7 @@ export const InteriorControls: React.FC<InteriorControlsProps> = ({
 
         {roomFurniture.length > 0 && (
           <div className="space-y-1 pt-1 border-t border-white/10">
-            <div className="text-[10px] opacity-65 font-semibold">
+            <div className="text-[10px] opacity-80 font-semibold">
               In {activeRoom?.name} ({roomFurniture.length})
             </div>
             {roomFurniture.map((f) => {
@@ -499,16 +500,16 @@ export const InteriorControls: React.FC<InteriorControlsProps> = ({
                       onClick={() => handleRotateFurniture(f.id)}
                       className="p-1 rounded hover:bg-current/10 cursor-pointer vd-focus-ring"
                     >
-                      <RotateCw className="w-3 h-3" />
+                      <RotateCw className="w-3 h-3" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       aria-label={`Remove ${spec.label}`}
                       data-testid={`remove-furniture-${f.catalogId}`}
                       onClick={() => handleRemoveFurniture(f.id)}
-                      className="p-1 rounded hover:bg-red-500/20 text-red-400 cursor-pointer vd-focus-ring"
+                      className="p-1 rounded hover:bg-red-500/20 text-red-700 dark:text-red-400 cursor-pointer vd-focus-ring"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="w-3 h-3" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
