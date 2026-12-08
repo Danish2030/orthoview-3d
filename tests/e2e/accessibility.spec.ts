@@ -167,6 +167,138 @@ test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Sc
       );
       expect(newViolations, JSON.stringify(newViolations, null, 2)).toEqual([]);
     });
+
+    test(`scans Stage 6 Interior, Furniture & Walkthrough active states in ${theme} theme across 390/1280 with zero violations`, async ({
+      browser,
+    }) => {
+      const baseline = loadBaseline();
+      const newViolations: Array<{
+        matrixKey: string;
+        id: string;
+        impact: string;
+        description: string;
+        nodes: string[];
+      }> = [];
+      let totalSeriousOrCritical = 0;
+      let statesScanned = 0;
+
+      for (const vp of VIEWPORTS) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+        });
+        const page = await context.newPage();
+
+        const runtimeErrors: string[] = [];
+        await page.addInitScript(
+          ({ t }: { t: string }) => {
+            window.localStorage.setItem('orthoview-theme', t);
+            window.localStorage.setItem('orthoview-accent', 'cyan');
+            window.localStorage.setItem(
+              'orthoview-user',
+              JSON.stringify({
+                name: 'Alex Morgan',
+                email: '',
+                branch: 'Demo Profile',
+                initials: 'AM',
+                isDemo: true,
+              })
+            );
+            document.addEventListener('securitypolicyviolation', (e) => {
+              const w = window as unknown as { __vdCspViolations?: string[] };
+              w.__vdCspViolations ??= [];
+              w.__vdCspViolations.push(`${e.violatedDirective}: ${e.blockedURI}`);
+            });
+          },
+          { t: theme }
+        );
+        page.on('pageerror', (err) => runtimeErrors.push(err.message));
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') runtimeErrors.push(msg.text());
+        });
+
+        await page.goto('#/pro/floor-plan', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('canvas', { timeout: 15_000 });
+
+        const openInspectorIfMobile = async () => {
+          if (vp.width < 1024) {
+            await page.getByRole('button', { name: 'Inspector' }).click();
+          }
+        };
+
+        const runStageScan = async (stateName: string) => {
+          await page.waitForTimeout(80);
+          statesScanned += 1;
+          const results = await new AxeBuilder({ page }).analyze();
+          const severe = results.violations.filter(
+            (v) => v.impact === 'serious' || v.impact === 'critical'
+          );
+          for (const v of severe) {
+            totalSeriousOrCritical += v.nodes.length;
+            const isAllowed = baseline.allowed.some(
+              (entry) =>
+                entry.id === v.id &&
+                (entry.surface === '*' || entry.surface === stateName) &&
+                entry.impact === v.impact
+            );
+            if (!isAllowed) {
+              newViolations.push({
+                matrixKey: `${vp.label}/${theme}/${stateName}`,
+                id: v.id,
+                impact: v.impact || 'unknown',
+                description: v.description,
+                nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ')),
+              });
+            }
+          }
+        };
+
+        await openInspectorIfMobile();
+        await page.getByTestId('inspector-tab-materials').click();
+        await expect(page.getByTestId('material-picker')).toBeVisible();
+        await runStageScan('materials-tab');
+
+        await page.getByTestId('inspector-tab-exterior').click();
+        await expect(page.getByTestId('exterior-controls')).toBeVisible();
+        await runStageScan('exterior-tab');
+
+        await page.getByTestId('inspector-tab-interior').click();
+        await expect(page.getByTestId('interior-controls')).toBeVisible();
+        await runStageScan('interior-tab-technical');
+
+        await page.getByTestId('interior-switch-realistic').click();
+        await expect(page.getByRole('radio', { name: 'Realistic' })).toHaveAttribute(
+          'aria-checked',
+          'true'
+        );
+        await page.getByTestId('interior-auto-furnish').click();
+        await expect(page.getByTestId('placed-furniture-sofa-3seat').first()).toBeVisible();
+        await page.getByTestId('rotate-furniture-sofa-3seat').first().click();
+        await runStageScan('interior-tab-furniture-placed');
+
+        if (vp.width < 1024) {
+          await page.getByRole('button', { name: /Done/i }).click();
+        }
+
+        await page.getByTestId('viewport-walkthrough-toggle').click();
+        await expect(page.getByTestId('walkthrough-hud')).toBeVisible();
+        await expect(page.getByTestId('walk-step-forward')).toBeVisible();
+        await runStageScan('walkthrough-active');
+
+        const csp = await page
+          .evaluate(
+            () => (window as unknown as { __vdCspViolations?: string[] }).__vdCspViolations ?? []
+          )
+          .catch(() => [] as string[]);
+        expect(runtimeErrors, `Errors on Stage 6 ${vp.label}/${theme}`).toEqual([]);
+        expect(csp, `CSP violations on Stage 6 ${vp.label}/${theme}`).toEqual([]);
+        await context.close();
+      }
+
+      console.log(
+        `[A11Y STAGE6:${theme}] Scanned ${statesScanned} Stage 6 states across 390/1280: totalSeriousOrCritical=${totalSeriousOrCritical}, newViolations=${newViolations.length}`
+      );
+      expect(newViolations, JSON.stringify(newViolations, null, 2)).toEqual([]);
+    });
   }
 
   test('verifies A5 interactive canvas invariants and keyboard camera toolbar controls', async ({
