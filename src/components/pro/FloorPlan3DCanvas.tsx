@@ -1,6 +1,20 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Box, ChevronLeft, ChevronRight, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Box,
+  ChevronLeft,
+  ChevronRight,
+  Footprints,
+  RotateCcw,
+  RotateCw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import type {
   ExteriorCameraPreset,
   PbrMaterialId,
@@ -9,12 +23,25 @@ import type {
   SitePlotParams,
 } from '../../types/pro';
 import { useViewportKeyboard } from '../../hooks/useViewportKeyboard';
+import { buildFloorPlanGeometry } from '../../utils/floorPlanGeometry';
 import {
   createRenderHost,
   type RenderHostHandle,
   type RenderMode,
 } from '../../render/core/RenderHost';
 import { ResourceTracker } from '../../render/core/ResourceTracker';
+import {
+  buildWalkthroughWallColliders,
+  computeWalkthroughSpawnPose,
+  getWalkthroughBasis,
+  resolveCapsuleMovement,
+  stepWalkthroughPose,
+  WALKTHROUGH_EYE_HEIGHT_M,
+  WALKTHROUGH_MOVE_SPEED_MPS,
+  type ColliderBox2DM,
+  type WalkthroughPose,
+  type WalkthroughStepAction,
+} from '../../render/controls/walkthrough';
 import { createStudioLighting } from '../../render/lighting/StudioLighting';
 import {
   computeSolarLightingMood,
@@ -23,6 +50,7 @@ import {
 } from '../../render/lighting/solar';
 import { createSunSkyRig } from '../../render/lighting/sunSky';
 import { buildBuildingScene } from '../../render/scenes/buildingScene';
+import { buildInteriorScene } from '../../render/scenes/interiorScene';
 import { buildSiteScene } from '../../render/scenes/siteScene';
 import {
   loadMaterialsManifest,
@@ -54,6 +82,9 @@ export interface FloorPlan3DCanvasProps {
   sitePlot?: SitePlotParams;
   reducedMotion?: boolean;
   cameraPresetRequest?: { preset: ExteriorCameraPreset; nonce: number } | null;
+  walkthroughActive?: boolean;
+  walkthroughRoomRequest?: { roomId?: string; nonce: number } | null;
+  onWalkthroughChange?: (active: boolean) => void;
   onWebGLFallback?: (reason: string) => void;
   onTextureFallback?: (event: TextureFallbackEvent) => void;
 }
@@ -78,6 +109,8 @@ const MODE_LABELS: Record<RenderMode, string> = {
   realistic: 'Realistic 3D',
 };
 
+const LOOK_EULER = new THREE.Euler(0, 0, 0, 'YXZ');
+
 export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   rooms,
   floorHeightMm,
@@ -95,6 +128,9 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   sitePlot,
   reducedMotion = false,
   cameraPresetRequest = null,
+  walkthroughActive = false,
+  walkthroughRoomRequest = null,
+  onWalkthroughChange,
   onWebGLFallback,
   onTextureFallback,
 }) => {
@@ -106,14 +142,41 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   const presetPosesRef = useRef<Record<ExteriorCameraPreset, CameraPose> | null>(null);
   const activeTweenRef = useRef<CameraTweenState | null>(null);
 
+  const walkthroughActiveRef = useRef(walkthroughActive);
+  const walkthroughPoseRef = useRef<WalkthroughPose>({
+    x: 0,
+    y: WALKTHROUGH_EYE_HEIGHT_M,
+    z: 0,
+    yawRad: 0,
+    pitchRad: 0,
+  });
+  const wallCollidersRef = useRef<ColliderBox2DM[]>([]);
+  const pressedKeysRef = useRef<Set<string>>(new Set());
+  const lastWalkFrameMsRef = useRef<number>(0);
+  const touchLookRef = useRef<{ x: number; y: number } | null>(null);
+
+  const [pointerLocked, setPointerLocked] = useState(false);
+  const [walkPoseReadout, setWalkPoseReadout] = useState<{ x: number; z: number; yawDeg: number }>({
+    x: 0,
+    z: 0,
+    yawDeg: 0,
+  });
+
   const onFallbackRef = useRef(onWebGLFallback);
   const onTextureFallbackRef = useRef(onTextureFallback);
+  const onWalkthroughChangeRef = useRef(onWalkthroughChange);
   useEffect(() => {
     onFallbackRef.current = onWebGLFallback;
   }, [onWebGLFallback]);
   useEffect(() => {
     onTextureFallbackRef.current = onTextureFallback;
   }, [onTextureFallback]);
+  useEffect(() => {
+    onWalkthroughChangeRef.current = onWalkthroughChange;
+  }, [onWalkthroughChange]);
+  useEffect(() => {
+    walkthroughActiveRef.current = walkthroughActive;
+  }, [walkthroughActive]);
 
   const [contextLost, setContextLost] = useState(false);
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
@@ -122,11 +185,41 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   const externalMapsRef = useRef<Partial<Record<PbrMaterialId, MaterialExternalMaps>>>({});
   const sceneDescId = useId();
 
-  // Mount-once RenderHost lifecycle: preserves WebGL2 context across mode & preset switches (`S3-01`, `S-6`)
+  const syncCameraToWalkthroughPose = useCallback((pose: WalkthroughPose) => {
+    const host = hostRef.current;
+    if (!host) return;
+    host.camera.position.set(pose.x, WALKTHROUGH_EYE_HEIGHT_M, pose.z);
+    LOOK_EULER.set(pose.pitchRad, pose.yawRad, 0, 'YXZ');
+    host.camera.quaternion.setFromEuler(LOOK_EULER);
+    const { forwardX, forwardZ } = getWalkthroughBasis(pose.yawRad);
+    host.controls.target.set(
+      pose.x + forwardX * 2,
+      WALKTHROUGH_EYE_HEIGHT_M + Math.sin(pose.pitchRad) * 2,
+      pose.z + forwardZ * 2
+    );
+    host.invalidate(2);
+  }, []);
+
+  const applyWalkthroughPoseToCamera = useCallback(
+    (pose: WalkthroughPose, updateHud = true) => {
+      syncCameraToWalkthroughPose(pose);
+      if (updateHud) {
+        const deg = ((Math.round((pose.yawRad * 180) / Math.PI) % 360) + 360) % 360;
+        setWalkPoseReadout({
+          x: Math.round(pose.x * 100) / 100,
+          z: Math.round(pose.z * 100) / 100,
+          yawDeg: deg,
+        });
+      }
+    },
+    [syncCameraToWalkthroughPose]
+  );
+
   useEffect(() => {
     const canvas = canvas3dRef.current;
     const container = container3dRef.current;
     if (!canvas || !container) return;
+    const pressedKeys = pressedKeysRef.current;
 
     const host = createRenderHost({
       id: 'floorplan-3d',
@@ -138,6 +231,66 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       near: 0.05,
       far: 600,
       onBeforeRender: (timeMs) => {
+        if (walkthroughActiveRef.current) {
+          const keys = pressedKeysRef.current;
+          if (keys.size === 0) {
+            lastWalkFrameMsRef.current = 0;
+            return false;
+          }
+          const dtSec =
+            lastWalkFrameMsRef.current > 0
+              ? Math.min(0.05, Math.max(0.008, (timeMs - lastWalkFrameMsRef.current) / 1000))
+              : 0.016;
+          lastWalkFrameMsRef.current = timeMs;
+
+          const pose = walkthroughPoseRef.current;
+          let yaw = pose.yawRad;
+          if (keys.has('KeyQ')) yaw += 1.65 * dtSec;
+          if (keys.has('KeyE')) yaw -= 1.65 * dtSec;
+
+          const { forwardX, forwardZ, rightX, rightZ } = getWalkthroughBasis(yaw);
+          let moveForward = 0;
+          let moveRight = 0;
+          if (keys.has('KeyW') || keys.has('ArrowUp')) moveForward += 1;
+          if (keys.has('KeyS') || keys.has('ArrowDown')) moveForward -= 1;
+          if (keys.has('KeyD') || keys.has('ArrowRight')) moveRight += 1;
+          if (keys.has('KeyA') || keys.has('ArrowLeft')) moveRight -= 1;
+
+          const mag = Math.hypot(moveForward, moveRight);
+          let nextX = pose.x;
+          let nextZ = pose.z;
+          if (mag > 1e-4) {
+            const scale = (WALKTHROUGH_MOVE_SPEED_MPS * dtSec) / mag;
+            const dx = (forwardX * moveForward + rightX * moveRight) * scale;
+            const dz = (forwardZ * moveForward + rightZ * moveRight) * scale;
+            const resolved = resolveCapsuleMovement(
+              pose.x,
+              pose.z,
+              pose.x + dx,
+              pose.z + dz,
+              wallCollidersRef.current
+            );
+            nextX = resolved.x;
+            nextZ = resolved.z;
+          }
+
+          const nextPose: WalkthroughPose = {
+            ...pose,
+            x: nextX,
+            y: WALKTHROUGH_EYE_HEIGHT_M,
+            z: nextZ,
+            yawRad: yaw,
+          };
+          walkthroughPoseRef.current = nextPose;
+          const h = hostRef.current;
+          if (h) {
+            h.camera.position.set(nextPose.x, WALKTHROUGH_EYE_HEIGHT_M, nextPose.z);
+            LOOK_EULER.set(nextPose.pitchRad, nextPose.yawRad, 0, 'YXZ');
+            h.camera.quaternion.setFromEuler(LOOK_EULER);
+          }
+          return true;
+        }
+
         const tween = activeTweenRef.current;
         if (!tween) return false;
         const h = hostRef.current;
@@ -147,7 +300,6 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
         }
         const elapsed = Math.max(0, timeMs - tween.startMs);
         const rawT = Math.min(1, elapsed / tween.durationMs);
-        // Smooth cubic ease-out
         const eased = 1 - Math.pow(1 - rawT, 3);
         h.camera.position.lerpVectors(tween.fromPos, tween.toPos, eased);
         h.controls.target.lerpVectors(tween.fromTarget, tween.toTarget, eased);
@@ -167,7 +319,6 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     });
     hostRef.current = host;
 
-    // Cancel any active photo-spot camera tween immediately on user orbit/zoom interaction (`S5-04`)
     const cancelTween = () => {
       activeTweenRef.current = null;
     };
@@ -175,6 +326,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
 
     return () => {
       activeTweenRef.current = null;
+      pressedKeys.clear();
       host.controls.removeEventListener('start', cancelTween);
       hostRef.current = null;
       lastBoundsKeyRef.current = null;
@@ -187,7 +339,6 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Probe external render-pack manifest lazily when entering Realistic mode; resolve or fall back cleanly (`S4-03`)
   useEffect(() => {
     if (mode !== 'realistic') return;
     let cancelled = false;
@@ -256,10 +407,12 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     };
   }, [mode, qualityPref, renderConfig?.materials]);
 
-  // Rebuild metre-scale scene geometry, physical sky/sun & site context cleanly (`S-5`, `S-7`, `A12`, `S4`, `S5`)
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+
+    const geomData = buildFloorPlanGeometry(rooms, floorHeightMm);
+    wallCollidersRef.current = buildWalkthroughWallColliders(geomData.walls, floorHeightMm);
 
     host.updateQualityAndMode(qualityPref, mode);
     host.rebuildScene(
@@ -303,6 +456,19 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
             });
             lightingSpanM = Math.max(lightingSpanM, siteBuilt.layout.siteSpanMaxM);
           }
+
+          buildInteriorScene({
+            scene,
+            rooms,
+            floorHeightMm,
+            tier: resolvedTier,
+            anisotropy: quality.textureAnisotropy,
+            tracker,
+            interiorConfig: renderConfig?.interior,
+            walkthroughActive,
+            nightEmissiveFactor: solarMood.nightEmissiveFactor,
+            showDoors,
+          });
 
           createSunSkyRig(scene, renderer, tracker, {
             centerX: built.boundsM.centerXM,
@@ -356,7 +522,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
         controls.maxDistance = Math.max(45, lightingSpanM * 3.8);
 
         const boundsKey = `${minX}:${maxX}:${minY}:${maxY}`;
-        if (lastBoundsKeyRef.current !== boundsKey) {
+        if (!walkthroughActive && lastBoundsKeyRef.current !== boundsKey) {
           lastBoundsKeyRef.current = boundsKey;
           activeTweenRef.current = null;
           camera.position.set(...cornerPose.pos);
@@ -381,12 +547,166 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     renderConfig,
     sitePlot,
     reducedMotion,
+    walkthroughActive,
     externalMapsVersion,
   ]);
 
-  // Execute cancellable photo-spot camera preset transition (`S5-04`, reduced-motion safe)
   useEffect(() => {
-    if (!cameraPresetRequest) return;
+    const host = hostRef.current;
+    if (!host) return;
+
+    if (walkthroughActive) {
+      activeTweenRef.current = null;
+      host.controls.enabled = false;
+      host.camera.fov = 62;
+      host.camera.updateProjectionMatrix();
+      const spawn = computeWalkthroughSpawnPose(
+        rooms,
+        floorHeightMm,
+        walkthroughRoomRequest?.roomId
+      );
+      walkthroughPoseRef.current = spawn;
+      syncCameraToWalkthroughPose(spawn);
+      const deg = ((Math.round((spawn.yawRad * 180) / Math.PI) % 360) + 360) % 360;
+      const timerId = window.setTimeout(() => {
+        setWalkPoseReadout({
+          x: Math.round(spawn.x * 100) / 100,
+          z: Math.round(spawn.z * 100) / 100,
+          yawDeg: deg,
+        });
+      }, 0);
+      return () => window.clearTimeout(timerId);
+    } else {
+      pressedKeysRef.current.clear();
+      if (typeof document !== 'undefined' && document.pointerLockElement === canvas3dRef.current) {
+        document.exitPointerLock?.();
+      }
+      const timerId = window.setTimeout(() => setPointerLocked(false), 0);
+      host.controls.enabled = true;
+      host.camera.fov = 40;
+      host.camera.updateProjectionMatrix();
+      const home = homePoseRef.current;
+      if (home) {
+        host.camera.position.set(...home.pos);
+        host.controls.target.set(...home.target);
+        host.camera.lookAt(host.controls.target);
+        host.controls.update();
+      }
+      host.invalidate(2);
+      return () => window.clearTimeout(timerId);
+    }
+  }, [
+    walkthroughActive,
+    walkthroughRoomRequest,
+    rooms,
+    floorHeightMm,
+    syncCameraToWalkthroughPose,
+  ]);
+
+  useEffect(() => {
+    if (!walkthroughActive) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.key === 'Escape') {
+        if (document.pointerLockElement) {
+          document.exitPointerLock?.();
+        } else {
+          onWalkthroughChangeRef.current?.(false);
+        }
+        return;
+      }
+
+      if (
+        [
+          'KeyW',
+          'KeyA',
+          'KeyS',
+          'KeyD',
+          'KeyQ',
+          'KeyE',
+          'ArrowUp',
+          'ArrowDown',
+          'ArrowLeft',
+          'ArrowRight',
+        ].includes(e.code)
+      ) {
+        e.preventDefault();
+        if (reducedMotion) {
+          const action: WalkthroughStepAction | null =
+            e.code === 'KeyW' || e.code === 'ArrowUp'
+              ? 'forward'
+              : e.code === 'KeyS' || e.code === 'ArrowDown'
+                ? 'back'
+                : e.code === 'KeyA' || e.code === 'ArrowLeft'
+                  ? 'left'
+                  : e.code === 'KeyD' || e.code === 'ArrowRight'
+                    ? 'right'
+                    : e.code === 'KeyQ'
+                      ? 'turnLeft'
+                      : 'turnRight';
+          if (action) {
+            const next = stepWalkthroughPose(
+              walkthroughPoseRef.current,
+              action,
+              wallCollidersRef.current
+            );
+            walkthroughPoseRef.current = next.pose;
+            applyWalkthroughPoseToCamera(next.pose, true);
+          }
+          return;
+        }
+        pressedKeysRef.current.add(e.code);
+        hostRef.current?.invalidate(2);
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (pressedKeysRef.current.delete(e.code)) {
+        const p = walkthroughPoseRef.current;
+        const deg = ((Math.round((p.yawRad * 180) / Math.PI) % 360) + 360) % 360;
+        setWalkPoseReadout({
+          x: Math.round(p.x * 100) / 100,
+          z: Math.round(p.z * 100) / 100,
+          yawDeg: deg,
+        });
+      }
+    };
+
+    const handlePointerLockChange = () => {
+      setPointerLocked(document.pointerLockElement === canvas3dRef.current);
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (document.pointerLockElement !== canvas3dRef.current) return;
+      const pose = walkthroughPoseRef.current;
+      const sensitivity = 0.0024;
+      const nextPose: WalkthroughPose = {
+        ...pose,
+        yawRad: pose.yawRad - e.movementX * sensitivity,
+        pitchRad: Math.max(-1.1, Math.min(1.1, pose.pitchRad - e.movementY * sensitivity)),
+      };
+      walkthroughPoseRef.current = nextPose;
+      applyWalkthroughPoseToCamera(nextPose, false);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    document.addEventListener('pointerlockchange', handlePointerLockChange);
+    document.addEventListener('mousemove', handleMouseMove);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      document.removeEventListener('pointerlockchange', handlePointerLockChange);
+      document.removeEventListener('mousemove', handleMouseMove);
+    };
+  }, [walkthroughActive, reducedMotion, applyWalkthroughPoseToCamera]);
+
+  useEffect(() => {
+    if (!cameraPresetRequest || walkthroughActive) return;
     const host = hostRef.current;
     const poses = presetPosesRef.current;
     if (!host || !poses) return;
@@ -412,9 +732,25 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       toTarget: new THREE.Vector3(...dest.target),
     };
     host.invalidate(2);
-  }, [cameraPresetRequest, reducedMotion]);
+  }, [cameraPresetRequest, reducedMotion, walkthroughActive]);
+
+  const handleWalkStep = (action: WalkthroughStepAction) => {
+    const next = stepWalkthroughPose(walkthroughPoseRef.current, action, wallCollidersRef.current);
+    walkthroughPoseRef.current = next.pose;
+    applyWalkthroughPoseToCamera(next.pose, true);
+  };
+
+  const handleJumpToRoom = (roomId: string) => {
+    const spawn = computeWalkthroughSpawnPose(rooms, floorHeightMm, roomId);
+    walkthroughPoseRef.current = spawn;
+    applyWalkthroughPoseToCamera(spawn, true);
+  };
 
   const orbitBy = (dTheta: number, dPhi: number) => {
+    if (walkthroughActive) {
+      handleWalkStep(dTheta < 0 ? 'turnLeft' : 'turnRight');
+      return;
+    }
     activeTweenRef.current = null;
     const host = hostRef.current;
     if (!host) return;
@@ -431,6 +767,10 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   };
 
   const zoomBy = (factor: number) => {
+    if (walkthroughActive) {
+      handleWalkStep(factor < 1 ? 'forward' : 'back');
+      return;
+    }
     activeTweenRef.current = null;
     const host = hostRef.current;
     if (!host) return;
@@ -446,6 +786,12 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   };
 
   const resetView = () => {
+    if (walkthroughActive) {
+      const spawn = computeWalkthroughSpawnPose(rooms, floorHeightMm);
+      walkthroughPoseRef.current = spawn;
+      applyWalkthroughPoseToCamera(spawn, true);
+      return;
+    }
     activeTweenRef.current = null;
     const host = hostRef.current;
     const home = homePoseRef.current;
@@ -464,7 +810,11 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     onReset: resetView,
   });
 
-  const activeBadge = fallbackReason ? 'Technical 2D Fallback' : MODE_LABELS[mode];
+  const activeBadge = fallbackReason
+    ? 'Technical 2D Fallback'
+    : walkthroughActive
+      ? 'Walkthrough · 1.6m'
+      : MODE_LABELS[mode];
 
   return (
     <div
@@ -479,13 +829,46 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       <p id={sceneDescId} className="sr-only">
         Interactive 3D extruded floor plan in {MODE_LABELS[mode]} mode with {rooms.length} rooms and{' '}
         {floorHeightMm} mm ceiling height. Focus the viewport and press Arrow keys to orbit, plus or
-        minus to zoom, R to reset, or use the toolbar buttons.
+        minus to zoom, R to reset, or enter First-Person Walkthrough mode.
       </p>
       <canvas
         ref={canvas3dRef}
         aria-label="Interactive 3D extruded floor plan canvas"
         aria-describedby={sceneDescId}
-        className="w-full h-full block cursor-grab active:cursor-grabbing"
+        onClick={() => {
+          if (walkthroughActive && canvas3dRef.current?.requestPointerLock && !pointerLocked) {
+            try {
+              canvas3dRef.current.requestPointerLock();
+            } catch {
+              // Pointer lock unavailable; on-screen stepper remains active
+            }
+          }
+        }}
+        onTouchStart={(e) => {
+          if (!walkthroughActive || e.touches.length !== 1) return;
+          touchLookRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }}
+        onTouchMove={(e) => {
+          if (!walkthroughActive || !touchLookRef.current || e.touches.length !== 1) return;
+          const t = e.touches[0];
+          const dx = t.clientX - touchLookRef.current.x;
+          const dy = t.clientY - touchLookRef.current.y;
+          touchLookRef.current = { x: t.clientX, y: t.clientY };
+          const pose = walkthroughPoseRef.current;
+          const nextPose: WalkthroughPose = {
+            ...pose,
+            yawRad: pose.yawRad - dx * 0.005,
+            pitchRad: Math.max(-1.05, Math.min(1.05, pose.pitchRad - dy * 0.004)),
+          };
+          walkthroughPoseRef.current = nextPose;
+          applyWalkthroughPoseToCamera(nextPose, false);
+        }}
+        onTouchEnd={() => {
+          touchLookRef.current = null;
+        }}
+        className={`w-full h-full block ${
+          walkthroughActive ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
+        }`}
       />
       {fallbackReason && (
         <div
@@ -510,6 +893,25 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
           <Box className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{activeBadge}</span>
         </div>
+        {onWalkthroughChange && !fallbackReason && (
+          <button
+            type="button"
+            data-testid="viewport-walkthrough-toggle"
+            aria-pressed={walkthroughActive}
+            aria-label={
+              walkthroughActive ? 'Exit first-person walkthrough' : 'Enter first-person walkthrough'
+            }
+            onClick={() => onWalkthroughChange(!walkthroughActive)}
+            className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer vd-focus-ring ${
+              walkthroughActive
+                ? 'bg-[var(--accent-hex)] text-[var(--accent-contrast)]'
+                : 'glass-pill hover:opacity-100'
+            }`}
+          >
+            <Footprints className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{walkthroughActive ? 'Orbit' : 'Walk'}</span>
+          </button>
+        )}
         <div
           role="toolbar"
           aria-label="Floor plan 3D camera controls"
@@ -557,6 +959,107 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
           </button>
         </div>
       </div>
+
+      {walkthroughActive && !fallbackReason && (
+        <div
+          data-testid="walkthrough-hud"
+          className="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-end justify-between gap-2 pointer-events-none"
+        >
+          <div className="pointer-events-auto p-2 rounded-2xl glass-card flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-3 text-[10px] font-cad-mono px-1">
+              <span data-testid="walkthrough-pose-readout">
+                X {walkPoseReadout.x.toFixed(2)}m · Z {walkPoseReadout.z.toFixed(2)}m ·{' '}
+                {walkPoseReadout.yawDeg}°
+              </span>
+              <span className="opacity-70">{pointerLocked ? 'Locked (Esc)' : 'Click to Look'}</span>
+            </div>
+            <div
+              role="group"
+              aria-label="Walkthrough movement and look stepper"
+              className="grid grid-cols-3 gap-1"
+            >
+              <button
+                type="button"
+                aria-label="Turn walkthrough camera left"
+                data-testid="walk-turn-left"
+                onClick={() => handleWalkStep('turnLeft')}
+                className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Step walkthrough forward"
+                data-testid="walk-step-forward"
+                onClick={() => handleWalkStep('forward')}
+                className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
+              >
+                <ArrowUp className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Turn walkthrough camera right"
+                data-testid="walk-turn-right"
+                onClick={() => handleWalkStep('turnRight')}
+                className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
+              >
+                <RotateCw className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Strafe walkthrough left"
+                data-testid="walk-step-left"
+                onClick={() => handleWalkStep('left')}
+                className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Step walkthrough backward"
+                data-testid="walk-step-back"
+                onClick={() => handleWalkStep('back')}
+                className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
+              >
+                <ArrowDown className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Strafe walkthrough right"
+                data-testid="walk-step-right"
+                onClick={() => handleWalkStep('right')}
+                className="min-w-[44px] min-h-[44px] rounded-xl glass-pill flex items-center justify-center cursor-pointer vd-focus-ring"
+              >
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="pointer-events-auto p-2 rounded-2xl glass-card flex flex-wrap items-center gap-1 max-w-xs">
+            {rooms.slice(0, 6).map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                data-testid={`walk-jump-${r.id}`}
+                onClick={() => handleJumpToRoom(r.id)}
+                className="px-2.5 min-h-[36px] rounded-lg glass-pill text-[10px] font-semibold cursor-pointer vd-focus-ring"
+              >
+                {r.name}
+              </button>
+            ))}
+            <button
+              type="button"
+              data-testid="walk-exit-btn"
+              aria-label="Exit walkthrough mode"
+              onClick={() => onWalkthroughChange?.(false)}
+              className="px-2.5 min-h-[36px] rounded-lg bg-red-500/80 text-white text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer vd-focus-ring"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Exit</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -98,8 +98,11 @@ export const ExteriorControls: React.FC<ExteriorControlsProps> = ({
     const hasCols = Boolean(
       renderConfig?.paintColors && Object.keys(renderConfig.paintColors).length > 0
     );
+    const hasInterior = Boolean(
+      renderConfig?.interior && Object.keys(renderConfig.interior).length > 0
+    );
 
-    if (!hasMats && !hasCols && !cleanTime && !cleanExt) {
+    if (!hasMats && !hasCols && !cleanTime && !cleanExt && !hasInterior) {
       onUpdateRenderConfig(undefined, historyOptions);
       return;
     }
@@ -110,6 +113,7 @@ export const ExteriorControls: React.FC<ExteriorControlsProps> = ({
         ...(hasCols ? { paintColors: renderConfig!.paintColors } : {}),
         ...(cleanTime ? { time: cleanTime } : {}),
         ...(cleanExt ? { exterior: cleanExt } : {}),
+        ...(hasInterior ? { interior: renderConfig!.interior } : {}),
       },
       historyOptions
     );

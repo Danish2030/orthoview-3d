@@ -30,6 +30,9 @@ const MaterialPicker = lazy(() =>
 const ExteriorControls = lazy(() =>
   import('../render/ExteriorControls').then((m) => ({ default: m.ExteriorControls }))
 );
+const InteriorControls = lazy(() =>
+  import('../render/InteriorControls').then((m) => ({ default: m.InteriorControls }))
+);
 
 interface FloorPlanStudioProps {
   project: ProProjectState;
@@ -123,9 +126,14 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
   const accentHex = getResolvedAccent(accentId, isDark).hex;
   const [activeFloorIdx, setActiveFloorIdx] = useState<number>(0);
   const [selectedRoomId, setSelectedRoomId] = useState<string>(project.rooms[0]?.id || '');
-  const [inspectorSection, setInspectorSection] = useState<'rooms' | 'materials' | 'exterior'>(
-    'rooms'
-  );
+  const [inspectorSection, setInspectorSection] = useState<
+    'rooms' | 'materials' | 'exterior' | 'interior'
+  >('rooms');
+  const [walkthroughActive, setWalkthroughActive] = useState(false);
+  const [walkthroughRoomReq, setWalkthroughRoomReq] = useState<{
+    roomId?: string;
+    nonce: number;
+  } | null>(null);
   const [cameraPresetReq, setCameraPresetReq] = useState<{
     preset: ExteriorCameraPreset;
     nonce: number;
@@ -804,6 +812,9 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
                 window.matchMedia('(prefers-reduced-motion: reduce)').matches)
             }
             cameraPresetRequest={cameraPresetReq}
+            walkthroughActive={walkthroughActive}
+            walkthroughRoomRequest={walkthroughRoomReq}
+            onWalkthroughChange={setWalkthroughActive}
             onWebGLFallback={setWebglFallbackReason}
             onTextureFallback={(ev: TextureFallbackEvent) => {
               onToast?.({
@@ -824,7 +835,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
       <div
         role="tablist"
         aria-label="Floor Plan Inspector Sections"
-        className="grid grid-cols-3 gap-1 p-1 rounded-xl glass-pill text-[11px] font-semibold"
+        className="grid grid-cols-4 gap-1 p-1 rounded-xl glass-pill text-[10px] sm:text-[11px] font-semibold"
       >
         <button
           type="button"
@@ -862,6 +873,18 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
         >
           Exterior
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={inspectorSection === 'interior'}
+          data-testid="inspector-tab-interior"
+          onClick={() => setInspectorSection('interior')}
+          className={`py-1.5 rounded-lg transition-colors cursor-pointer vd-focus-ring ${
+            inspectorSection === 'interior' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+          }`}
+        >
+          Interior
+        </button>
       </div>
 
       {inspectorSection === 'materials' ? (
@@ -896,9 +919,38 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
               onUpdateProject(nextProj, historyOpts);
             }}
             onSwitchToRealistic={() => onUpdateSettings({ renderMode: 'realistic' })}
-            onSelectCameraPreset={(preset) =>
-              setCameraPresetReq((prev) => ({ preset, nonce: (prev?.nonce ?? 0) + 1 }))
-            }
+            onSelectCameraPreset={(preset) => {
+              setWalkthroughActive(false);
+              setCameraPresetReq((prev) => ({ preset, nonce: (prev?.nonce ?? 0) + 1 }));
+            }}
+          />
+        </Suspense>
+      ) : inspectorSection === 'interior' ? (
+        <Suspense fallback={<StudioSkeleton label="Loading Interior & Walkthrough Controls..." />}>
+          <InteriorControls
+            rooms={activeRooms}
+            renderConfig={project.render}
+            renderMode={webglFallbackReason ? 'technical' : settings.renderMode}
+            walkthroughActive={walkthroughActive}
+            onToggleWalkthrough={(active, roomId) => {
+              if (active && settings.renderMode !== 'realistic') {
+                onUpdateSettings({ renderMode: 'realistic' });
+              }
+              setWalkthroughActive(active);
+              if (active) {
+                setWalkthroughRoomReq((prev) => ({ roomId, nonce: (prev?.nonce ?? 0) + 1 }));
+              }
+            }}
+            onUpdateRenderConfig={(nextRender, historyOpts) => {
+              const nextProj: ProProjectState = { ...project };
+              if (nextRender) {
+                nextProj.render = nextRender;
+              } else {
+                delete nextProj.render;
+              }
+              onUpdateProject(nextProj, historyOpts);
+            }}
+            onSwitchToRealistic={() => onUpdateSettings({ renderMode: 'realistic' })}
           />
         </Suspense>
       ) : (
