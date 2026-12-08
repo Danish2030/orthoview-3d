@@ -1,12 +1,12 @@
 # VectorDesk — Live Progress Log
 
-**Last Updated:** 2026-12-08  
-**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 7 Active (Stacked off Stage 6 / PR #18 Green)**  
-**Current Branch Status:** `main` at `536bf6b` (PRs #12–#17 merged); `phase-cd-stage-6` (`568bddb`, PR #18 open & all CI checks green); **`phase-cd-stage-7`** stacked off `phase-cd-stage-6` — _note: final rollup PR must be retargeted to `main` after PR #18 merges_.
+**Last Updated:** 2026-12-09  
+**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 7 Complete (`phase-cd-stage-7`), Advancing to Stage 8**  
+**Current Branch Status:** `main` at `536bf6b` (PRs #12–#17 merged); `phase-cd-stage-6` (`568bddb`, PR #18 open & all CI checks green); **`phase-cd-stage-7`** stacked off `phase-cd-stage-6` — _note: final Stage 7–13 rollup PR must be retargeted to `main` after PR #18 merges_.
 
 ---
 
-## Program Progress (`phase-cd-stage-6`)
+## Program Progress (`phase-cd-stage-7`)
 
 - **Stage 0 — Plan, ADR, Measurements & Risk Register (COMPLETE — `6766d31`):**
   - Captured `66` baseline PNGs across `390×844`, `768×1024`, and `1440×900` on `main@59f304c`; measured baseline bundles and WebGL proxy metrics; aligned all v1.1 Amendments (`A1`–`A17`) & Findings (`S-1`–`S-7`).
@@ -37,6 +37,13 @@
   - **Capped Shadowless Interior Lighting (`S6-03`, `A9`):** Enforced `<= 4` shadowless warm `PointLight`s per view plus emissive ceiling luminaires capped `<= 0.85` (below HDR bloom threshold) paired with High-tier `SafeGTAOPass`.
   - **First-Person Walkthrough (`S6-04`, `A5`):** Added `src/render/controls/walkthrough.ts` (`1.6 m` eye height, `0.24 m` capsule vs canonical `buildWall3DSegments` wall/sill colliders with clear doorway passage, `WASD`/Arrows + pointer lock with `Esc` exit, touch drag-look, accessible `>= 44 px` keyboard/touch stepper HUD, and instant steps under `prefers-reduced-motion`).
   - **UI, Additive Schema & Bundle Budget (`S6-05`, `A10`):** Added lazy `src/components/render/InteriorControls.tsx` (`3.15 kB` gz) and additive `render.interior` (`__vdSchema = 1`, legacy fixtures intact). Core Landing measured **`93,365 B` gz** (`8.19 kB` headroom under `101.55 kB`; `34` Vitest suites / `153` tests passing).
+- **Stage 7 — Structural, MEP, Site & Rendered Elevations/Sections (`S7-01`..`S7-05`, `A5`, `A10`, `A12`) (COMPLETE on `phase-cd-stage-7`):**
+  - **Staircase 3D (`S7-01`):** Migrated `Staircase3DCanvas` to `ManagedViewport3D` (`RenderHost` + `MM_TO_M`); added selectable `stone`/`tile`/`timber` treads, anti-slip nosings, continuous landing handrails across all 3 stair types, `<= 100 mm` balusters, `steel` vs plumb-edged sheared `glass` panels, additive persisted `render.staircase`, and Undo/Redo.
+  - **Column Grid 3D (`S7-02`):** Added pure `computeColumnRebarLayout` (`40 mm` clear cover, exact `mainBarsCount` & stirrup spacing matching `ColumnGridStudio`) and `columnGridScene.ts` featuring Solid RCC vs X-Ray Concrete (`depthWrite: false`, `renderOrder` separation revealing `Fe500` bars & stirrups).
+  - **MEP 3D & Declutter (`S7-03`):** Added `mepScene.ts` (`TubeGeometry` electrical conduits, 1:60 sloped plumbing drains + `IC-1`, HVAC ducts inside `depthWrite: false` translucent walls) and `declutterMepLabels` collision-free SVG placement (`MepOverlayStudio` `2D Schematic | 3D Runs`).
+  - **Site Plan 2D Room Parity & 3D Setback Envelope (`S7-04`):** Replaced generic Site 2D rect with plotted room polygons/walls from `computeBuildingMetrics(project)` (`SitePlanFarStudio`, flagging setback overflows) and added lazy `Site3DCanvas` / `siteVolumeScene.ts` with translucent `depthWrite: false` buildable volume, abutting road, gate, real multi-storey mass, and sun shadows.
+  - **Ortho Elevations & Stencil-Capped Sections (`S7-05`):** Added `elevationSectionRender.ts` & lazy `ElevationSection3DCanvas.tsx` (`THREE.OrthographicCamera` framed 1:1 with `computeBuildingMetrics`, `{ stencil: true }`, `localClippingEnabled = true`, two-pass stencil wrap ops + world-space 0.5 m diagonal hatch cap plane), keeping 2D CAD SVG default.
+  - **Verification (`phase-cd-stage-7`):** `npm run verify:all -- --skip-legacy-build` -> `9 PASS | 0 FAIL | 2 SKIPPED`; `35` Vitest files / `159` tests; `0` Axe violations across `88 + 40` Stage 6/7 states; Core Landing `93,543 B` gz (`8.01 kB` under `101.55 kB`); `0` idle renders post-settle (`VITE_E2E=1`); full visual review in `docs/pr/STAGE-07.md`.
 
 ---
 
@@ -50,4 +57,4 @@
 
 ## Exact Next Step (`A1`)
 
-- Implement & verify Stage 7 (`phase-cd-stage-7` stacked off `phase-cd-stage-6 @ 568bddb`); final Stage 7..13 rollup PR must be retargeted to `main` after PR #18 merges.
+- Re-read `docs/AAA-NERD-MASTER-PROMPT.md`, `docs/AAA-PROGRAM-AMENDMENTS.md`, `docs/RISK-REGISTER.md`, and `docs/BACKLOG.md`, branch `phase-cd-stage-8` off `phase-cd-stage-7`, and begin **Stage 8 — Academic B.Tech Solids & Construction Engine**.

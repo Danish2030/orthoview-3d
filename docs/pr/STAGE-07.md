@@ -56,3 +56,21 @@
 | **S7-04**        | Site 3D translucent setback volume + sun shadows + 2D SVG plotted real rooms matching `proMetrics.ts`                     | Unit + E2E (`stage7-pro-modules`)   |
 | **S7-05**        | Rendered ortho elevations match 2D line bounds 1:1 + stencil-capped hatched sections (`localClippingEnabled` + world UVs) | Unit + E2E (`stage7-pro-modules`)   |
 | **Budgets/A11y** | Core Landing `<= 101.55 kB` gz, `0` GPU leaks (`ResourceTracker`), `0` Axe serious/critical violations, `__vdSchema = 1`  | Vite build + `verify:all`           |
+
+---
+
+### D. Stage 7 Measured Implementation & Verification Results
+
+- **Verification Suite (`npm run verify:all -- --skip-legacy-build`):** **`9 PASS | 0 FAIL | 2 SKIPPED`** (`legacy-capture` skipped; optional Python `ezdxf` audit skipped — validated via Node `dxf-parser`).
+- **Unit & Integration (`vitest run --coverage`):** **`35` files / `159` tests passed** (`85.53%` Stmts / `79.24%` Branch / `88.15%` Funcs), including `src/__tests__/stage7Pro3D.test.ts` (`6` tests covering `<= 100 mm` baluster spacing, rebar cover/count/stirrup parity, MEP declutter & `depthWrite: false` ordering, Site 2D/3D envelope parity, Ortho camera framing, stencil-capped `Section A-A` hatch, and `0`-leak `ResourceTracker` disposal).
+- **Playwright E2E (`parallel` + `@webgl` max `<= 2` workers):**
+  - `parallel`: **`16` passed** (`0` console/page/CSP errors).
+  - `webgl`: **`20` passed, `1` skipped** (`render-foundation.spec.ts:172` skipped without `VITE_E2E`), incl. `tests/e2e/stage7-pro-modules.spec.ts` (`5` E2E specs) & Stage 7 Axe states.
+  - `accessibility-scan`: **`88` base states + `20` Stage 6 + `20` Stage 7 states (`blueprint` & `paper`, `390×844` & `1280×800`) = `0` serious/critical violations** (`tests/a11y-baseline.json` stays `0`).
+- **Bundle Telemetry (`dist/`):**
+  - Landing Core gzip (`HTML + index.js + vendor-react + index.css`): **`93,543 B`** (`+1.33%` vs Stage 0 `92,319 B`; **`8.01 kB`** under `101.55 kB` ceiling); with `vendor-icons`: **`105,367 B`** (`<= 112.7 kB`).
+  - Self-hosted `.woff2` initial transfer: **`48,256 B`** (`<= 60 kB`); lazy `render-core`: **`81,463 B` gz** (`193,863 B` raw); `render-pack`: **`7,056 B` gz + `0 B` external assets**; lazy Stage 7 canvases: `1.26 kB` (`Site3DCanvas`), `1.32 kB` (`Mep3DCanvas`), `2.68 kB` (`siteVolumeScene`), `3.49 kB` (`ColumnGrid3DCanvas`), `3.89 kB` (`Staircase3DCanvas`), `5.81 kB` (`ElevationSection3DCanvas`).
+- **`VITE_E2E=1` Probe & Visual Inspection (`44` official pack PNGs + `7` Stage 7 3D PNGs):**
+  - All 6 Stage 7 3D views (`staircase-3d`, `column-grid-3d`, `mep-3d`, `site-3d`, `elevation-section-3d` Front & Section) recorded **`0` idle renders post-settle**.
+  - Visual screenshot inspection caught and fixed two real rendering bugs before sign-off: (1) `computeElevationProjectionFrame` `top/bottom` double-offset on `OrthographicCamera` corrected to `±halfH` centered on `camera.position.y`, centering plinth and subterranean footings cleanly; (2) `staircaseScene.ts` glass balustrade panels converted from tilted `BoxGeometry` to plumb-edged sheared prisms so corners stay flush inside stanchions.
+- **Branch / PR Note (`A1`):** Stacked on `phase-cd-stage-6` (`568bddb`); final Stage 7–13 rollup PR must be retargeted to `main` after PR #18 merges. Compare link: `https://github.com/Danish2030/orthoview-3d/compare/phase-cd-stage-6...phase-cd-stage-7`.
