@@ -305,7 +305,7 @@ export async function captureTiledStill(
 
   // Reusable tile composer (no screen-space GTAO/SMAA -> zero boundary seams per A14)
   const firstTile = plan.tiles[0];
-  let rt = new THREE.WebGLRenderTarget(firstTile.drawWidth, firstTile.drawHeight, {
+  const rt = new THREE.WebGLRenderTarget(firstTile.drawWidth, firstTile.drawHeight, {
     format: THREE.RGBAFormat,
     type: THREE.UnsignedByteType,
     minFilter: THREE.LinearFilter,
@@ -330,17 +330,7 @@ export async function captureTiledStill(
       }
       const tile = plan.tiles[i];
 
-      if (rt.width !== tile.drawWidth || rt.height !== tile.drawHeight) {
-        rt.dispose();
-        composer.dispose();
-        rt = new THREE.WebGLRenderTarget(tile.drawWidth, tile.drawHeight, {
-          format: THREE.RGBAFormat,
-          type: THREE.UnsignedByteType,
-          minFilter: THREE.LinearFilter,
-          magFilter: THREE.LinearFilter,
-        });
-      }
-
+      // EffectComposer.setSize resizes both internal render targets safely without recreating/leaking targets
       composer.setPixelRatio(1);
       composer.setSize(tile.drawWidth, tile.drawHeight);
 
