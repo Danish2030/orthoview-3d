@@ -12,7 +12,19 @@ export default defineConfig({
   },
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
+  workers: process.env.CI ? 4 : undefined,
   reporter: [['list']],
+  projects: [
+    {
+      name: 'parallel',
+      grepInvert: /@webgl/,
+    },
+    {
+      name: 'webgl',
+      grep: /@webgl/,
+      workers: 2,
+    },
+  ],
   use: {
     baseURL: 'http://127.0.0.1:4173/orthoview-3d/',
     ...(useLocalEdge ? { channel: 'msedge' } : {}),
