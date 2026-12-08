@@ -1,12 +1,17 @@
-import React, { useId, useState, useMemo } from 'react';
+import React, { useId, useState, useMemo, lazy, Suspense } from 'react';
 import { Grid, Layers, CheckCircle2, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { CadLayerId, ColumnItem, ProProjectState, buildColumnGridFromRooms } from '../../types/pro';
 import { ThemeMode } from '../../types';
-import { AccentId } from '../../utils/accentTheme';
+import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { formatLength } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
 import { DEFAULT_WORKSPACE_SETTINGS, WorkspaceSettings } from '../../utils/workspaceSettings';
 import { ProCursorCoordMm, ProWorkspaceShell, getSvgCursorCoordMm } from './ProWorkspaceShell';
+import { StudioSkeleton } from '../StudioSkeleton';
+
+const ColumnGrid3DCanvas = lazy(() =>
+  import('./ColumnGrid3DCanvas').then((m) => ({ default: m.ColumnGrid3DCanvas }))
+);
 
 interface ColumnGridStudioProps {
   project: ProProjectState;
@@ -23,6 +28,7 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
   project,
   onUpdateProject,
   theme,
+  accentId,
   activeLayers,
   onToggleLayer,
   settings = DEFAULT_WORKSPACE_SETTINGS,
@@ -31,11 +37,13 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
   const isDark = theme === 'blueprint';
   const grid = project.columnGrid;
   const [selectedColId, setSelectedColId] = useState<string>(grid.columns[0]?.id || '');
-  const [detailMode, setDetailMode] = useState<'grid' | 'section' | 'split'>('split');
+  const [detailMode, setDetailMode] = useState<'grid' | 'section' | 'split' | '3d'>('split');
   const [zoom, setZoom] = useState<number>(1);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [cursorCoord, setCursorCoord] = useState<ProCursorCoordMm | null>(null);
+  const [webglFallbackReason, setWebglFallbackReason] = useState<string | null>(null);
   const fid = useId();
+  const accentHex = getResolvedAccent(accentId, isDark).hex;
 
   const selectedCol = useMemo(
     () => grid.columns.find((c) => c.id === selectedColId) || grid.columns[0],
@@ -221,6 +229,16 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
         >
           RCC Section
         </button>
+        <button
+          type="button"
+          data-testid="column-view-3d"
+          onClick={() => setDetailMode('3d')}
+          className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            detailMode === '3d' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+          }`}
+        >
+          3D RCC
+        </button>
       </div>
 
       <button
@@ -246,6 +264,25 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
 
   const stageViewport = (
     <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+      {detailMode === '3d' && (
+        <div className="w-full h-full min-h-0">
+          <Suspense fallback={<StudioSkeleton label="Loading 3D RCC & Rebar Grid..." />}>
+            <ColumnGrid3DCanvas
+              grid={grid}
+              plinthSegments={plinthSegments}
+              colHeightM={colHeightM}
+              selectedColId={selectedCol?.id || selectedColId}
+              totalXSpanMm={totalXSpan}
+              totalYSpanMm={totalYSpan}
+              isDark={isDark}
+              accentHex={accentHex}
+              mode={webglFallbackReason ? 'technical' : settings.renderMode}
+              qualityPref={settings.renderQuality}
+              onWebGLFallback={setWebglFallbackReason}
+            />
+          </Suspense>
+        </div>
+      )}
       {/* Grid Layout View */}
       {(detailMode === 'grid' || detailMode === 'split') && (
         <div
@@ -995,6 +1032,7 @@ export const ColumnGridStudio: React.FC<ColumnGridStudioProps> = ({
       inspectorContent={inspectorContent}
       isInspectorOpenMobile={isInspectorOpen}
       onSetInspectorOpenMobile={setIsInspectorOpen}
+      webglFallbackReason={webglFallbackReason}
       statusExtra={<span>{grid.columns.length} columns</span>}
     >
       {stageViewport}

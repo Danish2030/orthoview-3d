@@ -111,6 +111,14 @@ export interface ProInteriorConfig {
   furniture?: FurniturePlacement[];
 }
 
+export type StairTreadMaterial = 'stone' | 'tile' | 'timber';
+export type StairRailingStyle = 'steel' | 'glass';
+
+export interface ProStaircaseRenderConfig {
+  treadMaterial?: StairTreadMaterial;
+  railingStyle?: StairRailingStyle;
+}
+
 export const SURFACE_IDS = [
   'exterior-wall',
   'interior-wall',
@@ -402,6 +410,8 @@ export interface ProRenderConfig {
   exterior?: ProExteriorConfig;
   /** Optional Stage 6 room finishes, furniture placements & interior lighting settings. */
   interior?: ProInteriorConfig;
+  /** Optional Stage 7 staircase tread & balustrade material settings. */
+  staircase?: ProStaircaseRenderConfig;
 }
 
 export interface ProProjectState {
@@ -1315,7 +1325,33 @@ function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefine
     }
   }
 
-  if (!cleanMaterials && !cleanPaintColors && !cleanTime && !cleanExterior && !cleanInterior) {
+  let cleanStaircase: ProStaircaseRenderConfig | undefined;
+  if (rec.staircase && typeof rec.staircase === 'object' && !Array.isArray(rec.staircase)) {
+    const rawSt = rec.staircase as Record<string, unknown>;
+    const stOut: ProStaircaseRenderConfig = {};
+    if (
+      rawSt.treadMaterial === 'stone' ||
+      rawSt.treadMaterial === 'tile' ||
+      rawSt.treadMaterial === 'timber'
+    ) {
+      stOut.treadMaterial = rawSt.treadMaterial;
+    }
+    if (rawSt.railingStyle === 'steel' || rawSt.railingStyle === 'glass') {
+      stOut.railingStyle = rawSt.railingStyle;
+    }
+    if (Object.keys(stOut).length > 0) {
+      cleanStaircase = stOut;
+    }
+  }
+
+  if (
+    !cleanMaterials &&
+    !cleanPaintColors &&
+    !cleanTime &&
+    !cleanExterior &&
+    !cleanInterior &&
+    !cleanStaircase
+  ) {
     return undefined;
   }
   return {
@@ -1324,6 +1360,7 @@ function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefine
     ...(cleanTime ? { time: cleanTime } : {}),
     ...(cleanExterior ? { exterior: cleanExterior } : {}),
     ...(cleanInterior ? { interior: cleanInterior } : {}),
+    ...(cleanStaircase ? { staircase: cleanStaircase } : {}),
   };
 }
 
