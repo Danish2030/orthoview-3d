@@ -1,8 +1,8 @@
 # VectorDesk — Live Progress Log
 
 **Last Updated:** 2026-12-08  
-**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 6 Complete (PR #18 Ready)**  
-**Current Branch Status:** `main` at `536bf6b` (Stages 1–5 merged via PRs #12–#17 and live-verified on Vercel + GitHub Pages); **`phase-cd-stage-6`** implements Stage 6 Interior Realism & Walkthrough.
+**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 7 Active (Stacked off Stage 6 / PR #18 Green)**  
+**Current Branch Status:** `main` at `536bf6b` (PRs #12–#17 merged); `phase-cd-stage-6` (`568bddb`, PR #18 open & all CI checks green); **`phase-cd-stage-7`** stacked off `phase-cd-stage-6` — _note: final rollup PR must be retargeted to `main` after PR #18 merges_.
 
 ---
 
@@ -50,4 +50,4 @@
 
 ## Exact Next Step (`A1`)
 
-- Merge PR #18 (`phase-cd-stage-6` -> `main`) after CI passes, deploy to Vercel & GitHub Pages, and begin **Stage 7 (Structural, MEP, Site & Rendered Elevations/Sections)**.
+- Implement & verify Stage 7 (`phase-cd-stage-7` stacked off `phase-cd-stage-6 @ 568bddb`); final Stage 7..13 rollup PR must be retargeted to `main` after PR #18 merges.
