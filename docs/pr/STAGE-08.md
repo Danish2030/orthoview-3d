@@ -53,3 +53,31 @@
 | **S8-04**      | Data-driven `ConstructionStep` engine covering Lines, Planometric & Solids + keyboard-only solve    | Unit + E2E (`stage8-academic.spec.ts`) |
 | **S8-05**      | Parser `32+` tests + editable `"What I Understood"` + Timed Mock Test / badges / JSON import-export | `src/__tests__/questionParser.test.ts` |
 | **S8-06/A11y** | Unchanged exam DXF/SVG goldens, `0` Core Landing delta (`<= 101.55 kB` gz), `0` Axe serious nodes   | `verify:all -- --skip-legacy-build`    |
+
+---
+
+## Final Verification & Telemetry Results (`phase-cd-stage-8`)
+
+### D. Automated Verification Summary (`npm run verify:all -- --skip-legacy-build`)
+
+> Run after final edit (`Viewport3D.tsx`): **`9 PASS | 0 FAIL | 2 SKIPPED`** (`exit code 0`).
+
+| Check                  | Status      | Measured Output / Details                                                                                              |
+| ---------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `format-check`         | **PASS**    | `4.0s` — All matched TS/TSX/CSS/MJS files Prettier-clean                                                               |
+| `lint`                 | **PASS**    | `9.5s` — ESLint (`jsx-a11y` `'error'`) `0` errors                                                                      |
+| `typecheck`            | **PASS**    | `5.3s` — Strict `tsc --noEmit` `0` errors                                                                              |
+| `test-coverage`        | **PASS**    | `46.2s` — **`36` files / `166` tests passed** (`86.69%` Stmts, `80.06%` Branch, `87.03%` Funcs); Goldens bit-exact     |
+| `build`                | **PASS**    | `9.9s` — `1,730` modules in `3.01s`; Core Landing `93,690 B` gz (`+1.49%` vs Stage 0, `7.86 kB` under `101.55 kB`)     |
+| `test-e2e`             | **PASS**    | `4m 45.5s` — `parallel: 16 passed (2.2m)` \| `webgl (max 2 workers): 26 passed, 1 conditional skip (2.5m)`             |
+| `legacy-capture`       | **SKIPPED** | `--skip-legacy-build` (reused committed `tests/fixtures/legacy/*.json`)                                                |
+| `legacy-migration`     | **PASS**    | `46.2s` — `6` unit + `5` E2E (`03aa5a2`, `v4.1.4`, `v4.1.5`)                                                           |
+| `accessibility-scan`   | **PASS**    | `3m 53.7s` — `0` serious/critical violations across **`88 + 20 (Stage 6) + 20 (Stage 7) + 12 (Stage 8) = 140` states** |
+| `export-validation`    | **PASS**    | `20.1s` — `3` E2E (`dxf-parser`, `csv-parse`, `DOMParser`, Print popup)                                                |
+| `optional-ezdxf-audit` | **SKIPPED** | Python `ezdxf` not installed locally (`A6` honest skip)                                                                |
+
+### E. Measured Budgets & Stage 8 Probe / Visual Review (`VITE_E2E=1`)
+
+- **Core Landing Bundle (`dist/`):** `index.html` (`779 B` gz) + `index.js` (`34,554 B` gz) + `vendor-react` (`43,127 B` gz) + `index.css` (`15,230 B` gz) = **`93,690 B` gz** (`7.86 kB` below `101.55 kB` ceiling); `.woff2` first-load **`48,256 B`** (`<= 60 kB`); lazy `AcademicStudioView` (`7.57 kB` gz), `academicSolidRig` (`6.93 kB` gz), `Planometric3DCanvas` (`2.67 kB` gz), `LineSolverStudio` (`4.20 kB` gz), `QuizModal` (`9.37 kB` gz), `QuestionSolverModal` (`3.94 kB` gz).
+- **WebGL & Runtime Probes:** `planometric-3d` idle renders post-settle **`0`** (`2 -> 2` over `1.05 s`, `High` tier `Realistic` mode); `SharedAcademicRenderer` `<= 1` shared context check in `render-foundation.spec.ts` passed; `0` browser console/page/CSP errors across `44` `screenshot-pack.mjs` PNGs and `8` Stage 8 probe PNGs.
+- **Visual Inspection Findings Logged (`docs/KNOWN-ISSUES.md`):** Verified Full 3D Y-axis stencil hatched section cap, Brushed Metal / Acrylic finishes, 3D textured Planometric diorama + cyclorama Presentation mode, Construction Engine Player, Editable `"What I Understood"`, and Timed Mock badges via `read_file`; logged minor default label proximities in `KI-02` (`LineSolverStudio` Q1) and `KI-03` (`OrthographicSheet`, scheduled for Stage 10).

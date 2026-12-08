@@ -11,6 +11,13 @@ import {
 import { SOLID_PRESETS } from '../data/solidPresets';
 import { Q1_DEFAULT_LINE, Q2_DEFAULT_PLANOMETRIC } from './examBank';
 
+export interface ParsedUnderstandingField {
+  key: string;
+  label: string;
+  value: string;
+  source: 'extracted' | 'default' | 'inferred';
+}
+
 export interface ParsedQuestionResult {
   targetModule: StudioModule;
   solidType: SolidType;
@@ -22,18 +29,66 @@ export interface ParsedQuestionResult {
   planometricParams?: PlanometricParams;
   confidence: 'high' | 'medium' | 'low';
   notes: string[];
+  understood: ParsedUnderstandingField[];
+  missingFields: string[];
+  unsupportedConditions: string[];
 }
 
 export interface ParsedLineQuestion {
   params: LineProblemParams;
   notes: string[];
   confidence: 'high' | 'medium' | 'low';
+  understood: ParsedUnderstandingField[];
+  missingFields: string[];
+  unsupportedConditions: string[];
 }
 
 export interface ParsedPlanometricQuestion {
   params: PlanometricParams;
   notes: string[];
   confidence: 'high' | 'medium' | 'low';
+  understood: ParsedUnderstandingField[];
+  missingFields: string[];
+  unsupportedConditions: string[];
+}
+
+function detectUnsupportedConditions(text: string): string[] {
+  const warnings: string[] = [];
+  if (!text.trim()) {
+    return warnings;
+  }
+  if (/development\s+of\s+(?:lateral\s+)?surface|lateral\s+surface|unfolded\s+pattern/.test(text)) {
+    warnings.push(
+      'Surface development / unfolded patterns are unsupported — shows base orthographic/section solid only.'
+    );
+  }
+  if (/interpenetration|intersection\s+of\s+solids|curve\s+of\s+intersection/.test(text)) {
+    warnings.push(
+      'Solid-to-solid interpenetration curves are unsupported — showing primary solid approximation.'
+    );
+  }
+  if (/auxiliary\s+(?:plane|view|inclined|vertical)|a\.v\.p|a\.i\.p/.test(text)) {
+    warnings.push(
+      'Auxiliary inclined planes (AVP / AIP) are unsupported as separate views — adjust Rotate X / Rotate Y angles manually.'
+    );
+  }
+  if (
+    /(?:section\s*plane|cutting\s*plane|true\s*shape\s*of\s*section|sectional\s+view)/.test(text)
+  ) {
+    warnings.push(
+      'Auto-extracted cutting planes from text are unsupported — enable Stencil Section in the 3D Viewport to slice & inspect true shapes.'
+    );
+  }
+  if (
+    /(?:sphere|hemisphere|tetrahedron|octahedron|pentagonal\s+prism|triangular\s+pyramid)/.test(
+      text
+    )
+  ) {
+    warnings.push(
+      'Prompt names a specialized solid (e.g., sphere / tetrahedron / pentagonal prism) not in the preset library — verify approximated solid before solving.'
+    );
+  }
+  return warnings;
 }
 
 const clampDim = (val: number): number => Math.max(15, Math.min(150, Math.round(val)));
@@ -58,7 +113,7 @@ const SOLID_KEYWORDS: { type: SolidType; keywords: string[] }[] = [
   },
   {
     type: 'cylinder-hole',
-    keywords: ['hollow cylinder', 'cylinder', 'bushing', 'pipe', 'tube', 'bore'],
+    keywords: ['hollow cylinder', 'cylinder', 'cylinders', 'bushing', 'pipe', 'tube', 'bore'],
   },
   { type: 'v-block', keywords: ['v-block', 'v block', 'vee block', 'v-groove', 'v groove'] },
   {
@@ -88,6 +143,8 @@ function extractNumber(text: string, patterns: RegExp[]): number | null {
 export function parseLineQuestion(rawQuestion: string): ParsedLineQuestion {
   const text = rawQuestion.trim().toLowerCase();
   const notes: string[] = [];
+  const missingFields: string[] = [];
+  const unsupportedConditions = detectUnsupportedConditions(text);
   let matches = 0;
 
   // 1. True Length
@@ -100,6 +157,9 @@ export function parseLineQuestion(rawQuestion: string): ParsedLineQuestion {
   if (tlMatch !== null) {
     matches++;
     notes.push(`True Length (TL) = ${trueLength} mm`);
+  } else {
+    missingFields.push('True Length (mm)');
+    notes.push(`True Length not specified — defaulted to ${trueLength} mm`);
   }
 
   // 2. End A distances from HP and VP
@@ -148,6 +208,8 @@ export function parseLineQuestion(rawQuestion: string): ParsedLineQuestion {
 
   const finalHP = Math.max(0, Math.min(50, Math.round(distHP ?? 15)));
   const finalVP = Math.max(0, Math.min(50, Math.round(distVP ?? 30)));
+  if (distHP === null) missingFields.push('End A distance from HP (mm)');
+  if (distVP === null) missingFields.push('End A distance from VP (mm)');
   notes.push(`End A: ${finalHP} mm above HP, ${finalVP} mm in front of VP`);
 
   // 3. True inclinations theta (HP) and phi (VP)
@@ -178,10 +240,50 @@ export function parseLineQuestion(rawQuestion: string): ParsedLineQuestion {
 
   const finalTheta = Math.max(0, Math.min(80, Math.round(thetaHP ?? 30)));
   const finalPhi = Math.max(0, Math.min(80, Math.round(phiVP ?? 45)));
+  if (thetaHP === null) missingFields.push('Inclination θ to HP (°)');
+  if (phiVP === null) missingFields.push('Inclination φ to VP (°)');
+  if (finalTheta + finalPhi > 90) {
+    unsupportedConditions.push(
+      `Invalid line inclinations: θ (${finalTheta}°) + φ (${finalPhi}°) exceeds 90° (impossible in 3D space).`
+    );
+  }
   notes.push(`Inclinations: θ = ${finalTheta}° to HP, φ = ${finalPhi}° to VP`);
 
   const confidence: 'high' | 'medium' | 'low' =
     matches >= 3 ? 'high' : matches >= 1 ? 'medium' : 'low';
+
+  const understood: ParsedUnderstandingField[] = [
+    {
+      key: 'trueLength',
+      label: 'True Length (TL)',
+      value: `${trueLength} mm`,
+      source: tlMatch !== null ? 'extracted' : 'default',
+    },
+    {
+      key: 'distHP',
+      label: 'End A above HP',
+      value: `${finalHP} mm`,
+      source: distHP !== null ? 'extracted' : 'default',
+    },
+    {
+      key: 'distVP',
+      label: 'End A in front of VP',
+      value: `${finalVP} mm`,
+      source: distVP !== null ? 'extracted' : 'default',
+    },
+    {
+      key: 'thetaHP',
+      label: 'Angle θ to HP',
+      value: `${finalTheta}°`,
+      source: thetaHP !== null ? 'extracted' : 'default',
+    },
+    {
+      key: 'phiVP',
+      label: 'Angle φ to VP',
+      value: `${finalPhi}°`,
+      source: phiVP !== null ? 'extracted' : 'default',
+    },
+  ];
 
   return {
     params: {
@@ -193,12 +295,17 @@ export function parseLineQuestion(rawQuestion: string): ParsedLineQuestion {
     },
     notes,
     confidence,
+    understood,
+    missingFields,
+    unsupportedConditions,
   };
 }
 
 export function parsePlanometricQuestion(rawQuestion: string): ParsedPlanometricQuestion {
   const text = rawQuestion.trim().toLowerCase();
   const notes: string[] = [];
+  const missingFields: string[] = [];
+  const unsupportedConditions = detectUnsupportedConditions(text);
 
   // 1. Extract Base Plate dimensions (e.g., "base 100x50", "100 x 50 mm", "base of 120 by 60")
   let baseX = 100;
@@ -220,6 +327,9 @@ export function parsePlanometricQuestion(rawQuestion: string): ParsedPlanometric
       baseY = Math.max(20, Math.min(120, Math.round(parseFloat(pair2D[2]))));
       baseMatched = true;
     }
+  }
+  if (!baseMatched) {
+    missingFields.push('Base Plate dimensions (baseX × baseY mm)');
   }
   notes.push(`Base Plate: ${baseX} × ${baseY} mm`);
 
@@ -276,15 +386,38 @@ export function parsePlanometricQuestion(rawQuestion: string): ParsedPlanometric
       params: Q2_DEFAULT_PLANOMETRIC,
       notes,
       confidence: 'high',
+      understood: [
+        { key: 'base', label: 'Base Plate', value: '100 × 50 mm', source: 'extracted' },
+        {
+          key: 'blocks',
+          label: '3 Blocks (dx/dy/dz)',
+          value: '25/25/25, 20/10/10, 30/20/20 mm',
+          source: 'extracted',
+        },
+      ],
+      missingFields,
+      unsupportedConditions,
     };
   }
 
   if (rawBlocks.length === 0) {
+    missingFields.push('Block X/Y/Z dimensions (e.g., 25/25/25)');
     notes.push('No explicit X/Y/Z blocks detected — loaded Q2 reference layout');
     return {
       params: { ...Q2_DEFAULT_PLANOMETRIC, baseX, baseY },
       notes,
       confidence: baseMatched ? 'medium' : 'low',
+      understood: [
+        {
+          key: 'base',
+          label: 'Base Plate',
+          value: `${baseX} × ${baseY} mm`,
+          source: baseMatched ? 'extracted' : 'default',
+        },
+        { key: 'blocks', label: '3D Blocks', value: '3 Q2 template blocks', source: 'default' },
+      ],
+      missingFields,
+      unsupportedConditions,
     };
   }
 
@@ -350,12 +483,46 @@ export function parsePlanometricQuestion(rawQuestion: string): ParsedPlanometric
     params: { baseX, baseY, blocks },
     notes,
     confidence: 'high',
+    understood: [
+      {
+        key: 'base',
+        label: 'Base Plate',
+        value: `${baseX} × ${baseY} mm`,
+        source: baseMatched ? 'extracted' : 'default',
+      },
+      {
+        key: 'blocks',
+        label: `${blocks.length} Block${blocks.length > 1 ? 's' : ''}`,
+        value: blocks.map((b) => `${b.dx}/${b.dy}/${b.dz}`).join(', '),
+        source: 'extracted',
+      },
+    ],
+    missingFields,
+    unsupportedConditions,
   };
 }
 
 export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionResult {
   const text = rawQuestion.trim().toLowerCase();
   const notes: string[] = [];
+  const unsupportedConditions = detectUnsupportedConditions(text);
+
+  if (!text) {
+    const preset = SOLID_PRESETS[0];
+    return {
+      targetModule: 'orthographic',
+      solidType: preset.id,
+      solidName: preset.name,
+      dimensions: { ...preset.defaultDimensions },
+      rotation: { x: 0, y: 0, z: 0 },
+      sideViewMode: 'left',
+      confidence: 'low',
+      notes: ['Question input is empty — loaded default preview parameters.'],
+      understood: [{ key: 'solid', label: 'Target Solid', value: preset.name, source: 'default' }],
+      missingFields: ['Question statement', 'Solid type', 'Dimensions (mm)'],
+      unsupportedConditions: [],
+    };
+  }
 
   // Route 1: Planometric Projection
   if (text.includes('planometric') || text.includes('planimetry') || text.includes('x/y/z')) {
@@ -374,6 +541,9 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
       planometricParams: plano.params,
       confidence: plano.confidence,
       notes: ['Routed to Planometric Builder (Module 1)', ...plano.notes],
+      understood: plano.understood,
+      missingFields: plano.missingFields,
+      unsupportedConditions: plano.unsupportedConditions,
     };
   }
 
@@ -404,6 +574,9 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
       lineParams: lp,
       confidence: lineParsed.confidence,
       notes: ['Routed to Straight Line & Traces Solver (Module 1)', ...lineParsed.notes],
+      understood: lineParsed.understood,
+      missingFields: lineParsed.missingFields,
+      unsupportedConditions: lineParsed.unsupportedConditions,
     };
   }
 
@@ -435,15 +608,19 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
   let width = preset.defaultDimensions.width;
   let height = preset.defaultDimensions.height;
 
+  const missingFields: string[] = [];
+
   if (bestScore > 0) {
     notes.push(`Matched solid: ${preset.name}`);
   } else {
+    missingFields.push('Solid type keyword (e.g., hex prism, cone, bracket)');
     notes.push(`No exact solid keyword found — defaulted to ${preset.name}`);
   }
   if (sideViewMode === 'right') {
     notes.push('Switched Side View projection to Right-Hand Side View (RHSV)');
   }
 
+  let hasExplicitDims = false;
   const tripleMatch = text.match(
     /(\d+(?:\.\d+)?)\s*(?:mm)?\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(?:mm)?\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(?:mm)?/
   );
@@ -451,11 +628,12 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
     length = clampDim(parseFloat(tripleMatch[1]));
     width = clampDim(parseFloat(tripleMatch[2]));
     height = clampDim(parseFloat(tripleMatch[3]));
+    hasExplicitDims = true;
     notes.push(`Detected L×W×H dimensions: ${length} × ${width} × ${height} mm`);
   } else {
     const extractedLength = extractNumber(text, [
-      /(?:length|len|l)\s*(?:=|of|is|:)?\s*(\d+(?:\.\d+)?)\s*(?:mm)?/,
-      /(\d+(?:\.\d+)?)\s*mm\s*(?:long|length)/,
+      /(?:length(?!\s+of\s+axis)|len|l)\s*(?:=|of|is|:)?\s*(\d+(?:\.\d+)?)\s*(?:mm)?/,
+      /(\d+(?:\.\d+)?)\s*mm\s*(?:long(?!\s+axis)|length)/,
     ]);
     const extractedWidth = extractNumber(text, [
       /(?:width|breadth|depth|thickness|w|b)\s*(?:=|of|is|:)?\s*(\d+(?:\.\d+)?)\s*(?:mm)?/,
@@ -463,7 +641,8 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
     ]);
     const extractedHeight = extractNumber(text, [
       /(?:height|axis|altitude|tall|h)\s*(?:=|of|is|length|:)?\s*(\d+(?:\.\d+)?)\s*(?:mm)?/,
-      /(\d+(?:\.\d+)?)\s*mm\s*(?:high|height|tall|axis)/,
+      /length\s+of\s+axis\s*(?:=|is|of|:)?\s*(\d+(?:\.\d+)?)\s*(?:mm)?/,
+      /(\d+(?:\.\d+)?)\s*mm\s*(?:high|height|tall|axis|long\s+axis)/,
     ]);
     const extractedBaseOrDia = extractNumber(text, [
       /(?:base\s*(?:circle\s*)?(?:side|edge|diameter|dia|width)?|diameter|dia|side|edge|ø)\s*(?:=|of|is|:)?\s*(\d+(?:\.\d+)?)\s*(?:mm)?/,
@@ -474,20 +653,33 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
       const val = clampDim(extractedBaseOrDia);
       length = val;
       width = val;
-      notes.push(`Detected base/diameter: ${val} mm (applied to L & W)`);
+      hasExplicitDims = true;
+      if (/\bcube\b/.test(text) && extractedHeight === null) {
+        height = val;
+        notes.push(`Detected cube equal side: L=W=H=${val} mm`);
+      } else {
+        notes.push(`Detected base/diameter: ${val} mm (applied to L & W)`);
+      }
     }
     if (extractedLength !== null && extractedLength > 0) {
       length = clampDim(extractedLength);
+      hasExplicitDims = true;
       notes.push(`Detected Length (L): ${length} mm`);
     }
     if (extractedWidth !== null && extractedWidth > 0) {
       width = clampDim(extractedWidth);
+      hasExplicitDims = true;
       notes.push(`Detected Width (W): ${width} mm`);
     }
     if (extractedHeight !== null && extractedHeight > 0) {
       height = clampDim(extractedHeight);
+      hasExplicitDims = true;
       notes.push(`Detected Height / Axis (H): ${height} mm`);
     }
+  }
+
+  if (!hasExplicitDims) {
+    missingFields.push('Explicit L / W / H or base & height dimensions (mm)');
   }
 
   let rotX = 0;
@@ -505,21 +697,52 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
     /(?:vp|v\.p\.)\s*(?:inclination|angle)?\s*(?:=|of|at|:)?\s*(\d+(?:\.\d+)?)/,
   ]);
 
+  let rotSource: 'extracted' | 'default' | 'inferred' = 'default';
   if (text.includes('generator') && detectedSolid === 'cone' && hpAngle === null) {
     rotX = 72;
+    rotSource = 'inferred';
     notes.push('Cone resting on generator in HP (applied ~72° tilt)');
   }
   if (hpAngle !== null) {
     rotX = normalizeAngle(hpAngle);
+    rotSource = 'extracted';
     notes.push(`Inclination to HP: ${rotX}° (Rotate X)`);
   }
   if (vpAngle !== null) {
     rotY = normalizeAngle(vpAngle);
+    rotSource = 'extracted';
     notes.push(`Inclination to VP: ${rotY}° (Rotate Y)`);
   }
 
   const confidence: 'high' | 'medium' | 'low' =
     bestScore >= 3 ? 'high' : bestScore > 0 ? 'medium' : 'low';
+
+  const understood: ParsedUnderstandingField[] = [
+    {
+      key: 'solid',
+      label: 'Target Solid',
+      value: preset.name,
+      source: bestScore > 0 ? 'extracted' : 'default',
+    },
+    {
+      key: 'dimensions',
+      label: 'Dimensions (L × W × H)',
+      value: `${length} × ${width} × ${height} mm`,
+      source: hasExplicitDims ? 'extracted' : 'default',
+    },
+    {
+      key: 'angles',
+      label: 'Tilt (HP / VP)',
+      value: `${rotX}° / ${rotY}°`,
+      source: rotSource,
+    },
+    {
+      key: 'sideViewMode',
+      label: 'Side View',
+      value: sideViewMode === 'right' ? 'RHSV (Right)' : 'LHSV (Left)',
+      source: sideViewMode === 'right' ? 'extracted' : 'default',
+    },
+  ];
 
   return {
     targetModule: 'orthographic',
@@ -530,6 +753,9 @@ export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionRes
     sideViewMode,
     confidence,
     notes,
+    understood,
+    missingFields,
+    unsupportedConditions,
   };
 }
 

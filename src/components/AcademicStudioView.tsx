@@ -1,6 +1,8 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
-import { Box, Columns, FileText, SlidersHorizontal } from 'lucide-react';
+import { Box, Columns, FileText, ListChecks, SlidersHorizontal } from 'lucide-react';
+import { buildConstructionSteps, type ConstructionStep } from '../utils/constructionSteps';
+import { ConstructionPlayer } from './ConstructionPlayer';
 import {
   DisplayOptions,
   HighlightTarget,
@@ -127,7 +129,49 @@ export const AcademicStudioView: React.FC<AcademicStudioViewProps> = ({
   const [hoveredTarget, setHoveredTarget] = useState<HighlightTarget>(null);
   const [studioLayout, setStudioLayout] = useState<'split' | '3d' | '2d'>('split');
   const [splitPct, setSplitPct] = useState(44);
+  const [isStepGuideOpen, setIsStepGuideOpen] = useState(false);
   const isDraggingSplitRef = useRef(false);
+
+  const orthoSteps = useMemo(
+    () =>
+      buildConstructionSteps({
+        kind: 'orthographic',
+        solidType: currentSolid,
+        solidName: customPartName || solidName,
+        dimensions,
+        rotation,
+        transferMethod: displayOptions.transferMethod,
+        sideViewMode: displayOptions.sideViewMode,
+      }),
+    [
+      currentSolid,
+      customPartName,
+      solidName,
+      dimensions,
+      rotation,
+      displayOptions.transferMethod,
+      displayOptions.sideViewMode,
+    ]
+  );
+
+  const handleOrthoStepChange = useCallback(
+    ({
+      step,
+      showConstructionLines,
+    }: {
+      step: ConstructionStep;
+      showConstructionLines: boolean;
+    }) => {
+      setHoveredTarget(step.quadrantHighlight ?? null);
+      if (displayOptions.showProjectors !== showConstructionLines) {
+        onUpdateDisplayOptions((prev) => ({
+          ...prev,
+          showProjectors: showConstructionLines,
+        }));
+      }
+    },
+    [displayOptions.showProjectors, onUpdateDisplayOptions]
+  );
   const studioMainRef = useRef<HTMLElement | null>(null);
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
@@ -333,50 +377,84 @@ export const AcademicStudioView: React.FC<AcademicStudioViewProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1 p-0.5 rounded-full glass-pill shadow-sm ml-auto">
+              <div className="flex items-center gap-1.5 ml-auto">
                 <button
                   type="button"
-                  aria-pressed={studioLayout === '3d'}
-                  onClick={() => setStudioLayout('3d')}
-                  className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
-                    studioLayout === '3d'
-                      ? 'glass-pill-active'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  data-testid="toggle-orthographic-steps"
+                  aria-label="Steps construction guide"
+                  aria-pressed={isStepGuideOpen}
+                  onClick={() => {
+                    const next = !isStepGuideOpen;
+                    setIsStepGuideOpen(next);
+                    if (!next) setHoveredTarget(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
+                    isStepGuideOpen
+                      ? 'bg-[var(--accent-hex)] text-[var(--accent-on)]'
+                      : 'glass-pill text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  <Box className="w-3.5 h-3.5" />
-                  <span className="sm:hidden sr-only">Full 3D</span>
-                  <span className="hidden sm:inline">Full 3D</span>
+                  <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="sm:hidden sr-only">Steps</span>
+                  <span className="hidden sm:inline">Steps</span>
                 </button>
-                <button
-                  type="button"
-                  aria-pressed={studioLayout === 'split'}
-                  onClick={() => setStudioLayout('split')}
-                  className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
-                    studioLayout === 'split'
-                      ? 'glass-pill-active'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  <Columns className="w-3.5 h-3.5" />
-                  <span>Split</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={studioLayout === '2d'}
-                  onClick={() => setStudioLayout('2d')}
-                  className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
-                    studioLayout === '2d'
-                      ? 'glass-pill-active'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span className="sm:hidden sr-only">Full 2D Sheet</span>
-                  <span className="hidden sm:inline">Full 2D Sheet</span>
-                </button>
+
+                <div className="flex items-center gap-1 p-0.5 rounded-full glass-pill shadow-sm">
+                  <button
+                    type="button"
+                    aria-pressed={studioLayout === '3d'}
+                    onClick={() => setStudioLayout('3d')}
+                    className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
+                      studioLayout === '3d'
+                        ? 'glass-pill-active'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    <Box className="w-3.5 h-3.5" />
+                    <span className="sm:hidden sr-only">Full 3D</span>
+                    <span className="hidden sm:inline">Full 3D</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={studioLayout === 'split'}
+                    onClick={() => setStudioLayout('split')}
+                    className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
+                      studioLayout === 'split'
+                        ? 'glass-pill-active'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    <Columns className="w-3.5 h-3.5" />
+                    <span>Split</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={studioLayout === '2d'}
+                    onClick={() => setStudioLayout('2d')}
+                    className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 vd-focus-ring ${
+                      studioLayout === '2d'
+                        ? 'glass-pill-active'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span className="sm:hidden sr-only">Full 2D Sheet</span>
+                    <span className="hidden sm:inline">Full 2D Sheet</span>
+                  </button>
+                </div>
               </div>
             </div>
+
+            {isStepGuideOpen && (
+              <div className="px-3 pt-2 shrink-0 z-20">
+                <ConstructionPlayer
+                  steps={orthoSteps}
+                  title="Orthographic Solid Construction Engine"
+                  isDark={isDark}
+                  onStepChange={handleOrthoStepChange}
+                />
+              </div>
+            )}
 
             <main
               id="cad-studio-main"

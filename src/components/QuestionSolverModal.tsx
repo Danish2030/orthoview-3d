@@ -4,6 +4,7 @@ import {
   Wand2,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   Download,
   ExternalLink,
   Sparkles,
@@ -53,6 +54,14 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'exam' | 'custom'>('exam');
   const [question, setQuestion] = useState<string>(SAMPLE_QUESTIONS[0].text);
+  const [manualEdit, setManualEdit] = useState<{
+    forQuestion: string;
+    dimensions: SolidDimensions;
+    rotation: SolidRotation;
+    sideViewMode: SideViewMode;
+    lineParams?: LineProblemParams;
+    planometricParams?: PlanometricParams;
+  } | null>(null);
   const questionInputId = useId();
   const dialogRef = useFocusTrap(isOpen, onClose);
   const isDark = theme === 'blueprint';
@@ -62,6 +71,40 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
     return parseEngineeringQuestion(question);
   }, [question]);
 
+  const activeOverride = manualEdit && manualEdit.forQuestion === question ? manualEdit : null;
+  const effectiveDimensions = activeOverride?.dimensions ??
+    parsed?.dimensions ?? { length: 60, width: 40, height: 50 };
+  const effectiveRotation = activeOverride?.rotation ?? parsed?.rotation ?? { x: 0, y: 0, z: 0 };
+  const effectiveSideViewMode = activeOverride?.sideViewMode ?? parsed?.sideViewMode ?? 'left';
+  const effectiveLineParams = activeOverride?.lineParams ?? parsed?.lineParams;
+  const effectivePlanometricParams = activeOverride?.planometricParams ?? parsed?.planometricParams;
+
+  const updateOverride = (
+    updater: (prev: {
+      dimensions: SolidDimensions;
+      rotation: SolidRotation;
+      sideViewMode: SideViewMode;
+      lineParams?: LineProblemParams;
+      planometricParams?: PlanometricParams;
+    }) => {
+      dimensions: SolidDimensions;
+      rotation: SolidRotation;
+      sideViewMode: SideViewMode;
+      lineParams?: LineProblemParams;
+      planometricParams?: PlanometricParams;
+    }
+  ) => {
+    if (!parsed) return;
+    const base = {
+      dimensions: effectiveDimensions,
+      rotation: effectiveRotation,
+      sideViewMode: effectiveSideViewMode,
+      lineParams: effectiveLineParams,
+      planometricParams: effectivePlanometricParams,
+    };
+    setManualEdit({ forQuestion: question, ...updater(base) });
+  };
+
   if (!isOpen) return null;
 
   const handleGenerateCustom = (exportAfter = false) => {
@@ -69,11 +112,11 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
     onApplySolution({
       targetModule: parsed.targetModule,
       solidType: parsed.solidType,
-      dimensions: parsed.dimensions,
-      rotation: parsed.rotation,
-      sideViewMode: parsed.sideViewMode,
-      lineParams: parsed.lineParams,
-      planometricParams: parsed.planometricParams,
+      dimensions: effectiveDimensions,
+      rotation: effectiveRotation,
+      sideViewMode: effectiveSideViewMode,
+      lineParams: effectiveLineParams,
+      planometricParams: effectivePlanometricParams,
       questionText: question.trim(),
       exportAfter,
     });
@@ -254,40 +297,335 @@ export const QuestionSolverModal: React.FC<QuestionSolverModalProps> = ({
               </div>
 
               {parsed && (
-                <div className="rounded-2xl glass-card p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
+                <div
+                  data-testid="what-i-understood"
+                  className="rounded-2xl glass-card p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold">
                       {parsed.confidence === 'low' ? (
-                        <AlertCircle className="w-4 h-4 opacity-70" />
+                        <AlertCircle className="w-4 h-4 opacity-75" />
                       ) : (
                         <CheckCircle2 className="w-4 h-4 opacity-85" />
                       )}
-                      <span>Auto-Routed Studio Specification</span>
+                      <span>What I Understood (Editable Parameters)</span>
                     </div>
-                    <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-current/10 uppercase font-semibold">
-                      {parsed.targetModule}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-current/10 font-semibold capitalize">
+                        Confidence: {parsed.confidence}
+                      </span>
+                      <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-current/10 uppercase font-semibold">
+                        {parsed.targetModule}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                    <div className="p-2.5 rounded-xl bg-current/5">
-                      <div className="text-[10px] opacity-55">Target / Solid</div>
-                      <div className="font-semibold truncate">{parsed.solidName}</div>
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-current/5">
-                      <div className="text-[10px] opacity-55">Parameters (mm)</div>
-                      <div className="font-semibold tabular-nums">
-                        {parsed.dimensions.length} × {parsed.dimensions.width} ×{' '}
-                        {parsed.dimensions.height}
+                  <div className="flex flex-wrap gap-1.5">
+                    {parsed.understood.map((field) => (
+                      <div
+                        key={field.key}
+                        className="px-2.5 py-1 rounded-lg bg-current/5 text-[10px] flex items-center gap-1.5"
+                      >
+                        <span className="opacity-65">{field.label}:</span>
+                        <span className="font-semibold tabular-nums">{field.value}</span>
+                        <span className="px-1 py-0.5 rounded bg-current/10 text-[9px] uppercase tracking-wider opacity-75">
+                          {field.source}
+                        </span>
                       </div>
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-current/5">
-                      <div className="text-[10px] opacity-55">Angles (HP / VP)</div>
-                      <div className="font-semibold tabular-nums">
-                        {parsed.rotation.x}° / {parsed.rotation.y}°
-                      </div>
-                    </div>
+                    ))}
                   </div>
+
+                  {/* Direct Editable Parameters before Solve */}
+                  {parsed.targetModule === 'lines' && effectiveLineParams && (
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+                      <label className="space-y-1">
+                        <span className="block opacity-65">True Length (mm)</span>
+                        <input
+                          type="number"
+                          min={20}
+                          max={120}
+                          aria-label="Edit True Length mm"
+                          value={effectiveLineParams.trueLength}
+                          onChange={(e) => {
+                            const val = Math.max(20, Math.min(120, Number(e.target.value) || 20));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              lineParams: { ...effectiveLineParams, trueLength: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">End A HP (mm)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={60}
+                          aria-label="Edit End A distance from HP mm"
+                          value={effectiveLineParams.distHP}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.min(60, Number(e.target.value) || 0));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              lineParams: { ...effectiveLineParams, distHP: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">End A VP (mm)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={60}
+                          aria-label="Edit End A distance from VP mm"
+                          value={effectiveLineParams.distVP}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.min(60, Number(e.target.value) || 0));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              lineParams: { ...effectiveLineParams, distVP: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">θ to HP (°)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={80}
+                          aria-label="Edit angle theta to HP degrees"
+                          value={effectiveLineParams.thetaHP}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.min(80, Number(e.target.value) || 0));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              lineParams: { ...effectiveLineParams, thetaHP: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">φ to VP (°)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={80}
+                          aria-label="Edit angle phi to VP degrees"
+                          value={effectiveLineParams.phiVP}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.min(80, Number(e.target.value) || 0));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              lineParams: { ...effectiveLineParams, phiVP: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {parsed.targetModule === 'planometric' && effectivePlanometricParams && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                      <label className="space-y-1">
+                        <span className="block opacity-65">Base X (mm)</span>
+                        <input
+                          type="number"
+                          min={20}
+                          max={180}
+                          aria-label="Edit Planometric Base X mm"
+                          value={effectivePlanometricParams.baseX}
+                          onChange={(e) => {
+                            const val = Math.max(20, Math.min(180, Number(e.target.value) || 20));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              planometricParams: { ...effectivePlanometricParams, baseX: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">Base Y (mm)</span>
+                        <input
+                          type="number"
+                          min={20}
+                          max={120}
+                          aria-label="Edit Planometric Base Y mm"
+                          value={effectivePlanometricParams.baseY}
+                          onChange={(e) => {
+                            const val = Math.max(20, Math.min(120, Number(e.target.value) || 20));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              planometricParams: { ...effectivePlanometricParams, baseY: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <div className="p-2 rounded-lg bg-current/5 flex flex-col justify-center">
+                        <span className="opacity-65">Blocks Detected</span>
+                        <span className="font-semibold tabular-nums">
+                          {effectivePlanometricParams.blocks.length} blocks
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {parsed.targetModule === 'orthographic' && (
+                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
+                      <label className="space-y-1">
+                        <span className="block opacity-65">Length (mm)</span>
+                        <input
+                          type="number"
+                          min={15}
+                          max={150}
+                          aria-label="Edit solid length mm"
+                          value={effectiveDimensions.length}
+                          onChange={(e) => {
+                            const val = Math.max(15, Math.min(150, Number(e.target.value) || 15));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              dimensions: { ...prev.dimensions, length: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">Width (mm)</span>
+                        <input
+                          type="number"
+                          min={15}
+                          max={150}
+                          aria-label="Edit solid width mm"
+                          value={effectiveDimensions.width}
+                          onChange={(e) => {
+                            const val = Math.max(15, Math.min(150, Number(e.target.value) || 15));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              dimensions: { ...prev.dimensions, width: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">Height (mm)</span>
+                        <input
+                          type="number"
+                          min={15}
+                          max={150}
+                          aria-label="Edit solid height mm"
+                          value={effectiveDimensions.height}
+                          onChange={(e) => {
+                            const val = Math.max(15, Math.min(150, Number(e.target.value) || 15));
+                            updateOverride((prev) => ({
+                              ...prev,
+                              dimensions: { ...prev.dimensions, height: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">Tilt HP (°)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={359}
+                          aria-label="Edit tilt angle to HP degrees"
+                          value={effectiveRotation.x}
+                          onChange={(e) => {
+                            const val = (((Number(e.target.value) || 0) % 360) + 360) % 360;
+                            updateOverride((prev) => ({
+                              ...prev,
+                              rotation: { ...prev.rotation, x: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">Tilt VP (°)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={359}
+                          aria-label="Edit tilt angle to VP degrees"
+                          value={effectiveRotation.y}
+                          onChange={(e) => {
+                            const val = (((Number(e.target.value) || 0) % 360) + 360) % 360;
+                            updateOverride((prev) => ({
+                              ...prev,
+                              rotation: { ...prev.rotation, y: val },
+                            }));
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg glass-input tabular-nums"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block opacity-65">Side View</span>
+                        <select
+                          aria-label="Edit side view mode"
+                          value={effectiveSideViewMode}
+                          onChange={(e) =>
+                            updateOverride((prev) => ({
+                              ...prev,
+                              sideViewMode: e.target.value === 'right' ? 'right' : 'left',
+                            }))
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg glass-input"
+                        >
+                          <option value="left">LHSV</option>
+                          <option value="right">RHSV</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  {parsed.missingFields.length > 0 && (
+                    <div
+                      data-testid="parser-missing-warning"
+                      className={`p-2.5 rounded-xl border text-[11px] flex items-start gap-2 ${
+                        isDark
+                          ? 'bg-amber-950/35 border-amber-500/40 text-amber-200'
+                          : 'bg-amber-50 border-amber-300 text-amber-900'
+                      }`}
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div>
+                        <span className="font-semibold">
+                          Missing or defaulted inputs (review/edit above):
+                        </span>{' '}
+                        {parsed.missingFields.join(' • ')}
+                      </div>
+                    </div>
+                  )}
+
+                  {parsed.unsupportedConditions.length > 0 && (
+                    <div
+                      data-testid="parser-unsupported-warning"
+                      className={`p-2.5 rounded-xl border text-[11px] flex items-start gap-2 ${
+                        isDark
+                          ? 'bg-rose-950/35 border-rose-500/40 text-rose-200'
+                          : 'bg-rose-50 border-rose-300 text-rose-900'
+                      }`}
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <ul className="space-y-0.5 list-disc list-inside">
+                        {parsed.unsupportedConditions.map((warn, idx) => (
+                          <li key={idx}>{warn}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                   <ul className="text-[11px] opacity-65 space-y-0.5 list-disc list-inside">
                     {parsed.notes.map((note, idx) => (

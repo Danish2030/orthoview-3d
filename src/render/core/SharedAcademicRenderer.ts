@@ -62,6 +62,7 @@ function ensurePool(): SharedPoolState | null {
       canvas: offscreenCanvas,
       antialias: true,
       alpha: false,
+      stencil: true,
       preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
     });
