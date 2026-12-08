@@ -13,7 +13,7 @@ export default defineConfig({
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 4 : undefined,
-  reporter: [['list']],
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : [['list']],
   projects: [
     {
       name: 'parallel',
@@ -22,7 +22,7 @@ export default defineConfig({
     {
       name: 'webgl',
       grep: /@webgl/,
-      workers: 2,
+      workers: process.env.CI ? 1 : 2,
     },
   ],
   use: {
@@ -30,7 +30,12 @@ export default defineConfig({
     ...(useLocalEdge ? { channel: 'msedge' } : {}),
     trace: 'retain-on-failure',
     launchOptions: {
-      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl'],
+      args: [
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-webgl',
+        '--disable-dev-shm-usage',
+      ],
     },
   },
   webServer: {
