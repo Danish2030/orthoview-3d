@@ -49,9 +49,18 @@ export interface RenderHostOptions {
   onWebGLFallback?: (reason: string) => void;
 }
 
+export interface PhotoModeUpdate {
+  exposure?: number;
+  fov?: number;
+  bokehEnabled?: boolean;
+  focusDistanceM?: number;
+  aperture?: number;
+}
+
 export interface RenderHostHandle {
   readonly scene: THREE.Scene;
   readonly renderer: THREE.WebGLRenderer | null;
+  readonly canvas: HTMLCanvasElement;
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
   readonly quality: QualityConfig;
@@ -60,6 +69,9 @@ export interface RenderHostHandle {
   rebuildScene: (builder: (ctx: RenderHostBuildContext) => void) => void;
   updateQualityAndMode: (qualityPref: RenderQualityPref, mode: RenderMode) => void;
   setToneMapping: (preset: ToneMappingPreset, exposure?: number) => void;
+  setPhotoOptions: (photo: PhotoModeUpdate) => void;
+  setCameraPose: (pos: [number, number, number], target: [number, number, number]) => void;
+  getCameraPose: () => { pos: [number, number, number]; target: [number, number, number] };
   invalidate: (settleFrames?: number) => void;
   renderNow: () => void;
   dispose: () => void;
@@ -142,6 +154,10 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
 
   const sceneTracker = new ResourceTracker();
   let pipeline: PostPipelineHandle | null = null;
+  let bokehEnabled = false;
+  let bokehFocusM = 12;
+  let bokehAperture = 0.0025;
+  let currentExposure = exposure;
 
   const getPixelRatio = () =>
     Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, quality.dprCap);
@@ -149,7 +165,7 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
   const configureRenderer = () => {
     if (!renderer) return;
     const dpr = getPixelRatio();
-    applyRendererColorManagement(renderer, { toneMapping, exposure });
+    applyRendererColorManagement(renderer, { toneMapping, exposure: currentExposure });
     renderer.setPixelRatio(dpr);
     const w = Math.max(1, Math.round(container.clientWidth || initW));
     const h = Math.max(1, Math.round(container.clientHeight || initH));
@@ -175,6 +191,11 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
       pixelRatio: getPixelRatio(),
       quality,
       mode: currentMode,
+      bokeh: {
+        enabled: bokehEnabled,
+        focus: bokehFocusM,
+        aperture: bokehAperture,
+      },
     });
   };
 
@@ -281,6 +302,7 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
   return {
     scene,
     renderer,
+    canvas,
     camera,
     controls,
     get quality() {
@@ -333,11 +355,67 @@ export function createRenderHost(opts: RenderHostOptions): RenderHostHandle {
     },
     setToneMapping(preset, nextExposure) {
       if (!renderer || disposed) return;
+      if (nextExposure !== undefined) currentExposure = nextExposure;
       applyRendererColorManagement(renderer, {
         toneMapping: preset,
-        exposure: nextExposure ?? renderer.toneMappingExposure,
+        exposure: currentExposure,
       });
       loop.invalidate(1);
+    },
+    setPhotoOptions(photo) {
+      if (disposed) return;
+      let needsPipelineRebuild = false;
+      if (photo.exposure !== undefined) {
+        currentExposure = Math.max(0.2, Math.min(2.5, photo.exposure));
+        if (renderer) {
+          renderer.toneMappingExposure = currentExposure;
+        }
+      }
+      if (photo.fov !== undefined) {
+        const clampedFov = Math.max(18, Math.min(85, photo.fov));
+        if (Math.abs(camera.fov - clampedFov) > 0.05) {
+          camera.fov = clampedFov;
+          camera.updateProjectionMatrix();
+        }
+      }
+      if (photo.focusDistanceM !== undefined) {
+        bokehFocusM = Math.max(1, Math.min(80, photo.focusDistanceM));
+      }
+      if (photo.aperture !== undefined) {
+        bokehAperture = Math.max(0.0001, Math.min(0.02, photo.aperture));
+      }
+      if (photo.bokehEnabled !== undefined && photo.bokehEnabled !== bokehEnabled) {
+        bokehEnabled = photo.bokehEnabled;
+        needsPipelineRebuild = true;
+      }
+      if (needsPipelineRebuild) {
+        rebuildPipeline();
+      } else {
+        pipeline?.setBokehParams(bokehFocusM, bokehAperture);
+      }
+      loop.invalidate(2);
+    },
+    setCameraPose(pos, target) {
+      if (disposed) return;
+      camera.position.set(pos[0], pos[1], pos[2]);
+      controls.target.set(target[0], target[1], target[2]);
+      camera.updateProjectionMatrix();
+      controls.update();
+      loop.invalidate(2);
+    },
+    getCameraPose() {
+      return {
+        pos: [
+          Number(camera.position.x.toFixed(3)),
+          Number(camera.position.y.toFixed(3)),
+          Number(camera.position.z.toFixed(3)),
+        ],
+        target: [
+          Number(controls.target.x.toFixed(3)),
+          Number(controls.target.y.toFixed(3)),
+          Number(controls.target.z.toFixed(3)),
+        ],
+      };
     },
     invalidate(settleFrames = 2) {
       loop.invalidate(settleFrames);

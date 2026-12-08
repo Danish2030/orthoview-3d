@@ -87,6 +87,7 @@ export interface FloorPlan3DCanvasProps {
   onWalkthroughChange?: (active: boolean) => void;
   onWebGLFallback?: (reason: string) => void;
   onTextureFallback?: (event: TextureFallbackEvent) => void;
+  onHostReady?: (host: RenderHostHandle | null) => void;
 }
 
 interface CameraPose {
@@ -133,6 +134,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   onWalkthroughChange,
   onWebGLFallback,
   onTextureFallback,
+  onHostReady,
 }) => {
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
   const container3dRef = useRef<HTMLDivElement | null>(null);
@@ -143,6 +145,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   const activeTweenRef = useRef<CameraTweenState | null>(null);
 
   const walkthroughActiveRef = useRef(walkthroughActive);
+  const photoFovRef = useRef<number>(renderConfig?.photo?.fov ?? 40);
   const walkthroughPoseRef = useRef<WalkthroughPose>({
     x: 0,
     y: WALKTHROUGH_EYE_HEIGHT_M,
@@ -165,6 +168,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   const onFallbackRef = useRef(onWebGLFallback);
   const onTextureFallbackRef = useRef(onTextureFallback);
   const onWalkthroughChangeRef = useRef(onWalkthroughChange);
+  const onHostReadyRef = useRef(onHostReady);
   useEffect(() => {
     onFallbackRef.current = onWebGLFallback;
   }, [onWebGLFallback]);
@@ -174,6 +178,9 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
   useEffect(() => {
     onWalkthroughChangeRef.current = onWalkthroughChange;
   }, [onWalkthroughChange]);
+  useEffect(() => {
+    onHostReadyRef.current = onHostReady;
+  }, [onHostReady]);
   useEffect(() => {
     walkthroughActiveRef.current = walkthroughActive;
   }, [walkthroughActive]);
@@ -318,6 +325,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       },
     });
     hostRef.current = host;
+    onHostReadyRef.current?.(host);
 
     const cancelTween = () => {
       activeTweenRef.current = null;
@@ -328,6 +336,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       activeTweenRef.current = null;
       pressedKeys.clear();
       host.controls.removeEventListener('start', cancelTween);
+      onHostReadyRef.current?.(null);
       hostRef.current = null;
       lastBoundsKeyRef.current = null;
       externalTrackerRef.current?.disposeAll();
@@ -406,6 +415,22 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       cancelled = true;
     };
   }, [mode, qualityPref, renderConfig?.materials]);
+
+  // Reapply active Photo Mode tuning (`S9-05`) cleanly without rebuilding scene
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const ph = renderConfig?.photo;
+    const fov = ph?.fov ?? 40;
+    photoFovRef.current = fov;
+    host.setPhotoOptions({
+      exposure: ph?.exposure ?? 1.0,
+      ...(walkthroughActive ? {} : { fov }),
+      bokehEnabled: Boolean(ph?.bokehEnabled),
+      focusDistanceM: ph?.focusDistanceM ?? 12,
+      aperture: ph?.aperture ?? 0.0025,
+    });
+  }, [renderConfig?.photo, walkthroughActive, mode, qualityPref]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -551,6 +576,22 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
     externalMapsVersion,
   ]);
 
+  // Reapply active Photo Mode tuning (`S9-05`) cleanly without rebuilding scene
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const ph = renderConfig?.photo;
+    const fov = ph?.fov ?? 40;
+    photoFovRef.current = fov;
+    host.setPhotoOptions({
+      exposure: ph?.exposure ?? 1.0,
+      ...(walkthroughActive ? {} : { fov }),
+      bokehEnabled: Boolean(ph?.bokehEnabled),
+      focusDistanceM: ph?.focusDistanceM ?? 12,
+      aperture: ph?.aperture ?? 0.0025,
+    });
+  }, [renderConfig?.photo, walkthroughActive, mode, qualityPref]);
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -583,7 +624,7 @@ export const FloorPlan3DCanvas: React.FC<FloorPlan3DCanvasProps> = ({
       }
       const timerId = window.setTimeout(() => setPointerLocked(false), 0);
       host.controls.enabled = true;
-      host.camera.fov = 40;
+      host.camera.fov = photoFovRef.current;
       host.camera.updateProjectionMatrix();
       const home = homePoseRef.current;
       if (home) {

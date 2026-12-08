@@ -401,6 +401,25 @@ export interface FloorPlanLevel {
   liftVoidSqM?: number;
 }
 
+export interface ProPhotoBookmark {
+  id: string;
+  label: string;
+  pos: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+  exposure: number;
+  createdAt: string;
+}
+
+export interface ProPhotoModeConfig {
+  exposure?: number;
+  fov?: number;
+  bokehEnabled?: boolean;
+  focusDistanceM?: number;
+  aperture?: number;
+  bookmarks?: ProPhotoBookmark[];
+}
+
 export interface ProRenderConfig {
   materials?: Partial<Record<SurfaceId, PbrMaterialId>>;
   paintColors?: Partial<Record<SurfaceId, string>>;
@@ -412,6 +431,8 @@ export interface ProRenderConfig {
   interior?: ProInteriorConfig;
   /** Optional Stage 7 staircase tread & balustrade material settings. */
   staircase?: ProStaircaseRenderConfig;
+  /** Optional Stage 9 Photo Mode camera, exposure, DOF & bookmarks settings. */
+  photo?: ProPhotoModeConfig;
 }
 
 export interface ProProjectState {
@@ -1344,13 +1365,79 @@ function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefine
     }
   }
 
+  let cleanPhoto: ProPhotoModeConfig | undefined;
+  if (rec.photo && typeof rec.photo === 'object' && !Array.isArray(rec.photo)) {
+    const rawPh = rec.photo as Record<string, unknown>;
+    const phOut: ProPhotoModeConfig = {};
+    if (typeof rawPh.exposure === 'number' && Number.isFinite(rawPh.exposure)) {
+      phOut.exposure = Math.max(0.2, Math.min(2.5, Math.round(rawPh.exposure * 100) / 100));
+    }
+    if (typeof rawPh.fov === 'number' && Number.isFinite(rawPh.fov)) {
+      phOut.fov = Math.max(18, Math.min(85, Math.round(rawPh.fov)));
+    }
+    if (typeof rawPh.bokehEnabled === 'boolean') {
+      phOut.bokehEnabled = rawPh.bokehEnabled;
+    }
+    if (typeof rawPh.focusDistanceM === 'number' && Number.isFinite(rawPh.focusDistanceM)) {
+      phOut.focusDistanceM = Math.max(1, Math.min(80, Math.round(rawPh.focusDistanceM * 10) / 10));
+    }
+    if (typeof rawPh.aperture === 'number' && Number.isFinite(rawPh.aperture)) {
+      phOut.aperture = Math.max(0.0001, Math.min(0.02, rawPh.aperture));
+    }
+    if (Array.isArray(rawPh.bookmarks)) {
+      const bms: ProPhotoBookmark[] = [];
+      for (const b of rawPh.bookmarks.slice(0, 12)) {
+        if (!b || typeof b !== 'object' || Array.isArray(b)) continue;
+        const bm = b as Record<string, unknown>;
+        if (
+          typeof bm.id !== 'string' ||
+          typeof bm.label !== 'string' ||
+          !Array.isArray(bm.pos) ||
+          bm.pos.length !== 3 ||
+          !Array.isArray(bm.target) ||
+          bm.target.length !== 3
+        ) {
+          continue;
+        }
+        const pos = bm.pos.map((n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0)) as [
+          number,
+          number,
+          number,
+        ];
+        const target = bm.target.map((n) =>
+          typeof n === 'number' && Number.isFinite(n) ? n : 0
+        ) as [number, number, number];
+        bms.push({
+          id: bm.id.slice(0, 48),
+          label: bm.label.slice(0, 64),
+          pos,
+          target,
+          fov:
+            typeof bm.fov === 'number' && Number.isFinite(bm.fov)
+              ? Math.max(18, Math.min(85, Math.round(bm.fov)))
+              : 42,
+          exposure:
+            typeof bm.exposure === 'number' && Number.isFinite(bm.exposure)
+              ? Math.max(0.2, Math.min(2.5, Math.round(bm.exposure * 100) / 100))
+              : 1.0,
+          createdAt: typeof bm.createdAt === 'string' ? bm.createdAt.slice(0, 40) : '',
+        });
+      }
+      if (bms.length > 0) phOut.bookmarks = bms;
+    }
+    if (Object.keys(phOut).length > 0) {
+      cleanPhoto = phOut;
+    }
+  }
+
   if (
     !cleanMaterials &&
     !cleanPaintColors &&
     !cleanTime &&
     !cleanExterior &&
     !cleanInterior &&
-    !cleanStaircase
+    !cleanStaircase &&
+    !cleanPhoto
   ) {
     return undefined;
   }
@@ -1361,6 +1448,7 @@ function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefine
     ...(cleanExterior ? { exterior: cleanExterior } : {}),
     ...(cleanInterior ? { interior: cleanInterior } : {}),
     ...(cleanStaircase ? { staircase: cleanStaircase } : {}),
+    ...(cleanPhoto ? { photo: cleanPhoto } : {}),
   };
 }
 
