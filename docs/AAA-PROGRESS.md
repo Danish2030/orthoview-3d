@@ -1,12 +1,12 @@
 # VectorDesk — Live Progress Log
 
-**Last Updated:** 2026-12-07  
+**Last Updated:** 2026-12-08  
 **Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 6 Complete (PR #18 Ready)**  
 **Current Branch Status:** `main` at `536bf6b` (Stages 1–5 merged via PRs #12–#17 and live-verified on Vercel + GitHub Pages); **`phase-cd-stage-6`** implements Stage 6 Interior Realism & Walkthrough.
 
 ---
 
-## Program Progress (`phase-cd-stage-4`)
+## Program Progress (`phase-cd-stage-6`)
 
 - **Stage 0 — Plan, ADR, Measurements & Risk Register (COMPLETE — `6766d31`):**
   - Captured `66` baseline PNGs across `390×844`, `768×1024`, and `1440×900` on `main@59f304c`; measured baseline bundles and WebGL proxy metrics; aligned all v1.1 Amendments (`A1`–`A17`) & Findings (`S-1`–`S-7`).
