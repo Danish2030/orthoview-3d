@@ -378,7 +378,7 @@ async function main() {
     );
   }
 
-  // 6. test-e2e
+  // 6. test-e2e (runs non-WebGL specs in parallel, then @webgl specs in 2-worker project)
   if (!shouldRun('test-e2e')) {
     recordResult('test-e2e', 'SKIPPED', 0, 'Excluded by --only filter');
   } else if (opts.fast) {
@@ -389,13 +389,19 @@ async function main() {
       '--fast mode: full Playwright E2E skipped (targeted suites run below)'
     );
   } else {
-    console.log('\n[verify:all] Step 6: test-e2e');
-    const r = await runCommand(NPM_BIN, ['run', 'test:e2e']);
+    console.log('\n[verify:all] Step 6a: test-e2e (--project=parallel)');
+    const parRes = await runCommand(NPX_BIN, ['playwright', 'test', '--project=parallel']);
+    console.log('\n[verify:all] Step 6b: test-e2e (--project=webgl, max 2 workers)');
+    const webglRes = await runCommand(NPX_BIN, ['playwright', 'test', '--project=webgl']);
+    const totalDurationMs = parRes.durationMs + webglRes.durationMs;
+    const allOk = parRes.exitCode === 0 && webglRes.exitCode === 0;
     recordResult(
       'test-e2e',
-      r.exitCode === 0 ? 'PASS' : 'FAIL',
-      r.durationMs,
-      r.exitCode === 0 ? extractSummary('test-e2e', r.output) : `Exited with code ${r.exitCode}`
+      allOk ? 'PASS' : 'FAIL',
+      totalDurationMs,
+      allOk
+        ? `parallel: ${extractSummary('test-e2e', parRes.output)} | webgl: ${extractSummary('test-e2e', webglRes.output)}`
+        : `parallel exit=${parRes.exitCode}, webgl exit=${webglRes.exitCode}`
     );
   }
 
@@ -471,15 +477,27 @@ async function main() {
       '--fast mode: 88-state Axe Playwright scan skipped'
     );
   } else {
-    console.log('\n[verify:all] Step 9: accessibility-scan');
-    const r = await runCommand(NPX_BIN, ['playwright', 'test', 'tests/e2e/accessibility.spec.ts']);
+    console.log('\n[verify:all] Step 9: accessibility-scan (parallel + @webgl projects)');
+    const parA11y = await runCommand(NPX_BIN, [
+      'playwright',
+      'test',
+      '--project=parallel',
+      'tests/e2e/accessibility.spec.ts',
+    ]);
+    const webglA11y = await runCommand(NPX_BIN, [
+      'playwright',
+      'test',
+      '--project=webgl',
+      'tests/e2e/accessibility.spec.ts',
+    ]);
+    const a11yOk = parA11y.exitCode === 0 && webglA11y.exitCode === 0;
     recordResult(
       'accessibility-scan',
-      r.exitCode === 0 ? 'PASS' : 'FAIL',
-      r.durationMs,
-      r.exitCode === 0
-        ? extractSummary('accessibility-scan', r.output)
-        : `Exited with code ${r.exitCode}`
+      a11yOk ? 'PASS' : 'FAIL',
+      parA11y.durationMs + webglA11y.durationMs,
+      a11yOk
+        ? `parallel: ${extractSummary('test-e2e', parA11y.output)} | webgl: ${extractSummary('test-e2e', webglA11y.output)}`
+        : `parallel exit=${parA11y.exitCode}, webgl exit=${webglA11y.exitCode}`
     );
   }
 

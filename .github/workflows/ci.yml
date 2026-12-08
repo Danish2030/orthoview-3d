@@ -68,14 +68,48 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
-      - name: Run Playwright core & feature checklist suites
-        run: npx playwright test tests/e2e/smoke.spec.ts tests/e2e/floor-site-boq.spec.ts
+      - name: Run Playwright core & feature checklist suites (parallel project)
+        run: npx playwright test tests/e2e/smoke.spec.ts tests/e2e/floor-site-boq.spec.ts --project=parallel
 
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-core
+          path: playwright-report/
+          retention-days: 7
+
+  webgl-e2e:
+    name: Playwright E2E WebGL Suite
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Run @webgl Playwright project (max 2 workers)
+        run: npx playwright test --project=webgl
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-webgl
           path: playwright-report/
           retention-days: 7
 
@@ -105,8 +139,10 @@ jobs:
       - name: Run committed legacy fixture migration unit suite
         run: npx vitest run tests/unit/legacyFixtures.test.ts
 
-      - name: Run Playwright legacy migration, export validation & 88-state accessibility scan
-        run: npx playwright test tests/e2e/legacy-migration.spec.ts tests/e2e/export-validation.spec.ts tests/e2e/accessibility.spec.ts
+      - name: Run Playwright legacy migration, export validation & accessibility scan (parallel then webgl)
+        run: |
+          npx playwright test tests/e2e/legacy-migration.spec.ts tests/e2e/export-validation.spec.ts tests/e2e/accessibility.spec.ts --project=parallel
+          npx playwright test tests/e2e/accessibility.spec.ts --project=webgl
 
       - name: Upload Playwright report on failure
         if: failure()

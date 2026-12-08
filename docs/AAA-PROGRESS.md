@@ -1,12 +1,12 @@
 # VectorDesk — Live Progress Log
 
-**Last Updated:** 2026-12-07  
-**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 5 Complete (PR #17 Ready)**  
-**Current Branch Status:** `main` at `7d11f14` (Stages 1–4 merged via PRs #12–#16 and live-verified on Vercel + GitHub Pages); **`phase-cd-stage-5`** implements Stage 5 Exterior Realism.
+**Last Updated:** 2026-12-08  
+**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 6 Complete (PR #18 Ready)**  
+**Current Branch Status:** `main` at `536bf6b` (Stages 1–5 merged via PRs #12–#17 and live-verified on Vercel + GitHub Pages); **`phase-cd-stage-6`** implements Stage 6 Interior Realism & Walkthrough.
 
 ---
 
-## Program Progress (`phase-cd-stage-4`)
+## Program Progress (`phase-cd-stage-6`)
 
 - **Stage 0 — Plan, ADR, Measurements & Risk Register (COMPLETE — `6766d31`):**
   - Captured `66` baseline PNGs across `390×844`, `768×1024`, and `1440×900` on `main@59f304c`; measured baseline bundles and WebGL proxy metrics; aligned all v1.1 Amendments (`A1`–`A17`) & Findings (`S-1`–`S-7`).
@@ -31,6 +31,13 @@
   - **Roofs, Chajjas, Balconies & Seeded Site Context (`S5-04`, `S5-05`):** Upgraded `buildingScene.ts` with real `flat` parapet, `mono`, and `gable` roofs, merged exterior window chajjas, and balcony railings; added `src/render/scenes/siteScene.ts` (grass plot terrain with world UVs, compound wall & steel gate, abutting asphalt road/sidewalk/driveway, merged configurable neighbour massing, and `mulberry32`-seeded `InstancedMesh` trees with `prefers-reduced-motion` sway stop).
   - **UI, Additive Schema & Bundle Budget (`A10`):** Added lazy `src/components/render/ExteriorControls.tsx` (`2.95 kB` gz), cancellable `Corner | Front | Aerial` camera presets, and additive `render.time` / `render.exterior` (`__vdSchema = 1`, legacy fixtures verified). Core Landing measured **`92,644 B` gz** (`8.91 kB` headroom under `101.5 kB`; `0 B` external exterior pack downloads; `33` Vitest suites / `148` tests passing).
 
+- **Stage 6 — Interior Realism & Walkthrough (`S6-01`..`S6-05`, `A5`, `A10`, `A13`) (COMPLETE on `phase-cd-stage-6`):**
+  - **Room Finishes & Canonical Cutout Joinery (`S6-01`):** Added `src/render/scenes/interiorScene.ts` with room-category default finishes (`living`, `bedroom`, `kitchen`, `bath`, `shop`, `other`), per-room editable floor/skirting/ceiling overrides, doorway-aware perimeter skirting, hinged timber door leaves with brushed-steel lever handles, and window mullions matched 1:1 to `buildWall3DSegments` cutouts.
+  - **Procedural Furniture Catalog & Collision/Snap Helpers (`S6-02`):** Added `src/render/interior/furnitureCatalog.ts` (`10` parametric catalog items, `0 B` external transfer under `<= 3.5 MB`), wall-snap with clearance, AABB wall & sibling collision checks, non-crashing small-room warnings, and `mulberry32` deterministic auto-layout.
+  - **Capped Shadowless Interior Lighting (`S6-03`, `A9`):** Enforced `<= 4` shadowless warm `PointLight`s per view plus emissive ceiling luminaires capped `<= 0.85` (below HDR bloom threshold) paired with High-tier `SafeGTAOPass`.
+  - **First-Person Walkthrough (`S6-04`, `A5`):** Added `src/render/controls/walkthrough.ts` (`1.6 m` eye height, `0.24 m` capsule vs canonical `buildWall3DSegments` wall/sill colliders with clear doorway passage, `WASD`/Arrows + pointer lock with `Esc` exit, touch drag-look, accessible `>= 44 px` keyboard/touch stepper HUD, and instant steps under `prefers-reduced-motion`).
+  - **UI, Additive Schema & Bundle Budget (`S6-05`, `A10`):** Added lazy `src/components/render/InteriorControls.tsx` (`3.15 kB` gz) and additive `render.interior` (`__vdSchema = 1`, legacy fixtures intact). Core Landing measured **`93,365 B` gz** (`8.19 kB` headroom under `101.55 kB`; `34` Vitest suites / `153` tests passing).
+
 ---
 
 ## Prior Completed Milestones (`main@59f304c`)
@@ -43,4 +50,4 @@
 
 ## Exact Next Step (`A1`)
 
-- Merge PR #17 (`phase-cd-stage-5` -> `main`) after CI passes, deploy to Vercel & GitHub Pages, and begin **Stage 6 (Interior Realism & Walkthrough)**.
+- Merge PR #18 (`phase-cd-stage-6` -> `main`) after CI passes, deploy to Vercel & GitHub Pages, and begin **Stage 7 (Structural, MEP, Site & Rendered Elevations/Sections)**.

@@ -89,3 +89,13 @@ if (parsed && parsed.__vdSchema === 1 && parsed.data) {
 - **Backwards & Rollback Compatibility:**
   - All 3 committed legacy fixtures (`v4.1.4.json`, `v4.1.5.json`, `03aa5a2.json`) and Stage 1–4 projects load unchanged with Stage 5 defaults applied dynamically.
   - Invalid solar/exterior fields (e.g., out-of-range latitudes, NaN minutes, or extreme neighbour heights) are safely clamped or dropped by `sanitizeProProject` without discarding user geometry or `_preservedUnknown`.
+
+---
+
+## 6. Stage 6 Additive Schema Policy (`render.interior`, `A10`)
+
+- Stage 6 extends `ProProjectState.render?: ProRenderConfig` with purely optional, additive `interior?: ProInteriorConfig` (`showInteriorFinishes`, `showCeiling`, `showFurniture`, `showInteriorLights`, `roomFinishes`, `furniture[]`).
+- Per Amendment **`A10`**, `__vdSchema` remains **`1`** (`CURRENT_STORAGE_SCHEMA_VERSION = 1`).
+- **Backwards & Rollback Compatibility:**
+  - All 3 committed legacy fixtures (`v4.1.4.json`, `v4.1.5.json`, `03aa5a2.json`) and Stage 1–5 projects load unchanged with room-category interior defaults applied dynamically.
+  - Invalid catalog IDs, duplicate furniture IDs, out-of-range coordinates, or invalid material IDs inside `render.interior` are pruned or clamped cleanly by `sanitizeProProject` without discarding user geometry or `_preservedUnknown`.

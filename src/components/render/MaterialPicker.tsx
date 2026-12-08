@@ -54,7 +54,10 @@ export const MaterialPicker: React.FC<MaterialPickerProps> = ({
     const hasExterior = Boolean(
       renderConfig?.exterior && Object.keys(renderConfig.exterior).length > 0
     );
-    if (!hasMats && !hasCols && !hasTime && !hasExterior) {
+    const hasInterior = Boolean(
+      renderConfig?.interior && Object.keys(renderConfig.interior).length > 0
+    );
+    if (!hasMats && !hasCols && !hasTime && !hasExterior && !hasInterior) {
       onUpdateRenderConfig(undefined, historyOptions);
       return;
     }
@@ -64,6 +67,7 @@ export const MaterialPicker: React.FC<MaterialPickerProps> = ({
         ...(hasCols ? { paintColors: cleanColors } : {}),
         ...(hasTime ? { time: renderConfig!.time } : {}),
         ...(hasExterior ? { exterior: renderConfig!.exterior } : {}),
+        ...(hasInterior ? { interior: renderConfig!.interior } : {}),
       },
       historyOptions
     );

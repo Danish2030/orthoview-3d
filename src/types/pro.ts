@@ -50,6 +50,67 @@ export interface ProExteriorConfig {
   treeSeed?: number;
 }
 
+export const ROOM_CATEGORIES = ['living', 'bedroom', 'kitchen', 'bath', 'shop', 'other'] as const;
+export type RoomCategory = (typeof ROOM_CATEGORIES)[number];
+
+export const FURNITURE_CATALOG_IDS = [
+  'bed-queen',
+  'wardrobe',
+  'sofa-3seat',
+  'dining-set',
+  'tv-unit',
+  'kitchen-counter',
+  'wc-toilet',
+  'wash-basin',
+  'shower-enclosure',
+  'shop-counter',
+] as const;
+
+export type FurnitureCatalogId = (typeof FURNITURE_CATALOG_IDS)[number];
+
+const FURNITURE_CATALOG_SET = new Set<string>(FURNITURE_CATALOG_IDS);
+
+export function isFurnitureCatalogId(val: unknown): val is FurnitureCatalogId {
+  return typeof val === 'string' && FURNITURE_CATALOG_SET.has(val);
+}
+
+export interface RoomFinishOverride {
+  floor?: PbrMaterialId;
+  wall?: PbrMaterialId;
+  ceiling?: PbrMaterialId;
+  skirting?: PbrMaterialId;
+  paintHex?: string;
+}
+
+export interface FurniturePlacement {
+  id: string;
+  catalogId: FurnitureCatalogId;
+  roomId: string;
+  /** Room-local centre offset in metres from room's top-left (minX, minY) corner. */
+  position: { x: number; z: number };
+  /** Rotation in degrees around Y axis (0..359). */
+  rotationDeg: number;
+  materialOverrides?: {
+    primary?: PbrMaterialId;
+    accent?: PbrMaterialId;
+  };
+}
+
+export interface ProInteriorConfig {
+  /** Render room-type floor/skirting/wall/ceiling finishes & detailed doors/windows in Realistic mode. */
+  showInteriorFinishes?: boolean;
+  /** Render room ceiling slabs & emissive luminaires (auto-enabled in walkthrough). */
+  showCeiling?: boolean;
+  /** Render placed furniture meshes in Realistic mode. */
+  showFurniture?: boolean;
+  /** Render capped (<= 4) shadowless warm interior point lights. */
+  showInteriorLights?: boolean;
+  /** Per-room finish overrides keyed by roomId. */
+  roomFinishes?: Record<string, RoomFinishOverride>;
+  /** Placed furniture & fixture items (room-local metres). */
+  furniture?: FurniturePlacement[];
+}
+
 export const SURFACE_IDS = [
   'exterior-wall',
   'interior-wall',
@@ -339,6 +400,8 @@ export interface ProRenderConfig {
   time?: ProSolarConfig;
   /** Optional Stage 5 exterior roof, chajja, balcony & site context settings. */
   exterior?: ProExteriorConfig;
+  /** Optional Stage 6 room finishes, furniture placements & interior lighting settings. */
+  interior?: ProInteriorConfig;
 }
 
 export interface ProProjectState {
@@ -1143,7 +1206,116 @@ function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefine
     }
   }
 
-  if (!cleanMaterials && !cleanPaintColors && !cleanTime && !cleanExterior) {
+  let cleanInterior: ProInteriorConfig | undefined;
+  if (rec.interior && typeof rec.interior === 'object' && !Array.isArray(rec.interior)) {
+    const rawInt = rec.interior as Record<string, unknown>;
+    const iOut: ProInteriorConfig = {};
+    if (typeof rawInt.showInteriorFinishes === 'boolean') {
+      iOut.showInteriorFinishes = rawInt.showInteriorFinishes;
+    }
+    if (typeof rawInt.showCeiling === 'boolean') {
+      iOut.showCeiling = rawInt.showCeiling;
+    }
+    if (typeof rawInt.showFurniture === 'boolean') {
+      iOut.showFurniture = rawInt.showFurniture;
+    }
+    if (typeof rawInt.showInteriorLights === 'boolean') {
+      iOut.showInteriorLights = rawInt.showInteriorLights;
+    }
+
+    if (
+      rawInt.roomFinishes &&
+      typeof rawInt.roomFinishes === 'object' &&
+      !Array.isArray(rawInt.roomFinishes)
+    ) {
+      const finOut: Record<string, RoomFinishOverride> = {};
+      for (const [roomId, rawFin] of Object.entries(
+        rawInt.roomFinishes as Record<string, unknown>
+      )) {
+        if (!roomId || typeof rawFin !== 'object' || !rawFin || Array.isArray(rawFin)) continue;
+        const rf = rawFin as Record<string, unknown>;
+        const cleanFin: RoomFinishOverride = {};
+        if (isPbrMaterialId(rf.floor)) cleanFin.floor = rf.floor;
+        if (isPbrMaterialId(rf.wall)) cleanFin.wall = rf.wall;
+        if (isPbrMaterialId(rf.ceiling)) cleanFin.ceiling = rf.ceiling;
+        if (isPbrMaterialId(rf.skirting)) cleanFin.skirting = rf.skirting;
+        const hex = normalizePaintHex(rf.paintHex);
+        if (hex) cleanFin.paintHex = hex;
+        if (Object.keys(cleanFin).length > 0) {
+          finOut[roomId] = cleanFin;
+        }
+      }
+      if (Object.keys(finOut).length > 0) {
+        iOut.roomFinishes = finOut;
+      }
+    }
+
+    if (Array.isArray(rawInt.furniture)) {
+      const furnOut: FurniturePlacement[] = [];
+      const seenIds = new Set<string>();
+      for (const entry of rawInt.furniture.slice(0, 120)) {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const e = entry as Record<string, unknown>;
+        if (
+          typeof e.id !== 'string' ||
+          !e.id.trim() ||
+          seenIds.has(e.id.trim()) ||
+          !isFurnitureCatalogId(e.catalogId) ||
+          typeof e.roomId !== 'string' ||
+          !e.roomId.trim()
+        ) {
+          continue;
+        }
+        const pos =
+          e.position && typeof e.position === 'object' && !Array.isArray(e.position)
+            ? (e.position as Record<string, unknown>)
+            : null;
+        if (!pos || typeof pos.x !== 'number' || typeof pos.z !== 'number') continue;
+        if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z)) continue;
+        const rawRot =
+          typeof e.rotationDeg === 'number' && Number.isFinite(e.rotationDeg) ? e.rotationDeg : 0;
+        const normRot = ((Math.round(rawRot) % 360) + 360) % 360;
+
+        let materialOverrides: FurniturePlacement['materialOverrides'];
+        if (
+          e.materialOverrides &&
+          typeof e.materialOverrides === 'object' &&
+          !Array.isArray(e.materialOverrides)
+        ) {
+          const mo = e.materialOverrides as Record<string, unknown>;
+          const cleanMo: { primary?: PbrMaterialId; accent?: PbrMaterialId } = {};
+          if (isPbrMaterialId(mo.primary)) cleanMo.primary = mo.primary;
+          if (isPbrMaterialId(mo.accent)) cleanMo.accent = mo.accent;
+          if (Object.keys(cleanMo).length > 0) {
+            materialOverrides = cleanMo;
+          }
+        }
+
+        const cleanId = e.id.trim();
+        seenIds.add(cleanId);
+        furnOut.push({
+          id: cleanId,
+          catalogId: e.catalogId,
+          roomId: e.roomId.trim(),
+          position: {
+            x: Math.max(0.05, Math.min(40, Math.round(pos.x * 1000) / 1000)),
+            z: Math.max(0.05, Math.min(40, Math.round(pos.z * 1000) / 1000)),
+          },
+          rotationDeg: normRot,
+          ...(materialOverrides ? { materialOverrides } : {}),
+        });
+      }
+      if (furnOut.length > 0) {
+        iOut.furniture = furnOut;
+      }
+    }
+
+    if (Object.keys(iOut).length > 0) {
+      cleanInterior = iOut;
+    }
+  }
+
+  if (!cleanMaterials && !cleanPaintColors && !cleanTime && !cleanExterior && !cleanInterior) {
     return undefined;
   }
   return {
@@ -1151,6 +1323,7 @@ function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefine
     ...(cleanPaintColors ? { paintColors: cleanPaintColors } : {}),
     ...(cleanTime ? { time: cleanTime } : {}),
     ...(cleanExterior ? { exterior: cleanExterior } : {}),
+    ...(cleanInterior ? { interior: cleanInterior } : {}),
   };
 }
 

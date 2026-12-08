@@ -60,6 +60,9 @@ export default defineConfig(({ mode }) => {
               './src/render/post/PostPipeline.ts',
               './src/render/scenes/buildingScene.ts',
               './src/render/scenes/siteScene.ts',
+              './src/render/scenes/interiorScene.ts',
+              './src/render/interior/furnitureCatalog.ts',
+              './src/render/controls/walkthrough.ts',
             ],
             'render-pack': [
               './src/render/materials/library.ts',
