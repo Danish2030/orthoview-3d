@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   DAILY_SOLVED: 'orthoview-daily-solved',
   PRO_PROJECT: 'vectordesk-pro-project',
   PRO_GALLERY: 'vectordesk-pro-gallery',
+  GALLERY_META: 'vectordesk-gallery-meta',
   WORKSPACE_SETTINGS: 'vectordesk-workspace-settings',
 } as const;
 

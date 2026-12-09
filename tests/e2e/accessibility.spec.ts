@@ -375,6 +375,28 @@ test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Sc
         });
       }
     );
+
+    test(
+      `scans Stage 9 Render Export, Video, Photo Mode & Gallery states in ${theme} theme across 390/1280 with zero violations`,
+      { tag: '@webgl' },
+      async ({ browser }) => {
+        await runThemedWebglMatrix(browser, theme, 'STAGE9', async ({ page, runScan }) => {
+          await page.goto('#/pro/floor-plan', { waitUntil: 'domcontentloaded' });
+          await page.waitForSelector('canvas', { timeout: 15_000 });
+          await page.getByTestId('open-render-export').click();
+          await expect(page.getByTestId('render-export-modal')).toBeVisible();
+          await runScan('stage9-render-still-tab');
+
+          await page.getByTestId('render-tab-photo').click();
+          await expect(page.getByTestId('photo-exposure-slider')).toBeVisible();
+          await runScan('stage9-render-photo-tab');
+
+          await page.getByTestId('render-tab-gallery').click();
+          await expect(page.getByTestId('gallery-quota-meter')).toBeVisible();
+          await runScan('stage9-render-gallery-tab');
+        });
+      }
+    );
   }
 
   test('verifies A5 interactive canvas invariants and keyboard camera toolbar controls', async ({

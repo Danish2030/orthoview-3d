@@ -1,8 +1,8 @@
 # VectorDesk — Live Progress Log
 
 **Last Updated:** 2026-12-09  
-**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 8 Complete (`phase-cd-stage-8`), Advancing to Stage 9**  
-**Current Branch Status:** `main` at `536bf6b` (PRs #12–#17 merged); `phase-cd-stage-6` (`568bddb`, PR #18 open & all CI checks green); `phase-cd-stage-7` (`cf2f246`); **`phase-cd-stage-8`** stacked — _note: final Stage 7–13 rollup PR must be retargeted to `main` after PR #18 merges_.
+**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 9 Complete (`phase-cd-stage-9`); Stage 6 Merged (`33d5959`); Stage 7 PR #19 Open**  
+**Current Branch Status:** `main` at `33d5959` (PR #18 Stage 6 merged via real merge commit; Dependabot PRs #7–#9 closed); `phase-cd-stage-7` (`cf2f246`, PR #19 open against `main`); `phase-cd-stage-8` (`49b18b4`, stacked on Stage 7); **`phase-cd-stage-9`** (stacked on Stage 8, unit/lint/typecheck/build verified).
 
 ---
 
@@ -52,6 +52,13 @@
   - **Question Parser `"What I Understood"` & Practice / Timed Mock (`S8-05`):** Upgraded `questionParser.ts` + `QuestionSolverModal.tsx` with explicit `understood` / `missingFields` / `unsupportedConditions` fields & live parameter overrides (`questionParser.test.ts` expanded to `53` verified prompts/cases); added `src/utils/practiceProgress.ts` & upgraded `QuizModal.tsx` with Practice vs Timed Mock countdown, topic filters, weak-topic CTA, original SVG badges, and validated JSON import/export.
   - **Verification (`phase-cd-stage-8`):** `npm run verify:all -- --skip-legacy-build` -> `9 PASS | 0 FAIL | 2 SKIPPED`; `36` Vitest files / `166` tests (`86.69%` Stmts / `80.06%` Branch); `0` Axe serious/critical violations across `140` states (`88 + 52`); Core Landing `93,690 B` gz (`7.86 kB` under `101.55 kB`); `0` errors across `44` `screenshot-pack.mjs` PNGs + Stage 8 visual probe (`docs/pr/STAGE-08.md`).
 
+- **Stage 9 — Render Export, Tiled Stills, Video Capture, IndexedDB Gallery & Photo Mode (`S9-01`..`S9-05`, `A4`, `A14`, `A15`) (IMPLEMENTED on `phase-cd-stage-9`, awaiting PR CI):**
+  - **Tiled High-Res Stills & Alpha PNG (`S9-01`, `S9-02`, `A14`):** Added `src/render/export/tiledCapture.ts` (`computeTiledRenderPlan` `<= 64 MP`, `setViewOffset` overlap-padded tiles, screen-space `GTAO`/`SMAA` excluded across stitches, `clearAlpha(0)` + `unpremultiplyRgbaBuffer` straight-alpha conversion); fixed mid-loop `composer.dispose()` / `WebGLRenderTarget` leak on uneven edge tiles so `composer.setSize` resizes cleanly.
+  - **Turntable Video Probe & Capture (`S9-03`, `A15`):** Added `src/render/export/videoCapture.ts` (`MediaRecorder.isTypeSupported` `vp9` -> `vp8` -> `mp4` fallback + clean unsupported notice, deterministic 360° orbit stepping, abort & camera restore).
+  - **IndexedDB Render Gallery (`S9-04`):** Added `src/render/export/renderGalleryDb.ts` (`vectordesk-render-gallery`, `navigator.storage.estimate()` usage meter, `QuotaExceededError` handling, compact metadata synced into `STORAGE_KEYS.GALLERY_META` / `collectStorageBackup()`, never storing binary blobs in `localStorage`).
+  - **Photo Mode & Lazy Dialog (`S9-05`, `A4`):** Added additive `ProRenderConfig.photo` (`__vdSchema = 1`), optional `BokehPass` in `PostPipeline.ts` + `RenderHost.ts`, and lazy `RenderExportModal.tsx` (`11.45 kB` gz, `0 B` in Core Landing); Ultra path tracing remains out of scope (`docs/BACKLOG.md`).
+  - **Verification (`phase-cd-stage-9`):** Prettier, ESLint, `tsc --noEmit`, and `vitest run --coverage` (**`37` files / `171` tests**, `86.69%` Stmts / `80.02%` Branch) all PASS; Core Landing measured **`93,640 B` gz** (`7.91 kB` under `101.55 kB`); Playwright E2E + Axe scan pending Stage 9 PR CI after Stages 7 & 8 merge.
+
 ---
 
 ## Prior Completed Milestones (`main@59f304c`)
@@ -64,4 +71,4 @@
 
 ## Exact Next Step (`A1`)
 
-- Re-read `docs/AAA-NERD-MASTER-PROMPT.md`, `docs/AAA-PROGRAM-AMENDMENTS.md`, `docs/RISK-REGISTER.md`, and `docs/BACKLOG.md`, branch `phase-cd-stage-9` off `phase-cd-stage-8`, and execute **Stage 9 — High-Res Tiled Stills, Video Turntable/Walkthrough & Gallery (`Ultra` stays in `BACKLOG.md`, `A4`)**.
+- Merge Stage 7 PR #19 once `main` post-merge CI (`33d5959`) and PR #19 CI are all green, then ship Stage 8 PR, then open & verify Stage 9 PR (`phase-cd-stage-9`), followed by Stages 10–13 and Housekeeping (`.github/dependabot.yml` ignore rules).

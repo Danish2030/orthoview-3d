@@ -1,10 +1,17 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import type { QualityConfig } from '../core/QualityManager';
 import { SafeGTAOPass } from './SafeGTAOPass';
+
+export interface PostBokehOptions {
+  enabled: boolean;
+  focus: number;
+  aperture: number;
+}
 
 export interface PostPipelineOptions {
   renderer: THREE.WebGLRenderer;
@@ -15,23 +22,25 @@ export interface PostPipelineOptions {
   pixelRatio: number;
   quality: QualityConfig;
   mode: 'technical' | 'shaded' | 'realistic';
+  bokeh?: PostBokehOptions;
 }
 
 export interface PostPipelineHandle {
   render: () => void;
   setSize: (width: number, height: number, pixelRatio: number) => void;
   setCamera: (camera: THREE.Camera) => void;
+  setBokehParams: (focus: number, aperture: number) => void;
   dispose: () => void;
 }
 
 /**
- * EffectComposer post-processing pipeline (`S-6`, `A8`, `A9`).
- * - Medium / High tiers compose `RenderPass -> [SafeGTAOPass] -> OutputPass -> SMAAPass` (`A8`).
+ * EffectComposer post-processing pipeline (`S-6`, `A8`, `A9`, `S9-05`).
+ * - Medium / High tiers compose `RenderPass -> [SafeGTAOPass] -> [BokehPass] -> OutputPass -> SMAAPass` (`A8`).
  * - Low / Technical tiers bypass composer and render direct-to-screen with hardware MSAA (`A8`).
  * - HDR Bloom is strictly disabled (`threshold > 1.0`, off in Stage 3 daylight scenes per `A9`).
  */
 export function createPostPipeline(opts: PostPipelineOptions): PostPipelineHandle | null {
-  const { renderer, scene, camera, width, height, pixelRatio, quality, mode } = opts;
+  const { renderer, scene, camera, width, height, pixelRatio, quality, mode, bokeh } = opts;
 
   if (!quality.useComposer || mode === 'technical') {
     return null;
@@ -61,6 +70,17 @@ export function createPostPipeline(opts: PostPipelineOptions): PostPipelineHandl
     composer.addPass(gtaoPass);
   }
 
+  let bokehPass: BokehPass | null = null;
+  if (bokeh?.enabled) {
+    bokehPass = new BokehPass(scene, camera, {
+      focus: bokeh.focus,
+      aperture: bokeh.aperture,
+      maxblur: 0.012,
+    });
+    bokehPass.setSize(bufW, bufH);
+    composer.addPass(bokehPass);
+  }
+
   const outputPass = new OutputPass();
   composer.addPass(outputPass);
 
@@ -88,6 +108,15 @@ export function createPostPipeline(opts: PostPipelineOptions): PostPipelineHandl
         gtaoPass.gtaoMaterial.defines.PERSPECTIVE_CAMERA = isPersp;
         gtaoPass.gtaoMaterial.needsUpdate = true;
       }
+      if (bokehPass) {
+        bokehPass.camera = nextCamera;
+      }
+    },
+    setBokehParams(focus: number, aperture: number) {
+      if (!bokehPass) return;
+      const uniforms = bokehPass.uniforms as Record<string, THREE.IUniform>;
+      if (uniforms.focus) uniforms.focus.value = focus;
+      if (uniforms.aperture) uniforms.aperture.value = aperture;
     },
     dispose() {
       for (const pass of composer.passes) {

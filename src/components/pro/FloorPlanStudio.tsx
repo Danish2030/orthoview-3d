@@ -1,6 +1,7 @@
 import React, { useState, useMemo, lazy, Suspense } from 'react';
-import { Plus, Trash2, DoorOpen, LayoutTemplate } from 'lucide-react';
+import { Camera, Plus, Trash2, DoorOpen, LayoutTemplate } from 'lucide-react';
 import { FormulaTooltip } from './FormulaTooltip';
+import type { RenderHostHandle } from '../../render/core/RenderHost';
 import {
   CadLayerId,
   ExteriorCameraPreset,
@@ -32,6 +33,9 @@ const ExteriorControls = lazy(() =>
 );
 const InteriorControls = lazy(() =>
   import('../render/InteriorControls').then((m) => ({ default: m.InteriorControls }))
+);
+const RenderExportModal = lazy(() =>
+  import('../render/RenderExportModal').then((m) => ({ default: m.RenderExportModal }))
 );
 
 interface FloorPlanStudioProps {
@@ -139,6 +143,8 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
     nonce: number;
   } | null>(null);
   const [viewMode, setViewMode] = useState<'2d' | 'split' | '3d'>('split');
+  const [isRenderExportOpen, setIsRenderExportOpen] = useState(false);
+  const [renderHost, setRenderHost] = useState<RenderHostHandle | null>(null);
   const [webglFallbackReason, setWebglFallbackReason] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
@@ -355,6 +361,20 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
           3D Model
         </button>
       </div>
+
+      {/* Stage 9 Render Export, Turntable Video & Photo Mode Launcher */}
+      <button
+        type="button"
+        data-testid="open-render-export"
+        onClick={() => {
+          if (viewMode === '2d') setViewMode('split');
+          setIsRenderExportOpen(true);
+        }}
+        className="px-3 py-1.5 rounded-full glass-pill hover:bg-current/10 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 vd-focus-ring"
+      >
+        <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>Render &amp; Photo</span>
+      </button>
 
       {/* Floor Selector when multi-storey (per-floor plan + void editing) */}
       {numFloors > 1 && (
@@ -816,6 +836,7 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
             walkthroughRoomRequest={walkthroughRoomReq}
             onWalkthroughChange={setWalkthroughActive}
             onWebGLFallback={setWebglFallbackReason}
+            onHostReady={setRenderHost}
             onTextureFallback={(ev: TextureFallbackEvent) => {
               onToast?.({
                 title: 'Offline procedural material active',
@@ -1302,48 +1323,78 @@ export const FloorPlanStudio: React.FC<FloorPlanStudioProps> = ({
   );
 
   return (
-    <ProWorkspaceShell
-      moduleTitle="Floor Plan"
-      inspectorTitle="Room Inspector"
-      inspectorCloseLabel="Close Room Inspector"
-      isDark={isDark}
-      unitSystem={project.unitSystem}
-      settings={settings}
-      onUpdateSettings={onUpdateSettings}
-      activeLayers={activeLayers}
-      onToggleLayer={onToggleLayer}
-      zoom={zoomLevel}
-      onZoomIn={() => setZoomLevel((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
-      onZoomOut={() => setZoomLevel((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))}
-      onZoomReset={() => {
-        setZoomLevel(1);
-        setPanOffsetMm({ x: 0, y: 0 });
-      }}
-      cursorCoord={cursorCoord}
-      viewportToolbarLeft={viewportToolbarLeft}
-      inspectorHeaderActions={
-        <button
-          type="button"
-          onClick={handleAddRoom}
-          className="px-2.5 py-1 rounded-full glass-pill-active text-xs font-semibold flex items-center gap-1 cursor-pointer"
-        >
-          <Plus className="w-3 h-3" />
-          <span>Add Room</span>
-        </button>
-      }
-      inspectorContent={inspectorContent}
-      isInspectorOpenMobile={isInspectorOpen}
-      onSetInspectorOpenMobile={setIsInspectorOpen}
-      activeTool={activeTool}
-      onSelectTool={setActiveTool}
-      webglFallbackReason={webglFallbackReason}
-      statusExtra={
-        <span>
-          {activeFloorMetrics.label} • {activeRooms.length} rooms
-        </span>
-      }
-    >
-      {stageViewport}
-    </ProWorkspaceShell>
+    <>
+      <ProWorkspaceShell
+        moduleTitle="Floor Plan"
+        inspectorTitle="Room Inspector"
+        inspectorCloseLabel="Close Room Inspector"
+        isDark={isDark}
+        unitSystem={project.unitSystem}
+        settings={settings}
+        onUpdateSettings={onUpdateSettings}
+        activeLayers={activeLayers}
+        onToggleLayer={onToggleLayer}
+        zoom={zoomLevel}
+        onZoomIn={() => setZoomLevel((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
+        onZoomOut={() => setZoomLevel((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))}
+        onZoomReset={() => {
+          setZoomLevel(1);
+          setPanOffsetMm({ x: 0, y: 0 });
+        }}
+        cursorCoord={cursorCoord}
+        viewportToolbarLeft={viewportToolbarLeft}
+        inspectorHeaderActions={
+          <button
+            type="button"
+            onClick={handleAddRoom}
+            className="px-2.5 py-1 rounded-full glass-pill-active text-xs font-semibold flex items-center gap-1 cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+            <span>Add Room</span>
+          </button>
+        }
+        inspectorContent={inspectorContent}
+        isInspectorOpenMobile={isInspectorOpen}
+        onSetInspectorOpenMobile={setIsInspectorOpen}
+        activeTool={activeTool}
+        onSelectTool={setActiveTool}
+        webglFallbackReason={webglFallbackReason}
+        statusExtra={
+          <span>
+            {activeFloorMetrics.label} • {activeRooms.length} rooms
+          </span>
+        }
+      >
+        {stageViewport}
+      </ProWorkspaceShell>
+
+      {isRenderExportOpen && (
+        <Suspense fallback={null}>
+          <RenderExportModal
+            isOpen={isRenderExportOpen}
+            onClose={() => setIsRenderExportOpen(false)}
+            isDark={isDark}
+            projectId={project.id}
+            projectName={project.name}
+            host={renderHost}
+            renderConfig={project.render}
+            renderMode={webglFallbackReason ? 'technical' : settings.renderMode}
+            onUpdateRenderConfig={(nextRender, historyOpts) => {
+              const nextProj: ProProjectState = { ...project };
+              if (nextRender) {
+                nextProj.render = nextRender;
+              } else {
+                delete nextProj.render;
+              }
+              onUpdateProject(nextProj, historyOpts);
+            }}
+            onSwitchToRealistic={() => onUpdateSettings({ renderMode: 'realistic' })}
+            onResetHomeCamera={() =>
+              setCameraPresetReq((prev) => ({ preset: 'corner', nonce: (prev?.nonce ?? 0) + 1 }))
+            }
+          />
+        </Suspense>
+      )}
+    </>
   );
 };
