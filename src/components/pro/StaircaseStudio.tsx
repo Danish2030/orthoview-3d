@@ -1,6 +1,12 @@
 import React, { useId, useState, useMemo, lazy, Suspense } from 'react';
 import { CheckCircle2, AlertTriangle, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
-import { CadLayerId, ProProjectState, StaircaseConfig } from '../../types/pro';
+import {
+  CadLayerId,
+  ProProjectState,
+  StaircaseConfig,
+  StairRailingStyle,
+  StairTreadMaterial,
+} from '../../types/pro';
 import { ThemeMode } from '../../types';
 import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { formatElevation, formatLength } from '../../utils/proUnits';
@@ -40,9 +46,29 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
   const [hoveredStep, setHoveredStep] = useState<number | null>(null);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [cursorCoord, setCursorCoord] = useState<ProCursorCoordMm | null>(null);
+  const [webglFallbackReason, setWebglFallbackReason] = useState<string | null>(null);
   const fid = useId();
   const accentHex = getResolvedAccent(accentId, isDark).hex;
   const handrailH = Math.max(750, Math.min(1200, stair.handrailHeightMm || 900));
+  const treadMaterial: StairTreadMaterial = project.render?.staircase?.treadMaterial ?? 'stone';
+  const railingStyle: StairRailingStyle = project.render?.staircase?.railingStyle ?? 'steel';
+
+  const handleUpdateStairRender = (patch: {
+    treadMaterial?: StairTreadMaterial;
+    railingStyle?: StairRailingStyle;
+  }) => {
+    const nextStairRender = {
+      ...(project.render?.staircase ?? {}),
+      ...patch,
+    };
+    onUpdateProject({
+      ...project,
+      render: {
+        ...(project.render ?? {}),
+        staircase: nextStairRender,
+      },
+    });
+  };
 
   // Computed Architectural Stair Calculations per Stair Type
   const calc = useMemo(() => {
@@ -1020,6 +1046,11 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
             isDark={isDark}
             accentHex={accentHex}
             handrailH={handrailH}
+            mode={webglFallbackReason ? 'technical' : settings.renderMode}
+            qualityPref={settings.renderQuality}
+            treadMaterial={treadMaterial}
+            railingStyle={railingStyle}
+            onWebGLFallback={setWebglFallbackReason}
           />
         </Suspense>
       )}
@@ -1029,6 +1060,51 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
   const inspectorContent = (
     <div className="space-y-4">
       <div className="text-[10px] text-[var(--ink-muted)] font-cad-mono">2R+T Comfort Check</div>
+
+      {/* 3D Materials & Balustrade (`S7-01`) */}
+      <div className="space-y-2">
+        <span className="text-[11px] opacity-60 block">3D Treads &amp; Balustrade</span>
+        <div
+          role="group"
+          aria-label="Stair tread material"
+          className="grid grid-cols-3 gap-1 p-0.5 rounded-xl glass-pill text-[11px] font-semibold text-center"
+        >
+          {(['stone', 'tile', 'timber'] as const).map((tm) => (
+            <button
+              key={tm}
+              type="button"
+              data-testid={`stair-tread-${tm}`}
+              aria-pressed={treadMaterial === tm}
+              onClick={() => handleUpdateStairRender({ treadMaterial: tm })}
+              className={`py-1 rounded-lg capitalize cursor-pointer ${
+                treadMaterial === tm ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+              }`}
+            >
+              {tm}
+            </button>
+          ))}
+        </div>
+        <div
+          role="group"
+          aria-label="Stair balustrade railing style"
+          className="grid grid-cols-2 gap-1 p-0.5 rounded-xl glass-pill text-[11px] font-semibold text-center"
+        >
+          {(['steel', 'glass'] as const).map((rs) => (
+            <button
+              key={rs}
+              type="button"
+              data-testid={`stair-rail-${rs}`}
+              aria-pressed={railingStyle === rs}
+              onClick={() => handleUpdateStairRender({ railingStyle: rs })}
+              className={`py-1 rounded-lg capitalize cursor-pointer ${
+                railingStyle === rs ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+              }`}
+            >
+              {rs === 'steel' ? 'Steel Rails' : 'Glass Panels'}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Staircase Type */}
       <div className="space-y-1">
@@ -1260,6 +1336,7 @@ export const StaircaseStudio: React.FC<StaircaseStudioProps> = ({
       inspectorContent={inspectorContent}
       isInspectorOpenMobile={isInspectorOpen}
       onSetInspectorOpenMobile={setIsInspectorOpen}
+      webglFallbackReason={webglFallbackReason}
       statusExtra={<span>{calc.totalRisers} risers</span>}
     >
       {stageViewport}

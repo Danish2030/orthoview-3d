@@ -45,6 +45,106 @@ const VIEWPORTS = [
   { label: 'desktop-1280', width: 1280, height: 800 },
 ] as const;
 
+async function runThemedWebglMatrix(
+  browser: import('@playwright/test').Browser,
+  theme: 'blueprint' | 'paper',
+  label: string,
+  scanStates: (ctx: {
+    page: import('@playwright/test').Page;
+    vp: (typeof VIEWPORTS)[number];
+    runScan: (stateName: string) => Promise<void>;
+  }) => Promise<void>
+) {
+  const baseline = loadBaseline();
+  const newViolations: Array<{
+    matrixKey: string;
+    id: string;
+    impact: string;
+    description: string;
+    nodes: string[];
+  }> = [];
+  let totalSeriousOrCritical = 0;
+  let statesScanned = 0;
+
+  for (const vp of VIEWPORTS) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+    });
+    const page = await context.newPage();
+
+    const runtimeErrors: string[] = [];
+    await page.addInitScript(
+      ({ t }: { t: string }) => {
+        window.localStorage.setItem('orthoview-theme', t);
+        window.localStorage.setItem('orthoview-accent', 'cyan');
+        window.localStorage.setItem(
+          'orthoview-user',
+          JSON.stringify({
+            name: 'Alex Morgan',
+            email: '',
+            branch: 'Demo Profile',
+            initials: 'AM',
+            isDemo: true,
+          })
+        );
+        document.addEventListener('securitypolicyviolation', (e) => {
+          const w = window as unknown as { __vdCspViolations?: string[] };
+          w.__vdCspViolations ??= [];
+          w.__vdCspViolations.push(`${e.violatedDirective}: ${e.blockedURI}`);
+        });
+      },
+      { t: theme }
+    );
+    page.on('pageerror', (err) => runtimeErrors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') runtimeErrors.push(msg.text());
+    });
+
+    const runScan = async (stateName: string) => {
+      await page.waitForTimeout(80);
+      statesScanned += 1;
+      const results = await new AxeBuilder({ page }).analyze();
+      const severe = results.violations.filter(
+        (v) => v.impact === 'serious' || v.impact === 'critical'
+      );
+      for (const v of severe) {
+        totalSeriousOrCritical += v.nodes.length;
+        const isAllowed = baseline.allowed.some(
+          (entry) =>
+            entry.id === v.id &&
+            (entry.surface === '*' || entry.surface === stateName) &&
+            entry.impact === v.impact
+        );
+        if (!isAllowed) {
+          newViolations.push({
+            matrixKey: `${vp.label}/${theme}/${stateName}`,
+            id: v.id,
+            impact: v.impact || 'unknown',
+            description: v.description,
+            nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ')),
+          });
+        }
+      }
+    };
+
+    await scanStates({ page, vp, runScan });
+
+    const csp = await page
+      .evaluate(
+        () => (window as unknown as { __vdCspViolations?: string[] }).__vdCspViolations ?? []
+      )
+      .catch(() => [] as string[]);
+    expect(runtimeErrors, `Errors on ${label} ${vp.label}/${theme}`).toEqual([]);
+    expect(csp, `CSP violations on ${label} ${vp.label}/${theme}`).toEqual([]);
+    await context.close();
+  }
+
+  console.log(
+    `[A11Y ${label}:${theme}] Scanned ${statesScanned} states across 390/1280: totalSeriousOrCritical=${totalSeriousOrCritical}, newViolations=${newViolations.length}`
+  );
+  expect(newViolations, JSON.stringify(newViolations, null, 2)).toEqual([]);
+}
+
 test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Scan', () => {
   test.setTimeout(120_000);
 
@@ -172,99 +272,25 @@ test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Sc
       `scans Stage 6 Interior, Furniture & Walkthrough active states in ${theme} theme across 390/1280 with zero violations`,
       { tag: '@webgl' },
       async ({ browser }) => {
-        const baseline = loadBaseline();
-        const newViolations: Array<{
-          matrixKey: string;
-          id: string;
-          impact: string;
-          description: string;
-          nodes: string[];
-        }> = [];
-        let totalSeriousOrCritical = 0;
-        let statesScanned = 0;
-
-        for (const vp of VIEWPORTS) {
-          const context = await browser.newContext({
-            viewport: { width: vp.width, height: vp.height },
-          });
-          const page = await context.newPage();
-
-          const runtimeErrors: string[] = [];
-          await page.addInitScript(
-            ({ t }: { t: string }) => {
-              window.localStorage.setItem('orthoview-theme', t);
-              window.localStorage.setItem('orthoview-accent', 'cyan');
-              window.localStorage.setItem(
-                'orthoview-user',
-                JSON.stringify({
-                  name: 'Alex Morgan',
-                  email: '',
-                  branch: 'Demo Profile',
-                  initials: 'AM',
-                  isDemo: true,
-                })
-              );
-              document.addEventListener('securitypolicyviolation', (e) => {
-                const w = window as unknown as { __vdCspViolations?: string[] };
-                w.__vdCspViolations ??= [];
-                w.__vdCspViolations.push(`${e.violatedDirective}: ${e.blockedURI}`);
-              });
-            },
-            { t: theme }
-          );
-          page.on('pageerror', (err) => runtimeErrors.push(err.message));
-          page.on('console', (msg) => {
-            if (msg.type() === 'error') runtimeErrors.push(msg.text());
-          });
-
+        await runThemedWebglMatrix(browser, theme, 'STAGE6', async ({ page, vp, runScan }) => {
           await page.goto('#/pro/floor-plan', { waitUntil: 'domcontentloaded' });
           await page.waitForSelector('canvas', { timeout: 15_000 });
 
-          const openInspectorIfMobile = async () => {
-            if (vp.width < 1024) {
-              await page.getByRole('button', { name: 'Inspector' }).click();
-            }
-          };
+          if (vp.width < 1024) {
+            await page.getByRole('button', { name: 'Inspector' }).click();
+          }
 
-          const runStageScan = async (stateName: string) => {
-            await page.waitForTimeout(80);
-            statesScanned += 1;
-            const results = await new AxeBuilder({ page }).analyze();
-            const severe = results.violations.filter(
-              (v) => v.impact === 'serious' || v.impact === 'critical'
-            );
-            for (const v of severe) {
-              totalSeriousOrCritical += v.nodes.length;
-              const isAllowed = baseline.allowed.some(
-                (entry) =>
-                  entry.id === v.id &&
-                  (entry.surface === '*' || entry.surface === stateName) &&
-                  entry.impact === v.impact
-              );
-              if (!isAllowed) {
-                newViolations.push({
-                  matrixKey: `${vp.label}/${theme}/${stateName}`,
-                  id: v.id,
-                  impact: v.impact || 'unknown',
-                  description: v.description,
-                  nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ')),
-                });
-              }
-            }
-          };
-
-          await openInspectorIfMobile();
           await page.getByTestId('inspector-tab-materials').click();
           await expect(page.getByTestId('material-picker')).toBeVisible();
-          await runStageScan('materials-tab');
+          await runScan('materials-tab');
 
           await page.getByTestId('inspector-tab-exterior').click();
           await expect(page.getByTestId('exterior-controls')).toBeVisible();
-          await runStageScan('exterior-tab');
+          await runScan('exterior-tab');
 
           await page.getByTestId('inspector-tab-interior').click();
           await expect(page.getByTestId('interior-controls')).toBeVisible();
-          await runStageScan('interior-tab-technical');
+          await runScan('interior-tab-technical');
 
           await page.getByTestId('interior-switch-realistic').click();
           await expect(page.getByRole('radio', { name: 'Realistic' })).toHaveAttribute(
@@ -274,7 +300,7 @@ test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Sc
           await page.getByTestId('interior-auto-furnish').click();
           await expect(page.getByTestId('placed-furniture-sofa-3seat').first()).toBeVisible();
           await page.getByTestId('rotate-furniture-sofa-3seat').first().click();
-          await runStageScan('interior-tab-furniture-placed');
+          await runScan('interior-tab-furniture-placed');
 
           if (vp.width < 1024) {
             await page.getByRole('button', { name: /Done/i }).click();
@@ -283,22 +309,46 @@ test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Sc
           await page.getByTestId('viewport-walkthrough-toggle').click();
           await expect(page.getByTestId('walkthrough-hud')).toBeVisible();
           await expect(page.getByTestId('walk-step-forward')).toBeVisible();
-          await runStageScan('walkthrough-active');
+          await runScan('walkthrough-active');
+        });
+      }
+    );
 
-          const csp = await page
-            .evaluate(
-              () => (window as unknown as { __vdCspViolations?: string[] }).__vdCspViolations ?? []
-            )
-            .catch(() => [] as string[]);
-          expect(runtimeErrors, `Errors on Stage 6 ${vp.label}/${theme}`).toEqual([]);
-          expect(csp, `CSP violations on Stage 6 ${vp.label}/${theme}`).toEqual([]);
-          await context.close();
-        }
+    test(
+      `scans Stage 7 Pro 3D & CAD states in ${theme} theme across 390/1280 with zero violations`,
+      { tag: '@webgl' },
+      async ({ browser }) => {
+        await runThemedWebglMatrix(browser, theme, 'STAGE7', async ({ page, runScan }) => {
+          await page.goto('#/pro/staircase', { waitUntil: 'domcontentloaded' });
+          await page.getByRole('button', { name: '3D Model' }).click();
+          await expect(page.locator('[data-testid="staircase-3d-viewport"] canvas')).toBeVisible();
+          await runScan('stage7-staircase-3d');
 
-        console.log(
-          `[A11Y STAGE6:${theme}] Scanned ${statesScanned} Stage 6 states across 390/1280: totalSeriousOrCritical=${totalSeriousOrCritical}, newViolations=${newViolations.length}`
-        );
-        expect(newViolations, JSON.stringify(newViolations, null, 2)).toEqual([]);
+          await page.goto('#/pro/column-grid', { waitUntil: 'domcontentloaded' });
+          await page.getByTestId('column-view-3d').click();
+          await expect(
+            page.locator('[data-testid="column-grid-3d-viewport"] canvas')
+          ).toBeVisible();
+          await page.getByTestId('column-xray-toggle').click();
+          await runScan('stage7-column-grid-3d-xray');
+
+          await page.goto('#/pro/mep-overlay', { waitUntil: 'domcontentloaded' });
+          await page.getByTestId('mep-view-3d').click();
+          await expect(page.locator('[data-testid="mep-3d-viewport"] canvas')).toBeVisible();
+          await runScan('stage7-mep-3d');
+
+          await page.goto('#/pro/site-far', { waitUntil: 'domcontentloaded' });
+          await page.getByTestId('site-view-3d').click();
+          await expect(page.locator('[data-testid="site-3d-canvas"] canvas')).toBeVisible();
+          await runScan('stage7-site-3d');
+
+          await page.goto('#/pro/elevation-section', { waitUntil: 'domcontentloaded' });
+          await page.getByTestId('elevation-mode-rendered').click();
+          await expect(page.locator('[data-testid="elevation-3d-canvas"] canvas')).toBeVisible();
+          await page.getByTestId('elevation-view-section').click();
+          await expect(page.locator('[data-testid="elevation-3d-canvas"] canvas')).toBeVisible();
+          await runScan('stage7-elevation-rendered-section');
+        });
       }
     );
   }

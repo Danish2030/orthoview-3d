@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { MapPin, CheckCircle2, AlertTriangle, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { CadLayerId, ProProjectState, SitePlotParams } from '../../types/pro';
 import { ThemeMode } from '../../types';
@@ -6,8 +6,14 @@ import { AccentId, getResolvedAccent } from '../../utils/accentTheme';
 import { formatArea, formatLength, formatPlotArea } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
 import { DEFAULT_WORKSPACE_SETTINGS, WorkspaceSettings } from '../../utils/workspaceSettings';
+import { computeSiteFootprintTransform } from '../../render/scenes/siteVolumeScene';
 import { FormulaTooltip } from './FormulaTooltip';
 import { ProCursorCoordMm, ProWorkspaceShell, getSvgCursorCoordMm } from './ProWorkspaceShell';
+import { StudioSkeleton } from '../StudioSkeleton';
+
+const Site3DCanvas = lazy(() =>
+  import('./Site3DCanvas').then((m) => ({ default: m.Site3DCanvas }))
+);
 
 interface SitePlanFarStudioProps {
   project: ProProjectState;
@@ -32,9 +38,11 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
 }) => {
   const isDark = theme === 'blueprint';
   const site = project.sitePlot;
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
   const [zoom, setZoom] = useState<number>(1);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [cursorCoord, setCursorCoord] = useState<ProCursorCoordMm | null>(null);
+  const [webglFallbackReason, setWebglFallbackReason] = useState<string | null>(null);
   const fid = useId();
   const accentHex = getResolvedAccent(accentId, isDark).hex;
 
@@ -91,16 +99,36 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
   const vbX = baseVbX + baseVbW / 2 - vbW / 2;
   const vbY = baseVbY + baseVbH / 2 - vbH / 2;
 
-  // Proposed building block centered inside buildable envelope
-  const proposedW =
-    calc.bW > 1200 ? Math.min(calc.bW * 0.84, Math.max(3000, calc.bW - 1200)) : calc.bW * 0.84;
-  const proposedD =
-    calc.bD > 1400 ? Math.min(calc.bD * 0.78, Math.max(3000, calc.bD - 1400)) : calc.bD * 0.78;
-  const proposedX = site.setbackLeftMm + (calc.bW - proposedW) / 2;
-  const proposedY = site.setbackFrontMm + (calc.bD - proposedD) / 2;
+  // Ground-floor room footprint mapped into plot buildable envelope using proMetrics single source of truth
+  const footprint = useMemo(
+    () => computeSiteFootprintTransform(project, metrics),
+    [project, metrics]
+  );
 
   const viewportToolbarLeft = (
     <div className="flex flex-wrap items-center gap-2 min-w-0">
+      <div className="p-1 rounded-full glass-pill flex items-center gap-1 text-[11px] font-semibold shadow-sm">
+        <button
+          type="button"
+          data-testid="site-view-2d"
+          onClick={() => setViewMode('2d')}
+          className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer ${
+            viewMode === '2d' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+          }`}
+        >
+          2D Site
+        </button>
+        <button
+          type="button"
+          data-testid="site-view-3d"
+          onClick={() => setViewMode('3d')}
+          className={`px-2.5 sm:px-3 py-1 rounded-full transition-all cursor-pointer ${
+            viewMode === '3d' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+          }`}
+        >
+          3D Envelope
+        </button>
+      </div>
       {/* Plot Area Badge */}
       <div className="px-3 py-1 rounded-full glass-pill text-[11px] font-semibold flex items-center gap-2 font-cad-mono tabular-nums">
         <MapPin className="w-3.5 h-3.5 text-rose-500" />
@@ -162,38 +190,41 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
     </div>
   );
 
-  const viewportToolbarRight = (
-    <div className="hidden sm:flex items-center gap-1 p-1 rounded-full glass-pill text-[11px]">
-      <button
-        type="button"
-        onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
-        aria-label="Zoom out site plan"
-        title="Zoom Out"
-        className="p-1 rounded-full hover:bg-current/10 cursor-pointer"
-      >
-        <ZoomOut className="w-3.5 h-3.5" />
-      </button>
-      <span className="px-1 font-cad-mono text-[10px] tabular-nums">{Math.round(zoom * 100)}%</span>
-      <button
-        type="button"
-        onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
-        aria-label="Zoom in site plan"
-        title="Zoom In"
-        className="p-1 rounded-full hover:bg-current/10 cursor-pointer"
-      >
-        <ZoomIn className="w-3.5 h-3.5" />
-      </button>
-      <button
-        type="button"
-        onClick={() => setZoom(1)}
-        aria-label="Reset site plan fit"
-        title="Reset Fit"
-        className="p-1 rounded-full hover:bg-current/10 cursor-pointer"
-      >
-        <Maximize2 className="w-3.5 h-3.5" />
-      </button>
-    </div>
-  );
+  const viewportToolbarRight =
+    viewMode === '2d' ? (
+      <div className="hidden sm:flex items-center gap-1 p-1 rounded-full glass-pill text-[11px]">
+        <button
+          type="button"
+          onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
+          aria-label="Zoom out site plan"
+          title="Zoom Out"
+          className="p-1 rounded-full hover:bg-current/10 cursor-pointer"
+        >
+          <ZoomOut className="w-3.5 h-3.5" />
+        </button>
+        <span className="px-1 font-cad-mono text-[10px] tabular-nums">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button
+          type="button"
+          onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+          aria-label="Zoom in site plan"
+          title="Zoom In"
+          className="p-1 rounded-full hover:bg-current/10 cursor-pointer"
+        >
+          <ZoomIn className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setZoom(1)}
+          aria-label="Reset site plan fit"
+          title="Reset Fit"
+          className="p-1 rounded-full hover:bg-current/10 cursor-pointer"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    ) : null;
 
   const stageViewport = (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -203,323 +234,399 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
       >
         Estimate only. Verify against local rules and a qualified professional.
       </div>
-      <div className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 overflow-hidden">
-        <svg
-          viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-          preserveAspectRatio="xMidYMid meet"
-          onMouseMove={(e) => setCursorCoord(getSvgCursorCoordMm(e, settings.snapMm))}
-          onMouseLeave={() => setCursorCoord(null)}
-          className="w-full h-full max-h-[82vh]"
-        >
-          {/* Abutting Public Road on Front */}
-          <g>
-            <rect
-              x="-3200"
-              y={roadTopY}
-              width={site.plotWidthMm + 6400}
-              height={site.roadWidthMm}
-              fill={isDark ? '#1c1c22' : '#dbe3ec'}
-              stroke={isDark ? '#52525b' : '#64748b'}
-              strokeWidth="45"
+      {viewMode === '3d' ? (
+        <div className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 overflow-hidden">
+          <Suspense fallback={<StudioSkeleton />}>
+            <Site3DCanvas
+              project={project}
+              isDark={isDark}
+              accentHex={accentHex}
+              mode={settings.renderMode}
+              qualityPref={settings.renderQuality}
+              onWebGLFallback={setWebglFallbackReason}
             />
-            <line
-              x1="-3200"
-              y1={roadTopY + 550}
-              x2={site.plotWidthMm + 3200}
-              y2={roadTopY + 550}
-              stroke={isDark ? '#52525b' : '#94a3b8'}
-              strokeWidth="22"
-            />
-            <line
-              x1="-3200"
-              y1={-roadGap - 550}
-              x2={site.plotWidthMm + 3200}
-              y2={-roadGap - 550}
-              stroke={isDark ? '#52525b' : '#94a3b8'}
-              strokeWidth="22"
-            />
-
-            <line
-              x1="-3200"
-              y1={roadCenterY}
-              x2={site.plotWidthMm + 3200}
-              y2={roadCenterY}
-              stroke="#f59e0b"
-              strokeWidth="65"
-              strokeDasharray="360 220"
-            />
-            <rect
-              x={site.plotWidthMm / 2 - 4200}
-              y={roadCenterY - 260}
-              width="8400"
-              height="500"
-              rx="120"
-              fill={isDark ? '#09090b' : '#ffffff'}
-              fillOpacity="0.92"
-              stroke={isDark ? '#3f3f46' : '#cbd5e1'}
-              strokeWidth="25"
-            />
-            <text
-              x={site.plotWidthMm / 2}
-              y={roadCenterY + 80}
-              fontSize="260"
-              fontWeight="800"
-              textAnchor="middle"
-              fill={isDark ? '#f4f4f6' : '#0f172a'}
-            >
-              ABUTTING PUBLIC ROAD ({formatLength(site.roadWidthMm, project.unitSystem)} WIDE)
-            </text>
-          </g>
-
-          {/* Dual-Tone North Compass Rose */}
-          <g
-            transform={`translate(${site.plotWidthMm + 2300}, 1500) rotate(${site.northAngleDeg})`}
+          </Suspense>
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 overflow-hidden">
+          <svg
+            viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
+            preserveAspectRatio="xMidYMid meet"
+            onMouseMove={(e) => setCursorCoord(getSvgCursorCoordMm(e, settings.snapMm))}
+            onMouseLeave={() => setCursorCoord(null)}
+            className="w-full h-full max-h-[82vh]"
           >
-            <circle
-              cx="0"
-              cy="0"
-              r="850"
-              fill={isDark ? '#141418' : '#ffffff'}
-              stroke={isDark ? '#e4e4e7' : '#0f172a'}
-              strokeWidth="45"
-            />
-            <circle
-              cx="0"
-              cy="0"
-              r="680"
-              fill="none"
-              stroke={isDark ? '#52525b' : '#cbd5e1'}
-              strokeWidth="18"
-              strokeDasharray="60 40"
-            />
-            <polygon points="0,-620 260,340 0,160" fill={accentHex} />
-            <polygon points="0,-620 -260,340 0,160" fill={isDark ? '#e4e4e7' : '#0f172a'} />
-            <text
-              x="0"
-              y="-960"
-              fontSize="340"
-              fontWeight="900"
-              textAnchor="middle"
-              fill={isDark ? '#f4f4f6' : '#0f172a'}
-            >
-              N
-            </text>
-          </g>
-
-          {/* Main Gate Entry Arrow */}
-          <g>
-            <line
-              x1={site.plotWidthMm * 0.25}
-              y1={-roadGap}
-              x2={site.plotWidthMm * 0.25}
-              y2="650"
-              stroke={accentHex}
-              strokeWidth="55"
-            />
-            <polygon
-              points={`${site.plotWidthMm * 0.25},820 ${site.plotWidthMm * 0.25 - 180},460 ${site.plotWidthMm * 0.25 + 180},460`}
-              fill={accentHex}
-            />
-            <text
-              x={site.plotWidthMm * 0.25 + 260}
-              y="420"
-              fontSize="220"
-              fontWeight="800"
-              fill={accentHex}
-            >
-              ENTRY GATE
-            </text>
-          </g>
-
-          {/* Plot Boundary */}
-          <rect
-            x="0"
-            y="0"
-            width={site.plotWidthMm}
-            height={site.plotDepthMm}
-            fill={isDark ? '#141418' : '#ffffff'}
-            stroke="#ef4444"
-            strokeWidth="85"
-          />
-
-          {/* Buildable Envelope or Warning Overlay */}
-          {calc.hasZeroBuildableArea ? (
-            <g
-              transform={`translate(${site.plotWidthMm / 2}, ${site.plotDepthMm / 2})`}
-              textAnchor="middle"
-            >
+            {/* Abutting Public Road on Front */}
+            <g>
               <rect
-                x="-4200"
-                y="-650"
-                width="8400"
-                height="1300"
-                rx="180"
-                fill="rgba(239, 68, 68, 0.14)"
-                stroke="#ef4444"
-                strokeWidth="65"
-                strokeDasharray="180 100"
+                x="-3200"
+                y={roadTopY}
+                width={site.plotWidthMm + 6400}
+                height={site.roadWidthMm}
+                fill={isDark ? '#1c1c22' : '#dbe3ec'}
+                stroke={isDark ? '#52525b' : '#64748b'}
+                strokeWidth="45"
               />
-              <text y="-80" fontSize="360" fontWeight="900" fill="#ef4444">
-                SETBACKS EXCEED PLOT DIMENSIONS
-              </text>
-              <text y="340" fontSize="250" fontWeight="700" fill={isDark ? '#fca5a5' : '#b91c1c'}>
-                Reduce setbacks or increase plot width/depth
+              <line
+                x1="-3200"
+                y1={roadTopY + 550}
+                x2={site.plotWidthMm + 3200}
+                y2={roadTopY + 550}
+                stroke={isDark ? '#52525b' : '#94a3b8'}
+                strokeWidth="22"
+              />
+              <line
+                x1="-3200"
+                y1={-roadGap - 550}
+                x2={site.plotWidthMm + 3200}
+                y2={-roadGap - 550}
+                stroke={isDark ? '#52525b' : '#94a3b8'}
+                strokeWidth="22"
+              />
+
+              <line
+                x1="-3200"
+                y1={roadCenterY}
+                x2={site.plotWidthMm + 3200}
+                y2={roadCenterY}
+                stroke="#f59e0b"
+                strokeWidth="65"
+                strokeDasharray="360 220"
+              />
+              <rect
+                x={site.plotWidthMm / 2 - 4200}
+                y={roadCenterY - 260}
+                width="8400"
+                height="500"
+                rx="120"
+                fill={isDark ? '#09090b' : '#ffffff'}
+                fillOpacity="0.92"
+                stroke={isDark ? '#3f3f46' : '#cbd5e1'}
+                strokeWidth="25"
+              />
+              <text
+                x={site.plotWidthMm / 2}
+                y={roadCenterY + 80}
+                fontSize="260"
+                fontWeight="800"
+                textAnchor="middle"
+                fill={isDark ? '#f4f4f6' : '#0f172a'}
+              >
+                ABUTTING PUBLIC ROAD ({formatLength(site.roadWidthMm, project.unitSystem)} WIDE)
               </text>
             </g>
-          ) : (
-            <>
-              <rect
-                x={site.setbackLeftMm}
-                y={site.setbackFrontMm}
-                width={calc.bW}
-                height={calc.bD}
-                fill={isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(2, 132, 199, 0.08)'}
+
+            {/* Dual-Tone North Compass Rose */}
+            <g
+              transform={`translate(${site.plotWidthMm + 2300}, 1500) rotate(${site.northAngleDeg})`}
+            >
+              <circle
+                cx="0"
+                cy="0"
+                r="850"
+                fill={isDark ? '#141418' : '#ffffff'}
+                stroke={isDark ? '#e4e4e7' : '#0f172a'}
+                strokeWidth="45"
+              />
+              <circle
+                cx="0"
+                cy="0"
+                r="680"
+                fill="none"
+                stroke={isDark ? '#52525b' : '#cbd5e1'}
+                strokeWidth="18"
+                strokeDasharray="60 40"
+              />
+              <polygon points="0,-620 260,340 0,160" fill={accentHex} />
+              <polygon points="0,-620 -260,340 0,160" fill={isDark ? '#e4e4e7' : '#0f172a'} />
+              <text
+                x="0"
+                y="-960"
+                fontSize="340"
+                fontWeight="900"
+                textAnchor="middle"
+                fill={isDark ? '#f4f4f6' : '#0f172a'}
+              >
+                N
+              </text>
+            </g>
+
+            {/* Main Gate Entry Arrow */}
+            <g>
+              <line
+                x1={site.plotWidthMm * 0.25}
+                y1={-roadGap}
+                x2={site.plotWidthMm * 0.25}
+                y2="650"
                 stroke={accentHex}
                 strokeWidth="55"
-                strokeDasharray="220 120"
               />
+              <polygon
+                points={`${site.plotWidthMm * 0.25},820 ${site.plotWidthMm * 0.25 - 180},460 ${site.plotWidthMm * 0.25 + 180},460`}
+                fill={accentHex}
+              />
+              <text
+                x={site.plotWidthMm * 0.25 + 260}
+                y="420"
+                fontSize="220"
+                fontWeight="800"
+                fill={accentHex}
+              >
+                ENTRY GATE
+              </text>
+            </g>
 
-              {proposedW > 0 && proposedD > 0 && (
-                <rect
-                  x={proposedX}
-                  y={proposedY}
-                  width={proposedW}
-                  height={proposedD}
-                  fill={isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.05)'}
-                  stroke={isDark ? '#94a3b8' : '#475569'}
-                  strokeWidth="35"
-                />
-              )}
+            {/* Plot Boundary */}
+            <rect
+              x="0"
+              y="0"
+              width={site.plotWidthMm}
+              height={site.plotDepthMm}
+              fill={isDark ? '#141418' : '#ffffff'}
+              stroke="#ef4444"
+              strokeWidth="85"
+            />
 
+            {/* Buildable Envelope or Warning Overlay */}
+            {calc.hasZeroBuildableArea ? (
               <g
-                transform={`translate(${site.setbackLeftMm + calc.bW / 2}, ${site.setbackFrontMm + calc.bD / 2})`}
+                transform={`translate(${site.plotWidthMm / 2}, ${site.plotDepthMm / 2})`}
                 textAnchor="middle"
               >
-                <text
-                  y="-160"
-                  fontSize="330"
-                  fontWeight="900"
-                  fill={isDark ? '#f4f4f6' : '#0f172a'}
-                >
-                  MAX BUILDABLE ENVELOPE
+                <rect
+                  x="-4200"
+                  y="-650"
+                  width="8400"
+                  height="1300"
+                  rx="180"
+                  fill="rgba(239, 68, 68, 0.14)"
+                  stroke="#ef4444"
+                  strokeWidth="65"
+                  strokeDasharray="180 100"
+                />
+                <text y="-80" fontSize="360" fontWeight="900" fill="#ef4444">
+                  SETBACKS EXCEED PLOT DIMENSIONS
                 </text>
-                <text y="210" fontSize="280" fontWeight="700" fill={isDark ? '#cbd5e1' : '#334155'}>
-                  {formatLength(calc.bW, project.unitSystem)} ×{' '}
-                  {formatLength(calc.bD, project.unitSystem)}
-                </text>
-                <text y="560" fontSize="255" fontWeight="800" fill={accentHex}>
-                  Allowable Envelope: {formatArea(calc.buildableFootprintSqM, project.unitSystem)} (
-                  {calc.allowableGroundCoveragePct.toFixed(1)}% Max Allowable)
+                <text y="340" fontSize="250" fontWeight="700" fill={isDark ? '#fca5a5' : '#b91c1c'}>
+                  Reduce setbacks or increase plot width/depth
                 </text>
               </g>
-            </>
-          )}
+            ) : (
+              <>
+                <rect
+                  x={site.setbackLeftMm}
+                  y={site.setbackFrontMm}
+                  width={calc.bW}
+                  height={calc.bD}
+                  fill={isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(2, 132, 199, 0.08)'}
+                  stroke={accentHex}
+                  strokeWidth="55"
+                  strokeDasharray="220 120"
+                />
 
-          {/* Setback Dimension Callouts */}
-          <g
-            stroke={isDark ? '#94a3b8' : '#475569'}
-            fill={isDark ? '#e2e8f0' : '#1e293b'}
-            strokeWidth="32"
-          >
-            <line
-              x1={site.plotWidthMm / 2}
-              y1="0"
-              x2={site.plotWidthMm / 2}
-              y2={Math.min(site.plotDepthMm, site.setbackFrontMm)}
-            />
-            <text
-              x={site.plotWidthMm / 2 + 160}
-              y={Math.min(site.plotDepthMm / 2, site.setbackFrontMm / 2) + 70}
-              fontSize="220"
-              fontWeight="700"
-              stroke="none"
-            >
-              Front: {formatLength(site.setbackFrontMm, project.unitSystem)}
-            </text>
+                {footprint.plottedRooms.length > 0 && (
+                  <g data-testid="site-plotted-footprint">
+                    {footprint.plottedRooms.map((room) => (
+                      <g key={room.roomId}>
+                        <polygon
+                          points={room.polygonMm.map((p) => `${p.x},${p.y}`).join(' ')}
+                          fill={
+                            !footprint.fitsSetbackEnvelope
+                              ? isDark
+                                ? 'rgba(239, 68, 68, 0.14)'
+                                : 'rgba(239, 68, 68, 0.10)'
+                              : isDark
+                                ? 'rgba(148, 163, 184, 0.16)'
+                                : 'rgba(51, 65, 85, 0.08)'
+                          }
+                          stroke={
+                            !footprint.fitsSetbackEnvelope
+                              ? '#ef4444'
+                              : isDark
+                                ? '#cbd5e1'
+                                : '#334155'
+                          }
+                          strokeWidth="30"
+                        />
+                        {room.widthMm >= 1800 && room.depthMm >= 1400 && (
+                          <text
+                            x={room.centroidMm.x}
+                            y={room.centroidMm.y + 45}
+                            fontSize="175"
+                            fontWeight="700"
+                            textAnchor="middle"
+                            fill={isDark ? '#e2e8f0' : '#1e293b'}
+                            opacity="0.72"
+                          >
+                            {room.name.toUpperCase()}
+                          </text>
+                        )}
+                      </g>
+                    ))}
+                    {footprint.wallSegmentsMm.map((w, idx) => (
+                      <line
+                        key={`site-wall-${idx}`}
+                        x1={w.x0}
+                        y1={w.y0}
+                        x2={w.x1}
+                        y2={w.y1}
+                        stroke={
+                          !footprint.fitsSetbackEnvelope
+                            ? '#ef4444'
+                            : isDark
+                              ? '#e4e4e7'
+                              : '#0f172a'
+                        }
+                        strokeWidth={w.isExterior ? '70' : '40'}
+                      />
+                    ))}
+                  </g>
+                )}
 
-            <line
-              x1={site.plotWidthMm / 2}
-              y1={Math.max(0, site.plotDepthMm - site.setbackRearMm)}
-              x2={site.plotWidthMm / 2}
-              y2={site.plotDepthMm}
-            />
-            <text
-              x={site.plotWidthMm / 2 + 160}
-              y={site.plotDepthMm - Math.min(site.plotDepthMm / 2, site.setbackRearMm / 2) + 70}
-              fontSize="220"
-              fontWeight="700"
-              stroke="none"
-            >
-              Rear: {formatLength(site.setbackRearMm, project.unitSystem)}
-            </text>
+                <g
+                  transform={`translate(${site.setbackLeftMm + calc.bW / 2}, ${site.setbackFrontMm + calc.bD / 2})`}
+                  textAnchor="middle"
+                >
+                  <rect
+                    x="-2650"
+                    y="-420"
+                    width="5300"
+                    height="1120"
+                    rx="140"
+                    fill={isDark ? '#09090b' : '#ffffff'}
+                    fillOpacity="0.82"
+                  />
+                  <text
+                    y="-160"
+                    fontSize="330"
+                    fontWeight="900"
+                    fill={isDark ? '#f4f4f6' : '#0f172a'}
+                  >
+                    MAX BUILDABLE ENVELOPE
+                  </text>
+                  <text
+                    y="210"
+                    fontSize="280"
+                    fontWeight="700"
+                    fill={isDark ? '#cbd5e1' : '#334155'}
+                  >
+                    {formatLength(calc.bW, project.unitSystem)} ×{' '}
+                    {formatLength(calc.bD, project.unitSystem)}
+                  </text>
+                  <text y="560" fontSize="255" fontWeight="800" fill={accentHex}>
+                    Allowable Envelope: {formatArea(calc.buildableFootprintSqM, project.unitSystem)}{' '}
+                    ({calc.allowableGroundCoveragePct.toFixed(1)}% Max Allowable)
+                  </text>
+                </g>
+              </>
+            )}
 
-            <line
-              x1="0"
-              y1={site.plotDepthMm / 2}
-              x2={Math.min(site.plotWidthMm, site.setbackLeftMm)}
-              y2={site.plotDepthMm / 2}
-            />
-            <text
-              x={Math.min(site.plotWidthMm / 2, site.setbackLeftMm / 2)}
-              y={site.plotDepthMm / 2 - 120}
-              fontSize="210"
-              textAnchor="middle"
-              fontWeight="700"
-              stroke="none"
+            {/* Setback Dimension Callouts */}
+            <g
+              stroke={isDark ? '#94a3b8' : '#475569'}
+              fill={isDark ? '#e2e8f0' : '#1e293b'}
+              strokeWidth="32"
             >
-              {formatLength(site.setbackLeftMm, project.unitSystem)}
-            </text>
+              <line
+                x1={site.plotWidthMm / 2}
+                y1="0"
+                x2={site.plotWidthMm / 2}
+                y2={Math.min(site.plotDepthMm, site.setbackFrontMm)}
+              />
+              <text
+                x={site.plotWidthMm / 2 + 160}
+                y={Math.min(site.plotDepthMm / 2, site.setbackFrontMm / 2) + 70}
+                fontSize="220"
+                fontWeight="700"
+                stroke="none"
+              >
+                Front: {formatLength(site.setbackFrontMm, project.unitSystem)}
+              </text>
 
-            <line
-              x1={Math.max(0, site.plotWidthMm - site.setbackRightMm)}
-              y1={site.plotDepthMm / 2}
-              x2={site.plotWidthMm}
-              y2={site.plotDepthMm / 2}
-            />
-            <text
-              x={site.plotWidthMm - Math.min(site.plotWidthMm / 2, site.setbackRightMm / 2)}
-              y={site.plotDepthMm / 2 - 120}
-              fontSize="210"
-              textAnchor="middle"
-              fontWeight="700"
-              stroke="none"
-            >
-              {formatLength(site.setbackRightMm, project.unitSystem)}
-            </text>
-          </g>
+              <line
+                x1={site.plotWidthMm / 2}
+                y1={Math.max(0, site.plotDepthMm - site.setbackRearMm)}
+                x2={site.plotWidthMm / 2}
+                y2={site.plotDepthMm}
+              />
+              <text
+                x={site.plotWidthMm / 2 + 160}
+                y={site.plotDepthMm - Math.min(site.plotDepthMm / 2, site.setbackRearMm / 2) + 70}
+                fontSize="220"
+                fontWeight="700"
+                stroke="none"
+              >
+                Rear: {formatLength(site.setbackRearMm, project.unitSystem)}
+              </text>
 
-          {/* Plot Overall Dimension Lines */}
-          <g stroke="#ef4444" fill="#ef4444" strokeWidth="42">
-            <line x1="0" y1="-360" x2={site.plotWidthMm} y2="-360" />
-            <line x1="0" y1="-520" x2="0" y2="-200" />
-            <line x1={site.plotWidthMm} y1="-520" x2={site.plotWidthMm} y2="-200" />
-            <text
-              x={site.plotWidthMm / 2}
-              y="-480"
-              fontSize="270"
-              fontWeight="800"
-              textAnchor="middle"
-              stroke="none"
-            >
-              PLOT WIDTH: {formatLength(site.plotWidthMm, project.unitSystem)}
-            </text>
+              <line
+                x1="0"
+                y1={site.plotDepthMm / 2}
+                x2={Math.min(site.plotWidthMm, site.setbackLeftMm)}
+                y2={site.plotDepthMm / 2}
+              />
+              <text
+                x={Math.min(site.plotWidthMm / 2, site.setbackLeftMm / 2)}
+                y={site.plotDepthMm / 2 - 120}
+                fontSize="210"
+                textAnchor="middle"
+                fontWeight="700"
+                stroke="none"
+              >
+                {formatLength(site.setbackLeftMm, project.unitSystem)}
+              </text>
 
-            <line x1="-600" y1="0" x2="-600" y2={site.plotDepthMm} />
-            <line x1="-760" y1="0" x2="-440" y2="0" />
-            <line x1="-760" y1={site.plotDepthMm} x2="-440" y2={site.plotDepthMm} />
-            <text
-              x="-820"
-              y={site.plotDepthMm / 2}
-              fontSize="270"
-              fontWeight="800"
-              textAnchor="end"
-              stroke="none"
-            >
-              PLOT DEPTH: {formatLength(site.plotDepthMm, project.unitSystem)}
-            </text>
-          </g>
-        </svg>
-      </div>
+              <line
+                x1={Math.max(0, site.plotWidthMm - site.setbackRightMm)}
+                y1={site.plotDepthMm / 2}
+                x2={site.plotWidthMm}
+                y2={site.plotDepthMm / 2}
+              />
+              <text
+                x={site.plotWidthMm - Math.min(site.plotWidthMm / 2, site.setbackRightMm / 2)}
+                y={site.plotDepthMm / 2 - 120}
+                fontSize="210"
+                textAnchor="middle"
+                fontWeight="700"
+                stroke="none"
+              >
+                {formatLength(site.setbackRightMm, project.unitSystem)}
+              </text>
+            </g>
+
+            {/* Plot Overall Dimension Lines */}
+            <g stroke="#ef4444" fill="#ef4444" strokeWidth="42">
+              <line x1="0" y1="-360" x2={site.plotWidthMm} y2="-360" />
+              <line x1="0" y1="-520" x2="0" y2="-200" />
+              <line x1={site.plotWidthMm} y1="-520" x2={site.plotWidthMm} y2="-200" />
+              <text
+                x={site.plotWidthMm / 2}
+                y="-480"
+                fontSize="270"
+                fontWeight="800"
+                textAnchor="middle"
+                stroke="none"
+              >
+                PLOT WIDTH: {formatLength(site.plotWidthMm, project.unitSystem)}
+              </text>
+
+              <line x1="-600" y1="0" x2="-600" y2={site.plotDepthMm} />
+              <line x1="-760" y1="0" x2="-440" y2="0" />
+              <line x1="-760" y1={site.plotDepthMm} x2="-440" y2={site.plotDepthMm} />
+              <text
+                x="-820"
+                y={site.plotDepthMm / 2}
+                fontSize="270"
+                fontWeight="800"
+                textAnchor="end"
+                stroke="none"
+              >
+                PLOT DEPTH: {formatLength(site.plotDepthMm, project.unitSystem)}
+              </text>
+            </g>
+          </svg>
+        </div>
+      )}
     </div>
   );
 
@@ -894,8 +1001,9 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
 
           <div className="p-2.5 rounded-xl border border-current/10 bg-current/[0.03] text-[10px] leading-relaxed opacity-75 space-y-1">
             <p>
-              Building placement on the plot is not modelled yet; setback fit checks overall
-              footprint dimensions only ({formatLength(calc.drawnWidthMm, project.unitSystem)} ×{' '}
+              Building placement is centered inside the buildable envelope for visual setback
+              verification; setback fit checks overall footprint dimensions (
+              {formatLength(calc.drawnWidthMm, project.unitSystem)} ×{' '}
               {formatLength(calc.drawnDepthMm, project.unitSystem)} vs{' '}
               {formatLength(calc.bW, project.unitSystem)} ×{' '}
               {formatLength(calc.bD, project.unitSystem)}).
@@ -934,6 +1042,7 @@ export const SitePlanFarStudio: React.FC<SitePlanFarStudioProps> = ({
       inspectorContent={inspectorContent}
       isInspectorOpenMobile={isInspectorOpen}
       onSetInspectorOpenMobile={setIsInspectorOpen}
+      webglFallbackReason={webglFallbackReason}
       statusExtra={<span>Coverage {calc.groundCoveragePct.toFixed(1)}%</span>}
     >
       {stageViewport}
