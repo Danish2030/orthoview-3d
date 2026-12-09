@@ -1,8 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Download, RotateCcw, AlertTriangle, CheckCircle2, Ruler, Wand2 } from 'lucide-react';
 import { LineProblemParams, ThemeMode } from '../types';
+import { buildConstructionSteps, type ConstructionStep } from '../utils/constructionSteps';
 import { Q1_DEFAULT_LINE } from '../utils/examBank';
 import { parseLineQuestion } from '../utils/questionParser';
+import { ConstructionPlayer } from './ConstructionPlayer';
 
 interface LineSolverStudioProps {
   params: LineProblemParams;
@@ -21,6 +23,32 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [questionText, setQuestionText] = useState('');
   const [parsedStatus, setParsedStatus] = useState<string | null>(null);
+  const [activePrimitives, setActivePrimitives] = useState<Set<string> | null>(null);
+  const [showConstructionLines, setShowConstructionLines] = useState(true);
+
+  const steps = useMemo(() => buildConstructionSteps({ kind: 'lines', params }), [params]);
+
+  const handleStepChange = useCallback(
+    ({
+      step,
+      showConstructionLines: show,
+    }: {
+      step: ConstructionStep;
+      showConstructionLines: boolean;
+    }) => {
+      setActivePrimitives(new Set(step.primitives));
+      setShowConstructionLines(show);
+    },
+    []
+  );
+
+  const hasPrim = (id: string) => (activePrimitives ? activePrimitives.has(id) : true);
+  const showTlFv = hasPrim('tl-fv') && showConstructionLines;
+  const showLocusBPrime = hasPrim('locus-b-prime') && showConstructionLines;
+  const showTlTv = hasPrim('tl-tv') && showConstructionLines;
+  const showLocusB = hasPrim('locus-b') && showConstructionLines;
+  const showFinalViews = hasPrim('final-fv') && hasPrim('final-tv');
+  const showTraces = hasPrim('traces') && showConstructionLines;
 
   const handleSolveLineQuestion = (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,10 +192,11 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
                 <Wand2 className="w-3.5 h-3.5 opacity-80" />
                 Ask Line Question
               </span>
-              <span className="text-[10px] opacity-55">Auto-Plot Locus</span>
+              <span className="text-[10px] opacity-75">Auto-Plot Locus</span>
             </div>
             <textarea
               rows={2}
+              aria-label="Engineering graphics straight line question"
               value={questionText}
               onChange={(e) => setQuestionText(e.target.value)}
               placeholder="e.g. Line AB 75 mm long, end A 15 mm above HP and 25 mm in front of VP, inclined 35° to HP and 40° to VP..."
@@ -230,10 +259,11 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
             ].map((item) => (
               <div key={item.key} className="p-3.5 rounded-2xl glass-card space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium opacity-80">{item.label}</span>
+                  <span className="font-medium opacity-85">{item.label}</span>
                   <div className="flex items-center gap-1">
                     <input
                       type="number"
+                      aria-label={`${item.label} (${item.unit})`}
                       min={item.min}
                       max={item.max}
                       value={params[item.key]}
@@ -248,11 +278,12 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
                       }}
                       className="w-16 px-2 py-0.5 text-right text-xs font-semibold rounded-lg glass-input tabular-nums"
                     />
-                    <span className="text-[11px] opacity-55 w-5">{item.unit}</span>
+                    <span className="text-[11px] opacity-75 w-5">{item.unit}</span>
                   </div>
                 </div>
                 <input
                   type="range"
+                  aria-label={`${item.label} slider`}
                   min={item.min}
                   max={item.max}
                   value={params[item.key]}
@@ -333,7 +364,7 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
             <Ruler className="w-4 h-4 opacity-70" />
             <span>Orthographic Projection of Straight Line AB — Rotation / Locus Method</span>
           </div>
-          <span className="text-[11px] opacity-55">
+          <span className="text-[11px] opacity-80">
             {studentName ? `${studentName} • ` : ''}First-Angle Orthographic
           </span>
         </div>
@@ -383,72 +414,90 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
             {calc.isValid && (
               <>
                 {/* Locus of b' and b */}
-                <line
-                  x1="120"
-                  y1={bPrime.y}
-                  x2="680"
-                  y2={bPrime.y}
-                  stroke={strokeMuted}
-                  strokeWidth="0.9"
-                  strokeDasharray="8 3 2 3"
-                />
-                <text x="580" y={bPrime.y - 6} fill={strokeMuted} fontSize="10">
-                  Locus of b&apos;
-                </text>
+                {showLocusBPrime && (
+                  <>
+                    <line
+                      x1="120"
+                      y1={bPrime.y}
+                      x2="680"
+                      y2={bPrime.y}
+                      stroke={strokeMuted}
+                      strokeWidth="0.9"
+                      strokeDasharray="8 3 2 3"
+                    />
+                    <text x="580" y={bPrime.y - 6} fill={strokeMuted} fontSize="10">
+                      Locus of b&apos;
+                    </text>
+                  </>
+                )}
 
-                <line
-                  x1="120"
-                  y1={bPlan.y}
-                  x2="680"
-                  y2={bPlan.y}
-                  stroke={strokeMuted}
-                  strokeWidth="0.9"
-                  strokeDasharray="8 3 2 3"
-                />
-                <text x="580" y={bPlan.y + 14} fill={strokeMuted} fontSize="10">
-                  Locus of b
-                </text>
+                {showLocusB && (
+                  <>
+                    <line
+                      x1="120"
+                      y1={bPlan.y}
+                      x2="680"
+                      y2={bPlan.y}
+                      stroke={strokeMuted}
+                      strokeWidth="0.9"
+                      strokeDasharray="8 3 2 3"
+                    />
+                    <text x="580" y={bPlan.y + 14} fill={strokeMuted} fontSize="10">
+                      Locus of b
+                    </text>
+                  </>
+                )}
 
                 {/* True Length Construction Lines (Thin) */}
-                <line
-                  x1={aPrime.x}
-                  y1={aPrime.y}
-                  x2={b1Prime.x}
-                  y2={b1Prime.y}
-                  stroke={strokeAccent}
-                  strokeWidth="1.2"
-                  strokeDasharray="5 3"
-                />
-                <text x={b1Prime.x + 6} y={b1Prime.y - 4} fill={strokeAccent} fontSize="10">
-                  b1&apos; (TL={params.trueLength}, θ={params.thetaHP}°)
-                </text>
+                {showTlFv && (
+                  <>
+                    <line
+                      x1={aPrime.x}
+                      y1={aPrime.y}
+                      x2={b1Prime.x}
+                      y2={b1Prime.y}
+                      stroke={strokeAccent}
+                      strokeWidth="1.2"
+                      strokeDasharray="5 3"
+                    />
+                    <text x={b1Prime.x + 6} y={b1Prime.y - 4} fill={strokeAccent} fontSize="10">
+                      b1&apos; (TL={params.trueLength}, θ={params.thetaHP}°)
+                    </text>
+                  </>
+                )}
 
-                <line
-                  x1={aPlan.x}
-                  y1={aPlan.y}
-                  x2={b2Plan.x}
-                  y2={b2Plan.y}
-                  stroke={strokeAccent}
-                  strokeWidth="1.2"
-                  strokeDasharray="5 3"
-                />
-                <text x={b2Plan.x + 6} y={b2Plan.y + 12} fill={strokeAccent} fontSize="10">
-                  b2 (TL={params.trueLength}, φ={params.phiVP}°)
-                </text>
+                {showTlTv && (
+                  <>
+                    <line
+                      x1={aPlan.x}
+                      y1={aPlan.y}
+                      x2={b2Plan.x}
+                      y2={b2Plan.y}
+                      stroke={strokeAccent}
+                      strokeWidth="1.2"
+                      strokeDasharray="5 3"
+                    />
+                    <text x={b2Plan.x + 6} y={b2Plan.y + 12} fill={strokeAccent} fontSize="10">
+                      b2 (TL={params.trueLength}, φ={params.phiVP}°)
+                    </text>
+                  </>
+                )}
 
                 {/* End B Projector */}
-                <line
-                  x1={bPrime.x}
-                  y1={bPrime.y}
-                  x2={bPlan.x}
-                  y2={bPlan.y}
-                  stroke={strokeMuted}
-                  strokeWidth="0.9"
-                  strokeDasharray="4 3"
-                />
+                {hasPrim('b-proj') && showConstructionLines && (
+                  <line
+                    x1={bPrime.x}
+                    y1={bPrime.y}
+                    x2={bPlan.x}
+                    y2={bPlan.y}
+                    stroke={strokeMuted}
+                    strokeWidth="0.9"
+                    strokeDasharray="4 3"
+                  />
+                )}
 
                 {/* Trace Extension Lines */}
-                {calc.hasVT && (
+                {showTraces && calc.hasVT && (
                   <>
                     <line
                       x1={aPlan.x}
@@ -490,7 +539,7 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
                   </>
                 )}
 
-                {calc.hasHT && (
+                {showTraces && calc.hasHT && (
                   <>
                     <line
                       x1={aPrime.x}
@@ -523,26 +572,30 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
                   </>
                 )}
 
-                {/* Final Dark Front View a'b' */}
-                <line
-                  x1={aPrime.x}
-                  y1={aPrime.y}
-                  x2={bPrime.x}
-                  y2={bPrime.y}
-                  stroke={strokePrimary}
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                />
-                {/* Final Dark Top View ab */}
-                <line
-                  x1={aPlan.x}
-                  y1={aPlan.y}
-                  x2={bPlan.x}
-                  y2={bPlan.y}
-                  stroke={strokePrimary}
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                />
+                {showFinalViews && (
+                  <>
+                    {/* Final Dark Front View a'b' */}
+                    <line
+                      x1={aPrime.x}
+                      y1={aPrime.y}
+                      x2={bPrime.x}
+                      y2={bPrime.y}
+                      stroke={strokePrimary}
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                    />
+                    {/* Final Dark Top View ab */}
+                    <line
+                      x1={aPlan.x}
+                      y1={aPlan.y}
+                      x2={bPlan.x}
+                      y2={bPlan.y}
+                      stroke={strokePrimary}
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                    />
+                  </>
+                )}
 
                 {/* Point Markers & Labels */}
                 <circle cx={aPrime.x} cy={aPrime.y} r="3.2" fill={strokePrimary} />
@@ -556,16 +609,20 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
                   a&apos;
                 </text>
 
-                <circle cx={bPrime.x} cy={bPrime.y} r="3.2" fill={strokePrimary} />
-                <text
-                  x={bPrime.x + 6}
-                  y={bPrime.y - 6}
-                  fill={strokePrimary}
-                  fontSize="11"
-                  fontWeight="600"
-                >
-                  b&apos; ({calc.lenFV.toFixed(1)}mm)
-                </text>
+                {showFinalViews && (
+                  <>
+                    <circle cx={bPrime.x} cy={bPrime.y} r="3.2" fill={strokePrimary} />
+                    <text
+                      x={bPrime.x + 6}
+                      y={bPrime.y - 6}
+                      fill={strokePrimary}
+                      fontSize="11"
+                      fontWeight="600"
+                    >
+                      b&apos; ({calc.lenFV.toFixed(1)}mm)
+                    </text>
+                  </>
+                )}
 
                 <circle cx={aPlan.x} cy={aPlan.y} r="3.2" fill={strokePrimary} />
                 <text
@@ -578,19 +635,33 @@ export const LineSolverStudio: React.FC<LineSolverStudioProps> = ({
                   a
                 </text>
 
-                <circle cx={bPlan.x} cy={bPlan.y} r="3.2" fill={strokePrimary} />
-                <text
-                  x={bPlan.x + 6}
-                  y={bPlan.y + 14}
-                  fill={strokePrimary}
-                  fontSize="11"
-                  fontWeight="600"
-                >
-                  b ({calc.lenTV.toFixed(1)}mm)
-                </text>
+                {showFinalViews && (
+                  <>
+                    <circle cx={bPlan.x} cy={bPlan.y} r="3.2" fill={strokePrimary} />
+                    <text
+                      x={bPlan.x + 6}
+                      y={bPlan.y + 14}
+                      fill={strokePrimary}
+                      fontSize="11"
+                      fontWeight="600"
+                    >
+                      b ({calc.lenTV.toFixed(1)}mm)
+                    </text>
+                  </>
+                )}
               </>
             )}
           </svg>
+        </div>
+
+        <div className="px-4 pb-3 shrink-0">
+          <ConstructionPlayer
+            steps={steps}
+            title="Straight-Line Construction Engine"
+            isDark={isDark}
+            defaultAtEnd
+            onStepChange={handleStepChange}
+          />
         </div>
       </section>
     </div>

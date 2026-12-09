@@ -22,8 +22,18 @@ import { useViewportKeyboard } from '../hooks/useViewportKeyboard';
 import {
   acquireSharedAcademicRenderer,
   createStage3RenderLoop,
+  ResourceTracker,
   type Stage3RenderLoopHandle,
 } from '../render/core';
+import { prefersReducedMotion } from '../render/controls/academicTween';
+import {
+  buildAcademicStencilSectionGroup,
+  buildProjectorLinesGroup,
+  createThickSilhouetteEdges,
+  resolveAcademicSolidMaterial,
+  type ProjectorLinesResult,
+  type ThickSilhouetteResult,
+} from '../render/scenes/academicSolidRig';
 import { disposeObject3D } from '../utils/threeLifecycle';
 import {
   DisplayOptions,
@@ -68,6 +78,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const loopRef = useRef<Stage3RenderLoopHandle | null>(null);
   const highlightGroupRef = useRef<THREE.Group | null>(null);
   const isAutoSpinRef = useRef<boolean>(false);
+  const isUnfoldPlayingRef = useRef<boolean>(false);
   const lastMatrixRef = useRef<number[] | null>(null);
 
   const [webglContextLost, setWebglContextLost] = useState<boolean>(false);
@@ -91,12 +102,26 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
   const isDark = theme === 'blueprint';
 
-  // Animation of the Unfold Glass Box
+  // Animation of the Unfold Glass Box (honors prefers-reduced-motion cleanly)
   useEffect(() => {
+    isUnfoldPlayingRef.current = isUnfoldPlaying;
     if (!isUnfoldPlaying) return;
+    if (prefersReducedMotion()) {
+      const target = displayOptions.unfoldProgress >= 100 ? 0 : 100;
+      queueMicrotask(() => {
+        onUpdateDisplayOptions({
+          ...displayOptions,
+          show3DPlanes: true,
+          unfoldProgress: target,
+        });
+        setIsUnfoldPlaying(false);
+      });
+      return;
+    }
     const interval = setInterval(() => {
       onUpdateDisplayOptions({
         ...displayOptions,
+        show3DPlanes: true,
         unfoldProgress: (displayOptions.unfoldProgress + 2) % 102,
       });
     }, 40);
@@ -125,7 +150,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       queueMicrotask(() => setWebglContextLost(true));
     }
 
-    // Scene
+    // Scene + deterministic ResourceTracker (`S8-01`)
+    const tracker = new ResourceTracker();
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(isDark ? 0x0a0a0c : 0xf4f5f7);
 
@@ -361,7 +387,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     scene.add(sightGroup);
 
     // ==========================================
-    // SOLID MESH WITH SUPERB CAD MATERIALS
+    // SOLID MESH & STAGE 8 RIG (`Line2`, Stencil Cut, Projectors)
     // ==========================================
     const solidGroup = new THREE.Group();
     solidGroup.rotation.set(
@@ -372,73 +398,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     );
     scene.add(solidGroup);
 
-    let solidMaterial: THREE.Material;
-
-    if (displayOptions.renderStyle === 'aluminum') {
-      // 1. Brushed Aerospace Aluminum
-      solidMaterial = new THREE.MeshStandardMaterial({
-        color: isDark ? 0xc8d5e0 : 0xe2e8f0,
-        metalness: 0.9,
-        roughness: 0.22,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
-      });
-    } else if (displayOptions.renderStyle === 'steel') {
-      // 2. Machined Tool Steel
-      solidMaterial = new THREE.MeshStandardMaterial({
-        color: isDark ? 0x64748b : 0x94a3b8,
-        metalness: 0.85,
-        roughness: 0.32,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
-      });
-    } else if (displayOptions.renderStyle === 'anodized') {
-      // 3. Anodized Electric Cobalt
-      solidMaterial = new THREE.MeshStandardMaterial({
-        color: isDark ? 0x0284c7 : 0x0369a1,
-        metalness: 0.75,
-        roughness: 0.25,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
-      });
-    } else if (displayOptions.renderStyle === 'glass') {
-      // 4. Optical Smoked Resin / Polycarbonate
-      solidMaterial = new THREE.MeshPhysicalMaterial({
-        color: isDark ? 0x38bdf8 : 0x0284c7,
-        metalness: 0.05,
-        roughness: 0.1,
-        transmission: 0.85,
-        thickness: 2.5,
-        transparent: true,
-        opacity: 0.7,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
-      });
-    } else {
-      // 5. High-Precision Polymer (Delrin White / Matte CAD)
-      solidMaterial = new THREE.MeshStandardMaterial({
-        color: isDark ? 0x1e293b : 0xf1f5f9,
-        metalness: 0.15,
-        roughness: 0.38,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
-      });
-    }
-
-    // Studio Toolbar Wireframe & X-Ray Overrides
-    if (isWireframe) {
-      (solidMaterial as THREE.MeshStandardMaterial).wireframe = true;
-    }
-    if (isXRay) {
-      solidMaterial.transparent = true;
-      solidMaterial.opacity = 0.35;
-      solidMaterial.depthWrite = false;
-    }
+    const isTransparentStyle = isXRay || displayOptions.renderStyle === 'glass';
+    const solidMaterial = resolveAcademicSolidMaterial({
+      style: displayOptions.renderStyle,
+      isDark,
+      isWireframe,
+      isXRay,
+      tracker,
+    });
 
     // Synced accent color for Section Cut & 3D Highlighting
     const accentColorHex =
@@ -447,18 +414,27 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     let activeClipPlanes: THREE.Plane[] = [];
 
+    geometry.computeBoundingBox();
+    const solidBox =
+      geometry.boundingBox ||
+      new THREE.Box3(
+        new THREE.Vector3(-dimensions.length / 2, 0, -dimensions.width / 2),
+        new THREE.Vector3(dimensions.length / 2, dimensions.height, dimensions.width / 2)
+      );
+
     if (sectionAxis !== 'off') {
-      geometry.computeBoundingBox();
-      const bbox =
-        geometry.boundingBox ||
-        new THREE.Box3(
-          new THREE.Vector3(-dimensions.length / 2, 0, -dimensions.width / 2),
-          new THREE.Vector3(dimensions.length / 2, dimensions.height, dimensions.width / 2)
-        );
       const minVal =
-        sectionAxis === 'x' ? bbox.min.x : sectionAxis === 'y' ? bbox.min.y : bbox.min.z;
+        sectionAxis === 'x'
+          ? solidBox.min.x
+          : sectionAxis === 'y'
+            ? solidBox.min.y
+            : solidBox.min.z;
       const maxVal =
-        sectionAxis === 'x' ? bbox.max.x : sectionAxis === 'y' ? bbox.max.y : bbox.max.z;
+        sectionAxis === 'x'
+          ? solidBox.max.x
+          : sectionAxis === 'y'
+            ? solidBox.max.y
+            : solidBox.max.z;
       const centerVal = (minVal + maxVal) / 2;
       const halfSpan = (maxVal - minVal) / 2 || 30;
       const offsetVal = centerVal + (sectionOffsetPct / 100) * halfSpan;
@@ -470,99 +446,118 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         normal = new THREE.Vector3(sectionFlip ? 1 : -1, 0, 0);
         planeCenter = new THREE.Vector3(
           offsetVal,
-          (bbox.min.y + bbox.max.y) / 2,
-          (bbox.min.z + bbox.max.z) / 2
+          (solidBox.min.y + solidBox.max.y) / 2,
+          (solidBox.min.z + solidBox.max.z) / 2
         );
       } else if (sectionAxis === 'y') {
         normal = new THREE.Vector3(0, sectionFlip ? 1 : -1, 0);
         planeCenter = new THREE.Vector3(
-          (bbox.min.x + bbox.max.x) / 2,
+          (solidBox.min.x + solidBox.max.x) / 2,
           offsetVal,
-          (bbox.min.z + bbox.max.z) / 2
+          (solidBox.min.z + solidBox.max.z) / 2
         );
       } else if (sectionAxis === 'z') {
         normal = new THREE.Vector3(0, 0, sectionFlip ? 1 : -1);
         planeCenter = new THREE.Vector3(
-          (bbox.min.x + bbox.max.x) / 2,
-          (bbox.min.y + bbox.max.y) / 2,
+          (solidBox.min.x + solidBox.max.x) / 2,
+          (solidBox.min.y + solidBox.max.y) / 2,
           offsetVal
         );
       }
 
-      const clipPlane = new THREE.Plane();
-      clipPlane.setFromNormalAndCoplanarPoint(normal, planeCenter);
-      activeClipPlanes = [clipPlane];
-      solidMaterial.clippingPlanes = activeClipPlanes;
-      solidMaterial.clipShadows = true;
-      solidMaterial.side = THREE.DoubleSide;
-
-      // Glowing Translucent Cutting Plane Visualizer
       const cutPlaneSize = Math.max(dimensions.length, dimensions.width, dimensions.height) * 1.5;
-      const cutPlaneGeom = new THREE.PlaneGeometry(cutPlaneSize, cutPlaneSize);
-      const cutPlaneMat = new THREE.MeshBasicMaterial({
-        color: accentThreeColor,
-        transparent: true,
-        opacity: 0.16,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      const cutPlaneMesh = new THREE.Mesh(cutPlaneGeom, cutPlaneMat);
-      cutPlaneMesh.position.copy(planeCenter);
-      if (sectionAxis === 'x') {
-        cutPlaneMesh.rotation.y = Math.PI / 2;
-      } else if (sectionAxis === 'y') {
-        cutPlaneMesh.rotation.x = Math.PI / 2;
-      }
-      solidGroup.add(cutPlaneMesh);
 
-      // 45-degree CAD Section Hatch Lines on Cutting Plane
-      const hatchPoints: THREE.Vector3[] = [];
-      const step = cutPlaneSize / 12;
-      for (let i = -cutPlaneSize / 2; i <= cutPlaneSize / 2; i += step) {
-        hatchPoints.push(new THREE.Vector3(i, -cutPlaneSize / 2, 0));
-        hatchPoints.push(new THREE.Vector3(i + cutPlaneSize / 2, cutPlaneSize / 2, 0));
+      if (!isTransparentStyle) {
+        const stencilRig = buildAcademicStencilSectionGroup({
+          geometry,
+          rotationEuler: solidGroup.rotation,
+          sectionAxis,
+          sectionFlip,
+          planeCenter,
+          normal,
+          cutPlaneSize,
+          isDark,
+          accentColor: accentThreeColor,
+          tracker,
+        });
+        activeClipPlanes = [stencilRig.clipPlane];
+        solidMaterial.clippingPlanes = activeClipPlanes;
+        solidMaterial.clipShadows = true;
+        solidMaterial.side = THREE.FrontSide;
+        scene.add(stencilRig.group);
+      } else {
+        const clipPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, planeCenter);
+        activeClipPlanes = [clipPlane];
+        solidMaterial.clippingPlanes = activeClipPlanes;
+        solidMaterial.clipShadows = true;
+        solidMaterial.side = THREE.DoubleSide;
       }
-      const hatchGeom = new THREE.BufferGeometry().setFromPoints(hatchPoints);
-      const hatchMat = new THREE.LineBasicMaterial({
-        color: accentThreeColor,
-        transparent: true,
-        opacity: 0.48,
-      });
-      const hatchLines = new THREE.LineSegments(hatchGeom, hatchMat);
-      hatchLines.position.copy(planeCenter);
-      hatchLines.rotation.copy(cutPlaneMesh.rotation);
-      solidGroup.add(hatchLines);
     }
 
     const solidMesh = new THREE.Mesh(geometry, solidMaterial);
-    solidMesh.castShadow = true;
+    solidMesh.castShadow = !isTransparentStyle;
     solidMesh.receiveShadow = true;
     solidGroup.add(solidMesh);
 
-    // Visible Edge Lines (Razor Sharp Engineering Line Type A)
-    const edgesGeom = new THREE.EdgesGeometry(geometry, 24);
-    const edgesMaterial = new THREE.LineBasicMaterial({
-      color: isDark ? 0xf4f4f6 : 0x0d0d10,
-      linewidth: 2,
-      clippingPlanes: activeClipPlanes,
-    });
-    const edgeLines = new THREE.LineSegments(edgesGeom, edgesMaterial);
-    solidGroup.add(edgeLines);
-
-    // Hidden Lines in 3D View
-    if (displayOptions.showHiddenLines) {
-      const hiddenGeom = edgesGeom.clone();
-      const dashedMat = new THREE.LineDashedMaterial({
-        color: isDark ? 0x71717a : 0x9ca3af,
-        dashSize: 3,
-        gapSize: 2,
-        depthFunc: THREE.GreaterDepth,
-        depthWrite: false,
+    // Crisp Screen-Space Silhouette Edges (`LineSegments2` + `LineMaterial`)
+    const initW = Math.max(1, container.clientWidth);
+    const initH = Math.max(1, container.clientHeight);
+    let thickEdges: ThickSilhouetteResult | null = null;
+    try {
+      thickEdges = createThickSilhouetteEdges({
+        geometry,
+        thresholdAngleDeg: 24,
+        color: isDark ? 0xf4f4f6 : 0x0d0d10,
+        linewidthPx: isWireframe ? 2.6 : 2.1,
+        width: initW,
+        height: initH,
         clippingPlanes: activeClipPlanes,
+        tracker,
       });
+      solidGroup.add(thickEdges.line);
+    } catch {
+      const edgesGeom = tracker.trackGeometry(new THREE.EdgesGeometry(geometry, 24));
+      const edgesMat = tracker.trackMaterial(
+        new THREE.LineBasicMaterial({
+          color: isDark ? 0xf4f4f6 : 0x0d0d10,
+          clippingPlanes: activeClipPlanes,
+        })
+      );
+      solidGroup.add(new THREE.LineSegments(edgesGeom, edgesMat));
+    }
+
+    // Hidden Lines in 3D View (dashed behind faces)
+    if (displayOptions.showHiddenLines) {
+      const hiddenGeom = tracker.trackGeometry(new THREE.EdgesGeometry(geometry, 24));
+      const dashedMat = tracker.trackMaterial(
+        new THREE.LineDashedMaterial({
+          color: isDark ? 0x71717a : 0x64748b,
+          dashSize: 3,
+          gapSize: 2,
+          depthFunc: THREE.GreaterDepth,
+          depthWrite: false,
+          clippingPlanes: activeClipPlanes,
+        })
+      );
       const hiddenLines = new THREE.LineSegments(hiddenGeom, dashedMat);
       hiddenLines.computeLineDistances();
       solidGroup.add(hiddenLines);
+    }
+
+    // Glowing Projector Lines connecting solid vertices onto HP / VP / RPP (`S8-01`)
+    let projectorRig: ProjectorLinesResult | null = null;
+    if (displayOptions.show3DPlanes && displayOptions.showProjectors) {
+      const worldBox = solidBox.clone();
+      const rotMatrix = new THREE.Matrix4().makeRotationFromEuler(solidGroup.rotation);
+      worldBox.applyMatrix4(rotMatrix);
+      projectorRig = buildProjectorLinesGroup({
+        box: worldBox,
+        boxSize,
+        unfoldRatio,
+        isDark,
+        tracker,
+      });
+      scene.add(projectorRig.group);
     }
 
     // Synchronized 2D <-> 3D Hover Highlighting Group (updated in separate effect below)
@@ -573,14 +568,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     if (isExploded) {
       glassBoxGroup.scale.set(1.22, 1.22, 1.22);
       sightGroup.scale.set(1.22, 1.22, 1.22);
+      if (projectorRig) projectorRig.group.scale.set(1.22, 1.22, 1.22);
     }
 
     // Render-on-Demand Loop with Solid Switch Spring Transition & Auto-Spin
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const shouldAnimateScale = !prefersReducedMotion && prevGeometryRef.current !== geometry;
+    const reducedMotion = prefersReducedMotion();
+    const shouldAnimateScale = !reducedMotion && prevGeometryRef.current !== geometry;
     prevGeometryRef.current = geometry;
     let scaleDone = !shouldAnimateScale;
     const solidAnimStartTime = performance.now();
@@ -623,6 +616,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             keepGoing = true;
           }
         }
+        if (projectorRig && isUnfoldPlayingRef.current) {
+          projectorRig.setDashOffset((performance.now() * 0.015) % 6, reducedMotion);
+        }
         if (isAutoSpinRef.current && !isUserDraggingRef.current) {
           solidGroup.rotation.y += 0.008;
           keepGoing = true;
@@ -656,6 +652,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      thickEdges?.setResolution(w, h);
       loop?.renderNow();
     };
 
@@ -672,6 +669,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       loopRef.current = null;
       highlightGroupRef.current = null;
       controls.dispose();
+      tracker.disposeAll();
       disposeObject3D(scene, new Set([geometry]));
       lease.release();
     };
@@ -1112,21 +1110,51 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                   </button>
                 </div>
 
-                {/* Offset Slider */}
-                <div className="space-y-1">
+                {/* Offset Slider + Keyboard-Operable Draggable Plane Handle (`S8-01`) */}
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[var(--ink-secondary)]">Slice Coordinate</span>
+                    <span className="text-[var(--ink-secondary)]">Cut Plane Handle</span>
                     <span className="font-semibold tabular-nums">{sectionOffsetPct}%</span>
                   </div>
-                  <input
-                    type="range"
-                    aria-label="Section cut slice coordinate percentage"
-                    min="-100"
-                    max="100"
-                    value={sectionOffsetPct}
-                    onChange={(e) => setSectionOffsetPct(Number(e.target.value))}
-                    className="w-full cad-range"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="section-handle-minus"
+                      aria-label="−10% Move cut plane backward"
+                      onClick={() => setSectionOffsetPct((v) => Math.max(-100, v - 10))}
+                      className="px-2 py-1 rounded-lg glass-pill text-[10px] font-bold cursor-pointer vd-focus-ring"
+                    >
+                      −10%
+                    </button>
+                    <input
+                      type="range"
+                      data-testid="section-handle-slider"
+                      aria-label="Cut plane position handle"
+                      min="-100"
+                      max="100"
+                      value={sectionOffsetPct}
+                      onChange={(e) => setSectionOffsetPct(Number(e.target.value))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowLeft' || e.key === '[') {
+                          e.preventDefault();
+                          setSectionOffsetPct((v) => Math.max(-100, v - 5));
+                        } else if (e.key === 'ArrowRight' || e.key === ']') {
+                          e.preventDefault();
+                          setSectionOffsetPct((v) => Math.min(100, v + 5));
+                        }
+                      }}
+                      className="w-full cad-range"
+                    />
+                    <button
+                      type="button"
+                      data-testid="section-handle-plus"
+                      aria-label="+10% Move cut plane forward"
+                      onClick={() => setSectionOffsetPct((v) => Math.min(100, v + 10))}
+                      className="px-2 py-1 rounded-lg glass-pill text-[10px] font-bold cursor-pointer vd-focus-ring"
+                    >
+                      +10%
+                    </button>
+                  </div>
                 </div>
               </>
             )}
@@ -1187,20 +1215,37 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
         {/* Bottom Axis + CAD Toolbar + Angle Bar */}
         <div className="pointer-events-auto w-full flex flex-wrap items-center justify-between gap-2">
-          {/* Axis Triad Legend */}
+          {/* Axis Triad & Reference Planes Legend (`S8-01`) */}
           <div className="hidden sm:flex px-2.5 py-1.5 rounded-full glass-pill text-[11px] items-center gap-2.5 shrink-0">
             <div className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" />
+              <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" aria-hidden="true" />
               <span className="font-medium">X</span>
             </div>
             <div className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+              <span
+                className="w-2 h-2 rounded-full bg-emerald-500 inline-block"
+                aria-hidden="true"
+              />
               <span className="font-medium">Y</span>
             </div>
             <div className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-sky-500 inline-block" />
+              <span className="w-2 h-2 rounded-full bg-sky-500 inline-block" aria-hidden="true" />
               <span className="font-medium">Z</span>
             </div>
+            {displayOptions.show3DPlanes && (
+              <>
+                <span className="opacity-30">|</span>
+                <span className="text-[10px] font-cad-mono font-bold text-sky-600 dark:text-sky-300">
+                  VP
+                </span>
+                <span className="text-[10px] font-cad-mono font-bold text-emerald-700 dark:text-emerald-300">
+                  HP
+                </span>
+                <span className="text-[10px] font-cad-mono font-bold text-amber-700 dark:text-amber-300">
+                  PP
+                </span>
+              </>
+            )}
           </div>
 
           {/* CAD Studio Toolbar */}

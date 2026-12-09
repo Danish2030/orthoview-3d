@@ -25,15 +25,9 @@ import {
 import { SOLID_PRESETS } from '../data/solidPresets';
 import { APP_VERSION_TAG } from '../utils/appVersion';
 import { SNAP_ANGLES } from '../utils/projectionMath';
-import {
-  DisplayOptions,
-  RenderStyle,
-  SolidDimensions,
-  SolidRotation,
-  SolidType,
-  ThemeMode,
-} from '../types';
+import { DisplayOptions, SolidDimensions, SolidRotation, SolidType, ThemeMode } from '../types';
 import { AccentId } from '../utils/accentTheme';
+import { ACADEMIC_STYLE_PRESETS } from '../render/scenes/academicSolidRig';
 
 interface SidebarProps {
   currentSolid: SolidType;
@@ -877,29 +871,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
               Drafting & Render Styles
             </div>
 
-            {/* 3D Material / Shading Style */}
+            {/* 3D Material / Shading Style (`S8-01`) */}
             <div className="p-3.5 rounded-2xl glass-card space-y-2">
               <div className="text-xs font-bold text-slate-900 dark:text-[#f3f2fa]">
                 3D CAD Material Finish
               </div>
-              <div className="grid grid-cols-3 gap-1.5 pt-1">
-                {(['aluminum', 'steel', 'polymer', 'glass', 'anodized'] as RenderStyle[]).map(
-                  (style) => (
-                    <button
-                      key={style}
-                      onClick={() =>
-                        onUpdateDisplayOptions({ ...displayOptions, renderStyle: style })
-                      }
-                      className={`py-1.5 px-2 rounded-xl border text-[10px] uppercase font-bold transition-all cursor-pointer ${
-                        displayOptions.renderStyle === style
-                          ? 'glass-pill-active shadow-sm'
-                          : 'glass-pill opacity-75 hover:opacity-100'
-                      }`}
-                    >
-                      {style}
-                    </button>
-                  )
-                )}
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                {ACADEMIC_STYLE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    data-testid={`academic-style-${preset.id}`}
+                    aria-pressed={displayOptions.renderStyle === preset.id}
+                    title={preset.shortDesc}
+                    onClick={() =>
+                      onUpdateDisplayOptions({ ...displayOptions, renderStyle: preset.id })
+                    }
+                    className={`py-1.5 px-2 rounded-xl border text-[10px] font-bold transition-all cursor-pointer ${
+                      displayOptions.renderStyle === preset.id
+                        ? 'glass-pill-active shadow-sm'
+                        : 'glass-pill opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -1030,6 +1026,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   })
                 }
                 className="w-4 h-4 accent-zinc-800 dark:accent-white cursor-pointer"
+              />
+            </div>
+
+            {/* Shaded 2D Orthographic Faces (`S8-03`) */}
+            <div className="p-3.5 rounded-2xl glass-card flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold text-slate-900 dark:text-[#f3f2fa]">
+                  Shaded 2D Faces (Lambert)
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-[#9b99b8] mt-0.5">
+                  Soft normal-based face shading behind edges (DXF stays line-only)
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                data-testid="toggle-shaded-2d"
+                aria-label="Toggle Shaded 2D Faces (Lambert)"
+                checked={Boolean(displayOptions.showShaded2DViews)}
+                onChange={(e) =>
+                  onUpdateDisplayOptions({
+                    ...displayOptions,
+                    showShaded2DViews: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 accent-sky-600 cursor-pointer"
               />
             </div>
 

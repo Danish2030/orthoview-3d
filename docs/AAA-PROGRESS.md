@@ -1,12 +1,12 @@
 # VectorDesk — Live Progress Log
 
 **Last Updated:** 2026-12-09  
-**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 7 Complete (`phase-cd-stage-7`), Advancing to Stage 8**  
-**Current Branch Status:** `main` at `536bf6b` (PRs #12–#17 merged); `phase-cd-stage-6` (`568bddb`, PR #18 open & all CI checks green); **`phase-cd-stage-7`** stacked off `phase-cd-stage-6` — _note: final Stage 7–13 rollup PR must be retargeted to `main` after PR #18 merges_.
+**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 8 Complete (`phase-cd-stage-8`), Advancing to Stage 9**  
+**Current Branch Status:** `main` at `536bf6b` (PRs #12–#17 merged); `phase-cd-stage-6` (`568bddb`, PR #18 open & all CI checks green); `phase-cd-stage-7` (`cf2f246`); **`phase-cd-stage-8`** stacked — _note: final Stage 7–13 rollup PR must be retargeted to `main` after PR #18 merges_.
 
 ---
 
-## Program Progress (`phase-cd-stage-7`)
+## Program Progress (`phase-cd-stage-8`)
 
 - **Stage 0 — Plan, ADR, Measurements & Risk Register (COMPLETE — `6766d31`):**
   - Captured `66` baseline PNGs across `390×844`, `768×1024`, and `1440×900` on `main@59f304c`; measured baseline bundles and WebGL proxy metrics; aligned all v1.1 Amendments (`A1`–`A17`) & Findings (`S-1`–`S-7`).
@@ -44,6 +44,13 @@
   - **Site Plan 2D Room Parity & 3D Setback Envelope (`S7-04`):** Replaced generic Site 2D rect with plotted room polygons/walls from `computeBuildingMetrics(project)` (`SitePlanFarStudio`, flagging setback overflows) and added lazy `Site3DCanvas` / `siteVolumeScene.ts` with translucent `depthWrite: false` buildable volume, abutting road, gate, real multi-storey mass, and sun shadows.
   - **Ortho Elevations & Stencil-Capped Sections (`S7-05`):** Added `elevationSectionRender.ts` & lazy `ElevationSection3DCanvas.tsx` (`THREE.OrthographicCamera` framed 1:1 with `computeBuildingMetrics`, `{ stencil: true }`, `localClippingEnabled = true`, two-pass stencil wrap ops + world-space 0.5 m diagonal hatch cap plane), keeping 2D CAD SVG default.
   - **Verification (`phase-cd-stage-7`):** `npm run verify:all -- --skip-legacy-build` -> `9 PASS | 0 FAIL | 2 SKIPPED`; `35` Vitest files / `159` tests; `0` Axe violations across `88 + 40` Stage 6/7 states; Core Landing `93,543 B` gz (`8.01 kB` under `101.55 kB`); `0` idle renders post-settle (`VITE_E2E=1`); full visual review in `docs/pr/STAGE-07.md`.
+- **Stage 8 — B.Tech Solids Realism, Planometric Diorama, Construction Engine & Learning UX (`S8-01`..`S8-06`, `A5`, `A11`, `A15`) (COMPLETE on `phase-cd-stage-8`):**
+  - **Academic Solid Rig & Stencil Section (`S8-01`):** Added `src/render/scenes/academicSolidRig.ts` + `src/render/controls/academicTween.ts` (`Technical Clay`, `Brushed Metal`, `Transparent Acrylic`, `Blueprint`, `Tool Steel`, `LineSegments2` crisp outlines, two-pass `IncrementWrap`/`DecrementWrap` stencil section cap with 45° hatch texture + keyboard/slider Cut Plane Handle, glowing `HP`/`VP`/`PP` planes & rays) with `stencil: true` on `SharedAcademicRenderer.ts`.
+  - **Planometric 3D Diorama & Presentation Mode (`S8-02`):** Added `src/render/scenes/planometricDioramaScene.ts` + lazy `src/components/Planometric3DCanvas.tsx` on `ManagedViewport3D` (`2D CAD | 3D Diorama | Presentation`, world-UV masonry/plaster/metal roofs & wood deck, true `35.26° / 45°` isometric & planometric presets, `0` idle renders).
+  - **Optional Lambert 2D Shaded Views (`S8-03`, `S8-06`):** Added additive `DisplayOptions.showShaded2DViews` (`MeshLambertMaterial` flat shading behind crisp edges inside `ViewCanvas2D` + `OrthographicSheet` + `Sidebar`), keeping DXF/SVG exam goldens bit-identical.
+  - **Data-Driven `ConstructionStep` Engine (`S8-04`):** Built `src/utils/constructionSteps.ts` + keyboard-operable `ConstructionPlayer.tsx` across `'lines'`, `'planometric'`, and `'orthographic'` (`Previous`, `Next`, `Hide/Show Lines`, `Hint`, `Final Answer`, `aria-live="polite"`, `[`/`]`/`H`/`C`/`F`).
+  - **Question Parser `"What I Understood"` & Practice / Timed Mock (`S8-05`):** Upgraded `questionParser.ts` + `QuestionSolverModal.tsx` with explicit `understood` / `missingFields` / `unsupportedConditions` fields & live parameter overrides (`questionParser.test.ts` expanded to `53` verified prompts/cases); added `src/utils/practiceProgress.ts` & upgraded `QuizModal.tsx` with Practice vs Timed Mock countdown, topic filters, weak-topic CTA, original SVG badges, and validated JSON import/export.
+  - **Verification (`phase-cd-stage-8`):** `npm run verify:all -- --skip-legacy-build` -> `9 PASS | 0 FAIL | 2 SKIPPED`; `36` Vitest files / `166` tests (`86.69%` Stmts / `80.06%` Branch); `0` Axe serious/critical violations across `140` states (`88 + 52`); Core Landing `93,690 B` gz (`7.86 kB` under `101.55 kB`); `0` errors across `44` `screenshot-pack.mjs` PNGs + Stage 8 visual probe (`docs/pr/STAGE-08.md`).
 
 ---
 
@@ -57,4 +64,4 @@
 
 ## Exact Next Step (`A1`)
 
-- Re-read `docs/AAA-NERD-MASTER-PROMPT.md`, `docs/AAA-PROGRAM-AMENDMENTS.md`, `docs/RISK-REGISTER.md`, and `docs/BACKLOG.md`, branch `phase-cd-stage-8` off `phase-cd-stage-7`, and begin **Stage 8 — Academic B.Tech Solids & Construction Engine**.
+- Re-read `docs/AAA-NERD-MASTER-PROMPT.md`, `docs/AAA-PROGRAM-AMENDMENTS.md`, `docs/RISK-REGISTER.md`, and `docs/BACKLOG.md`, branch `phase-cd-stage-9` off `phase-cd-stage-8`, and execute **Stage 9 — High-Res Tiled Stills, Video Turntable/Walkthrough & Gallery (`Ultra` stays in `BACKLOG.md`, `A4`)**.

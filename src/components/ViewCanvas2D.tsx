@@ -18,6 +18,7 @@ interface ViewCanvas2DProps {
   planeName: string;
   quadrant: string;
   dimensionsSummary: string;
+  showShadedViews?: boolean;
   onCanvasReady?: (
     type: 'front' | 'top' | 'leftSide' | 'rightSide' | 'isometric',
     canvas: HTMLCanvasElement
@@ -38,6 +39,7 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
   planeName,
   quadrant,
   dimensionsSummary,
+  showShadedViews = false,
   onCanvasReady,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -62,13 +64,25 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(bgColor);
 
-    // Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, isDark ? 0.9 : 1.0);
+    // Lighting (enhanced key + fill directional contrast when Lambert Shaded 2D is active)
+    const ambientLight = new THREE.AmbientLight(
+      0xffffff,
+      showShadedViews ? (isDark ? 0.55 : 0.65) : isDark ? 0.9 : 1.0
+    );
     scene.add(ambientLight);
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, isDark ? 0.4 : 0.2);
-    dirLight.position.set(50, 100, 100);
+    const dirLight = new THREE.DirectionalLight(
+      0xffffff,
+      showShadedViews ? (isDark ? 1.15 : 0.95) : isDark ? 0.4 : 0.2
+    );
+    dirLight.position.set(60, 120, 95);
     scene.add(dirLight);
+
+    if (showShadedViews) {
+      const fillLight = new THREE.DirectionalLight(isDark ? 0x94a3b8 : 0xe2e8f0, 0.45);
+      fillLight.position.set(-70, -40, -60);
+      scene.add(fillLight);
+    }
 
     // Group for the solid with applied rotation
     const solidGroup = new THREE.Group();
@@ -80,17 +94,28 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
     );
     scene.add(solidGroup);
 
-    // 1. Shaded Solid Mesh
-    const meshMaterial = new THREE.MeshStandardMaterial({
-      color: meshFaceColor,
-      roughness: 0.6,
-      metalness: 0.1,
-      polygonOffset: true,
-      polygonOffsetFactor: 1.5,
-      polygonOffsetUnits: 1.5,
-      depthTest: true,
-      depthWrite: true,
-    });
+    // 1. Solid Mesh (Pure CAD matte fill OR optional Lambert flat-shaded face normals `S8-03`)
+    const shadedColor = isDark ? 0x475569 : 0xcbd5e1;
+    const meshMaterial = showShadedViews
+      ? new THREE.MeshLambertMaterial({
+          color: shadedColor,
+          flatShading: true,
+          polygonOffset: true,
+          polygonOffsetFactor: 1.5,
+          polygonOffsetUnits: 1.5,
+          depthTest: true,
+          depthWrite: true,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: meshFaceColor,
+          roughness: 0.6,
+          metalness: 0.1,
+          polygonOffset: true,
+          polygonOffsetFactor: 1.5,
+          polygonOffsetUnits: 1.5,
+          depthTest: true,
+          depthWrite: true,
+        });
     const solidMesh = new THREE.Mesh(geometry, meshMaterial);
     solidMesh.renderOrder = 0;
     solidGroup.add(solidMesh);
@@ -282,6 +307,7 @@ export const ViewCanvas2D: React.FC<ViewCanvas2DProps> = ({
     theme,
     showHiddenLines,
     showCenterLines,
+    showShadedViews,
     onCanvasReady,
   ]);
 
