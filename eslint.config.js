@@ -49,7 +49,14 @@ export default tseslint.config(
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    files: ['vite.config.ts', 'vitest.config.ts', 'playwright.config.ts', 'tests/**/*.{ts,tsx}'],
+    files: [
+      'vite.config.ts',
+      'vitest.config.ts',
+      'playwright.config.ts',
+      'tests/**/*.{ts,tsx}',
+      'src/api/**/*.ts',
+      'api/**/*.ts',
+    ],
     languageOptions: {
       ecmaVersion: 2022,
       globals: {
@@ -58,6 +65,10 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
     },
   },
   {
