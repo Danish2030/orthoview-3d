@@ -36,12 +36,12 @@ import { ThemeMode, UserProfile } from '../../types';
 import { AccentId, ACCENT_THEMES, getResolvedAccent } from '../../utils/accentTheme';
 import { formatArea, formatVolume } from '../../utils/proUnits';
 import { computeBuildingMetrics } from '../../utils/proMetrics';
+import { computeBoqTakeoff } from '../../utils/proExport';
 import {
-  computeBoqTakeoff,
   exportProjectAsDxf,
   exportGfcSvgSheetFile,
   printGfcSheet,
-} from '../../utils/proExport';
+} from '../../utils/browserExport';
 import { exportBoqAsCsvAsync } from '../../utils/exportWorkerClient';
 import {
   ProGalleryState,

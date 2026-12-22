@@ -33,7 +33,7 @@ import {
   ThemeMode,
 } from '../../types';
 import { AccentId, ACCENT_THEMES } from '../../utils/accentTheme';
-import { exportGfcSvgSheetFile, printGfcSheet } from '../../utils/proExport';
+import { exportGfcSvgSheetFile, printGfcSheet } from '../../utils/browserExport';
 import { exportProjectAsDxfAsync, exportBoqAsCsvAsync } from '../../utils/exportWorkerClient';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { StudioSkeleton } from '../StudioSkeleton';

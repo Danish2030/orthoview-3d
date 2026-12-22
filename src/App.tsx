@@ -505,7 +505,7 @@ export function App() {
         try {
           const [{ createSolidGeometry }, { exportSheetAsPNG }] = await Promise.all([
             import('./utils/geometryGenerators'),
-            import('./utils/exportDrawingSheet'),
+            import('./utils/browserExport'),
           ]);
           const tempGeom = createSolidGeometry(solidType, nextDims, compositeSpec);
           try {

@@ -1,9 +1,9 @@
 import {
   computeBoqTakeoff,
   computeProjectJoinerySchedule,
-  printGfcSheet,
   buildGfcSheetSvg,
 } from '../../utils/proExport';
+import { printGfcSheet } from '../../utils/browserExport';
 import { exportBoqAsCsvAsync } from '../../utils/exportWorkerClient';
 import { escapeXml } from '../../core/svgPrimitives';
 import React, { useId, useState, useMemo } from 'react';
