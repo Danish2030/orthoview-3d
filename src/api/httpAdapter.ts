@@ -1,0 +1,141 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import {
+  ApiRuntimeEnv,
+  authenticateRequest,
+  buildCorsHeaders,
+  buildErrorEnvelope,
+  buildRateLimitHeaderMap,
+  defaultRateLimiter,
+  generateRequestId,
+  HttpApiError,
+  readBoundedJsonBody,
+  resolveRateLimitPerMin,
+  SlidingWindowRateLimiter,
+} from './security';
+
+export interface HttpHandlerContext {
+  requestId: string;
+  body: unknown;
+  query: URLSearchParams;
+  req: IncomingMessage & { body?: unknown };
+  res: ServerResponse;
+}
+
+export interface DispatchOptions {
+  methods: readonly ('GET' | 'POST' | 'DELETE')[];
+  publicEndpoint?: boolean;
+  cacheControl?: string;
+  env?: ApiRuntimeEnv;
+  rateLimiter?: SlidingWindowRateLimiter;
+  rawHandler?: (ctx: HttpHandlerContext) => Promise<void> | void;
+  jsonHandler?: (ctx: HttpHandlerContext) => Promise<unknown> | unknown;
+}
+
+function applyHeaders(res: ServerResponse, map: Record<string, string>): void {
+  for (const [k, v] of Object.entries(map)) {
+    res.setHeader(k, v);
+  }
+}
+
+export function writeJson(res: ServerResponse, statusCode: number, payload: unknown): void {
+  if (res.writableEnded) return;
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(payload));
+}
+
+export function parseRequestUrl(req: IncomingMessage): URLSearchParams {
+  const rawUrl = req.url ?? '/';
+  const qIdx = rawUrl.indexOf('?');
+  return new URLSearchParams(qIdx >= 0 ? rawUrl.slice(qIdx + 1) : '');
+}
+
+/**
+ * Shared Node `(req, res)` dispatcher for all Vercel `/api/**` functions enforcing
+ * CORS, method allowlists, `X-Request-Id`, auth (`VECTORDESK_API_KEYS`), sliding-window
+ * rate limits, `256 KB` payload limits (`413`), and structured JSON error envelopes.
+ */
+export async function dispatchApiRequest(
+  req: IncomingMessage & { body?: unknown },
+  res: ServerResponse,
+  options: DispatchOptions
+): Promise<void> {
+  const env = options.env ?? process.env;
+  const requestId = generateRequestId();
+  const corsHeaders = buildCorsHeaders(req.headers, env);
+
+  applyHeaders(res, {
+    ...corsHeaders,
+    'X-Request-Id': requestId,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': options.cacheControl ?? 'no-store',
+  });
+
+  const method = (req.method ?? 'GET').toUpperCase();
+  if (method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+
+  if (!options.methods.includes(method as 'GET' | 'POST' | 'DELETE')) {
+    res.setHeader('Allow', [...options.methods, 'OPTIONS'].join(', '));
+    writeJson(
+      res,
+      405,
+      buildErrorEnvelope(
+        'METHOD_NOT_ALLOWED',
+        `HTTP method ${method} is not allowed for this endpoint.`,
+        requestId
+      )
+    );
+    return;
+  }
+
+  try {
+    if (!options.publicEndpoint) {
+      const auth = authenticateRequest(req.headers, env);
+      const limiter = options.rateLimiter ?? defaultRateLimiter;
+      const limitPerMin = resolveRateLimitPerMin(env);
+      const rl = limiter.check(auth.rateLimitBucket, limitPerMin);
+      applyHeaders(res, buildRateLimitHeaderMap(rl));
+
+      if (rl.retryAfterSec !== undefined) {
+        throw new HttpApiError(
+          429,
+          'RATE_LIMITED',
+          `Rate limit of ${rl.limit} requests/min exceeded. Retry after ${rl.retryAfterSec}s.`,
+          { retryAfterSec: rl.retryAfterSec, limit: rl.limit }
+        );
+      }
+    }
+
+    const body = method === 'POST' ? await readBoundedJsonBody(req) : undefined;
+    const query = parseRequestUrl(req);
+    const ctx: HttpHandlerContext = { requestId, body, query, req, res };
+
+    if (options.rawHandler) {
+      await options.rawHandler(ctx);
+      return;
+    }
+
+    if (options.jsonHandler) {
+      const payload = await options.jsonHandler(ctx);
+      writeJson(res, 200, payload);
+      return;
+    }
+
+    writeJson(res, 200, { ok: true });
+  } catch (err) {
+    if (err instanceof HttpApiError) {
+      writeJson(
+        res,
+        err.statusCode,
+        buildErrorEnvelope(err.code, err.message, requestId, err.details)
+      );
+      return;
+    }
+    const message = err instanceof Error ? err.message : 'Unexpected server error.';
+    writeJson(res, 500, buildErrorEnvelope('INTERNAL_ERROR', message, requestId));
+  }
+}

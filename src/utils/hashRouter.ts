@@ -4,6 +4,11 @@ export interface AppRouteState {
   view: AppView;
   studioModule?: StudioModule;
   proModule?: ProModuleId;
+  sharedProjectToken?: string;
+}
+
+export function isSharedProjectHash(rawHash: string): boolean {
+  return rawHash.trim().startsWith('#project=');
 }
 
 const VALID_PRO_MODULES: readonly ProModuleId[] = [
@@ -31,7 +36,15 @@ export function isStudioModule(value: string): value is StudioModule {
  * into typed application route state. Unknown routes safely fall back to landing.
  */
 export function parseHashRoute(rawHash: string): AppRouteState {
-  const cleaned = rawHash.replace(/^#\/?/, '').replace(/\/+$/, '').toLowerCase();
+  const trimmed = rawHash.trim();
+  if (trimmed.startsWith('#project=')) {
+    return {
+      view: 'pro-studio',
+      proModule: 'floor-plan',
+      sharedProjectToken: trimmed,
+    };
+  }
+  const cleaned = trimmed.replace(/^#\/?/, '').replace(/\/+$/, '').toLowerCase();
   if (!cleaned) {
     return { view: 'landing' };
   }

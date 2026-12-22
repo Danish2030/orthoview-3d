@@ -132,6 +132,12 @@ export function App() {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
   const [isResetProjectModalOpen, setIsResetProjectModalOpen] = useState<boolean>(false);
   const [isConfirmingRecoveryReset, setIsConfirmingRecoveryReset] = useState<boolean>(false);
+  const [sharedPreviewActive, setSharedPreviewActive] = useState<boolean>(() =>
+    Boolean(initialRoute.sharedProjectToken)
+  );
+  const [sharedProjectTokenToLoad, setSharedProjectTokenToLoad] = useState<string | null>(
+    () => initialRoute.sharedProjectToken ?? null
+  );
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const pushToast = useCallback((t: Omit<ToastItem, 'id'>) => {
@@ -205,8 +211,9 @@ export function App() {
     undoPro: handleUndoPro,
     redoPro: handleRedoPro,
     resetProProject: handleResetProProject,
+    loadSharedProject,
   } = useProProjectState(handleStorageQuotaExceeded, {
-    autosaveEnabled: workspaceSettings.autosaveEnabled,
+    autosaveEnabled: workspaceSettings.autosaveEnabled && !sharedPreviewActive,
   });
 
   const handleDownloadRecoveryBackup = useCallback(() => {
@@ -312,20 +319,66 @@ export function App() {
     }
   }, [initialRoute.studioModule, setActiveModule]);
 
+  // Lazy-decode shared `#project=...` URL hash without bloating landing chunk or overwriting saved projects
+  useEffect(() => {
+    const token = sharedProjectTokenToLoad;
+    if (!token) return;
+    let cancelled = false;
+    import('./engine/hashCodec')
+      .then(({ tryDecodeProjectFromHash }) => tryDecodeProjectFromHash(token))
+      .then((res) => {
+        if (cancelled) return;
+        setSharedProjectTokenToLoad(null);
+        if (res.ok) {
+          setSharedPreviewActive(true);
+          loadSharedProject(res.project);
+          setActiveProModule('floor-plan');
+          setView('pro-studio');
+          pushToast({
+            title: `Loaded shared project: ${res.project.name}`,
+            detail:
+              'Opened from share link without overwriting your existing saved browser project.',
+            tone: 'info',
+          });
+        } else {
+          setSharedPreviewActive(false);
+          pushToast({
+            title: 'Invalid shared project link',
+            detail: res.error,
+            tone: 'warning',
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSharedProjectTokenToLoad(null);
+          setSharedPreviewActive(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sharedProjectTokenToLoad, loadSharedProject, pushToast]);
+
   // Bidirectional URL hash synchronization (#/studio, #/pro/floor-plan, etc.)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || sharedProjectTokenToLoad) return;
     const nextHash = buildHashRoute(view, activeModule, activeProModule);
     const curHash = window.location.hash || '#/';
     if (nextHash !== curHash && (window.location.hash !== '' || nextHash !== '#/')) {
       window.location.hash = nextHash;
     }
-  }, [view, activeModule, activeProModule]);
+  }, [view, activeModule, activeProModule, sharedProjectTokenToLoad]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onHashChange = () => {
       const parsed = parseHashRoute(window.location.hash);
+      if (parsed.sharedProjectToken) {
+        setSharedPreviewActive(true);
+        setSharedProjectTokenToLoad(parsed.sharedProjectToken);
+        return;
+      }
       setView(parsed.view);
       if (parsed.studioModule) setActiveModule(parsed.studioModule);
       if (parsed.proModule) setActiveProModule(parsed.proModule);
