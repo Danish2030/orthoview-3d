@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { expect, test } from '@playwright/test';
 
 test.describe('VectorDesk Critical Smoke Flows', () => {
@@ -202,6 +203,38 @@ test.describe('VectorDesk Critical Smoke Flows', () => {
     cspViolations.push(...collected);
 
     expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('Shared #project= deep link opens Pro workspace without overwriting saved localStorage project', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    const sharedPayload = {
+      name: 'Shared API Pavilion',
+      sitePlot: { plotWidthMm: 15000, plotDepthMm: 20000, setbackFrontMm: 3000 },
+      rooms: [{ id: 'sh-1', name: 'Pavilion Hall', x: 0, y: 0, width: 5000, depth: 4000 }],
+    };
+    const token = `v1z.${zlib.deflateRawSync(Buffer.from(JSON.stringify(sharedPayload), 'utf8')).toString('base64url')}`;
+
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'vectordesk-pro-project',
+        JSON.stringify({ __vdSchema: 1, data: { id: 'local-keep', name: 'MY_LOCAL_SAVED_PLAN' } })
+      );
+    });
+
+    await page.goto(`#project=${token}`);
+    await expect(page.locator('#pro-active-stage')).toBeVisible();
+    await expect(page.getByText('Shared API Pavilion').first()).toBeVisible();
+    await expect(page.getByText(/Loaded shared project/i)).toBeVisible();
+
+    await page.waitForTimeout(500);
+    const savedRaw = await page.evaluate(() => localStorage.getItem('vectordesk-pro-project'));
+    expect(savedRaw).toContain('MY_LOCAL_SAVED_PLAN');
+    expect(savedRaw).not.toContain('Shared API Pavilion');
     expect(errors).toEqual([]);
   });
 });
