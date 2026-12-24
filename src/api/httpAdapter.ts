@@ -7,6 +7,7 @@ import {
   buildRateLimitHeaderMap,
   defaultRateLimiter,
   generateRequestId,
+  getHeaderValue,
   HttpApiError,
   readBoundedJsonBody,
   resolveRateLimitPerMin,
@@ -61,7 +62,7 @@ export async function dispatchApiRequest(
   options: DispatchOptions
 ): Promise<void> {
   const env = options.env ?? process.env;
-  const requestId = generateRequestId();
+  const requestId = generateRequestId(getHeaderValue(req.headers, 'x-request-id')?.trim());
   const corsHeaders = buildCorsHeaders(req.headers, env);
 
   applyHeaders(res, {
@@ -135,7 +136,10 @@ export async function dispatchApiRequest(
       );
       return;
     }
-    const message = err instanceof Error ? err.message : 'Unexpected server error.';
-    writeJson(res, 500, buildErrorEnvelope('INTERNAL_ERROR', message, requestId));
+    writeJson(
+      res,
+      500,
+      buildErrorEnvelope('INTERNAL_ERROR', 'An unexpected internal error occurred.', requestId)
+    );
   }
 }

@@ -72,10 +72,8 @@ export class VercelBlobArtifactStore implements ArtifactStore {
     });
 
     if (!response.ok) {
-      const errBody = await response.text().catch(() => '');
-      throw new Error(
-        `Vercel Blob upload failed (${response.status}): ${errBody || response.statusText}`
-      );
+      await response.body?.cancel().catch(() => {});
+      throw new Error('Upstream artifact storage upload failed.');
     }
 
     const payload = (await response.json()) as { url?: string; downloadUrl?: string };
@@ -114,7 +112,7 @@ export class InlineFallbackArtifactStore implements ArtifactStore {
         sizeBytes,
         storageMode: 'inline-fallback',
         expiresAt,
-        omittedReason: `Artifact size (${sizeBytes} B) exceeds inline fallback cap of ${this.maxInlineBytes} bytes. Configure BLOB_READ_WRITE_TOKEN for object-storage URLs.`,
+        omittedReason: `Artifact size (${sizeBytes} B) exceeds inline fallback cap of ${this.maxInlineBytes} bytes. Enable object storage for large exports.`,
       };
     }
 

@@ -20,7 +20,6 @@ export default async function handler(
         status: 'ok',
         service: 'vectordesk-cad-api',
         version: '1.0.0',
-        appVersion: process.env.npm_package_version || '4.1.5',
         storageMode: store.mode,
         authConfigured: configuredKeys.length > 0,
       };

@@ -1,6 +1,9 @@
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { BODY_SIZE_LIMIT_BYTES } from './schemas';
+
+const PROCESS_HMAC_PEPPER = randomBytes(32);
+const SAFE_REQUEST_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export interface ApiErrorEnvelope {
   error: {
@@ -30,6 +33,9 @@ export interface ApiRuntimeEnv {
   VECTORDESK_ALLOW_ANON?: string;
   VECTORDESK_RATE_LIMIT_PER_MIN?: string;
   VECTORDESK_CORS_ORIGINS?: string;
+  VECTORDESK_ALLOWED_ORIGINS?: string;
+  VECTORDESK_PUBLIC_URL?: string;
+  VERCEL_ENV?: string;
   NODE_ENV?: string;
 }
 
@@ -45,12 +51,12 @@ export interface RateLimitHeaders {
   retryAfterSec?: number;
 }
 
-function sha256Hex(value: string): string {
-  return createHash('sha256').update(value, 'utf8').digest('hex');
+function keyedHmacDigest(value: string): Buffer {
+  return createHmac('sha256', PROCESS_HMAC_PEPPER).update(value, 'utf8').digest();
 }
 
-function sha256Digest(value: string): Buffer {
-  return createHash('sha256').update(value, 'utf8').digest();
+function sha256Hex(value: string): string {
+  return createHmac('sha256', PROCESS_HMAC_PEPPER).update(value, 'utf8').digest('hex');
 }
 
 export function getHeaderValue(
@@ -112,24 +118,20 @@ export function authenticateRequest(
   if (configuredKeys.length > 0) {
     const presented = extractBearerOrApiKey(headers);
     if (!presented) {
-      throw new HttpApiError(
-        401,
-        'UNAUTHORIZED',
-        'Missing API key. Supply Authorization: Bearer <key> or X-API-Key header.'
-      );
+      throw new HttpApiError(401, 'UNAUTHORIZED', 'Authentication credentials are missing.');
     }
 
-    const presentedDigest = sha256Digest(presented);
+    const presentedDigest = keyedHmacDigest(presented);
     let matchedKey: string | null = null;
     for (const candidate of configuredKeys) {
-      const candidateDigest = sha256Digest(candidate);
+      const candidateDigest = keyedHmacDigest(candidate);
       if (timingSafeEqual(presentedDigest, candidateDigest)) {
         matchedKey = candidate;
       }
     }
 
     if (!matchedKey) {
-      throw new HttpApiError(401, 'UNAUTHORIZED', 'Invalid API key.');
+      throw new HttpApiError(401, 'UNAUTHORIZED', 'Authentication credentials are invalid.');
     }
 
     return {
@@ -138,18 +140,20 @@ export function authenticateRequest(
     };
   }
 
-  if (env.VECTORDESK_ALLOW_ANON === '1' || env.NODE_ENV === 'test') {
+  // Malformed keys string (e.g. commas/whitespace only) always fails closed
+  const isProductionEnv = env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production';
+  if (
+    rawKeys.trim().length === 0 &&
+    !isProductionEnv &&
+    (env.VECTORDESK_ALLOW_ANON === '1' || env.NODE_ENV === 'test')
+  ) {
     return {
       mode: 'anonymous',
       rateLimitBucket: `ip:${extractClientIp(headers)}`,
     };
   }
 
-  throw new HttpApiError(
-    503,
-    'AUTH_NOT_CONFIGURED',
-    'API authentication is not configured. Configure VECTORDESK_API_KEYS (or set VECTORDESK_ALLOW_ANON=1 for local development).'
-  );
+  throw new HttpApiError(503, 'AUTH_NOT_CONFIGURED', 'Service authentication is not configured.');
 }
 
 /**
@@ -267,7 +271,10 @@ export function buildErrorEnvelope(
   };
 }
 
-export function generateRequestId(): string {
+export function generateRequestId(candidate?: string): string {
+  if (candidate && SAFE_REQUEST_ID_RE.test(candidate)) {
+    return candidate;
+  }
   return randomUUID();
 }
 
