@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   ApiRuntimeEnv,
+  assertJsonContentType,
   authenticateRequest,
   buildCorsHeaders,
   buildErrorEnvelope,
@@ -12,6 +13,8 @@ import {
   readBoundedJsonBody,
   resolveRateLimitPerMin,
   SlidingWindowRateLimiter,
+  validateHostHeader,
+  validateMcpOrigin,
 } from './security';
 
 export interface HttpHandlerContext {
@@ -25,6 +28,7 @@ export interface HttpHandlerContext {
 export interface DispatchOptions {
   methods: readonly ('GET' | 'POST' | 'DELETE')[];
   publicEndpoint?: boolean;
+  enforceMcpOrigin?: boolean;
   cacheControl?: string;
   env?: ApiRuntimeEnv;
   rateLimiter?: SlidingWindowRateLimiter;
@@ -63,12 +67,15 @@ export async function dispatchApiRequest(
 ): Promise<void> {
   const env = options.env ?? process.env;
   const requestId = generateRequestId(getHeaderValue(req.headers, 'x-request-id')?.trim());
-  const corsHeaders = buildCorsHeaders(req.headers, env);
+  const corsHeaders = buildCorsHeaders(req.headers, env, options.methods);
 
   applyHeaders(res, {
     ...corsHeaders,
     'X-Request-Id': requestId,
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
     'Cache-Control': options.cacheControl ?? 'no-store',
   });
 
@@ -94,6 +101,11 @@ export async function dispatchApiRequest(
   }
 
   try {
+    validateHostHeader(req.headers, env);
+    if (options.enforceMcpOrigin) {
+      validateMcpOrigin(req.headers, env);
+    }
+
     if (!options.publicEndpoint) {
       const auth = authenticateRequest(req.headers, env);
       const limiter = options.rateLimiter ?? defaultRateLimiter;
@@ -111,7 +123,11 @@ export async function dispatchApiRequest(
       }
     }
 
-    const body = method === 'POST' ? await readBoundedJsonBody(req) : undefined;
+    let body: unknown;
+    if (method === 'POST') {
+      assertJsonContentType(req.headers);
+      body = await readBoundedJsonBody(req);
+    }
     const query = parseRequestUrl(req);
     const ctx: HttpHandlerContext = { requestId, body, query, req, res };
 

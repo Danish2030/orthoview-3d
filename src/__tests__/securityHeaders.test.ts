@@ -50,7 +50,12 @@ describe('vercel.json security headers & index.html CSP compatibility', () => {
   it('hardens /api/(.*) headers without rewriting API routes to index.html', () => {
     const apiHeaders = vercel.headers?.find((rule) => rule.source === '/api/(.*)')?.headers ?? [];
     const apiMap = new Map(apiHeaders.map((h) => [h.key, h.value]));
+    expect(apiMap.get('Content-Security-Policy')).toBe(
+      "default-src 'none'; frame-ancestors 'none'"
+    );
     expect(apiMap.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(apiMap.get('X-Frame-Options')).toBe('DENY');
+    expect(apiMap.get('Referrer-Policy')).toBe('no-referrer');
     expect(apiMap.get('Cache-Control')).toBe('no-store');
 
     const catchAllRewrite = (vercel.rewrites ?? []).find(

@@ -34,6 +34,7 @@ export interface ApiRuntimeEnv {
   VECTORDESK_RATE_LIMIT_PER_MIN?: string;
   VECTORDESK_CORS_ORIGINS?: string;
   VECTORDESK_ALLOWED_ORIGINS?: string;
+  VECTORDESK_ALLOWED_HOSTS?: string;
   VECTORDESK_PUBLIC_URL?: string;
   VERCEL_ENV?: string;
   NODE_ENV?: string;
@@ -212,35 +213,152 @@ export function resolveRateLimitPerMin(env: ApiRuntimeEnv = process.env): number
   return 60;
 }
 
-export function buildCorsHeaders(
+function parseOriginSet(rawList: string | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!rawList) return out;
+  for (const raw of rawList.split(',')) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === '*') continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        out.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed origin config entry
+    }
+  }
+  return out;
+}
+
+const VALID_HOST_HEADER_RE = /^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::\d{1,5})?$/;
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Validates HTTP `Host` header against syntax injection & optional `VECTORDESK_ALLOWED_HOSTS` allowlist.
+ */
+export function validateHostHeader(
   headers: Record<string, string | string[] | undefined>,
   env: ApiRuntimeEnv = process.env
+): void {
+  const rawHost = getHeaderValue(headers, 'host');
+  if (rawHost === undefined) return;
+  const trimmed = rawHost.trim();
+  if (!trimmed || !VALID_HOST_HEADER_RE.test(trimmed)) {
+    throw new HttpApiError(400, 'INVALID_HOST_HEADER', 'Malformed HTTP Host header.');
+  }
+
+  const allowedHostsRaw = env.VECTORDESK_ALLOWED_HOSTS?.trim();
+  if (allowedHostsRaw) {
+    const allowed = new Set(
+      allowedHostsRaw
+        .split(',')
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const bareHost = trimmed.replace(/:\d+$/, '').toLowerCase();
+    if (!allowed.has(trimmed.toLowerCase()) && !allowed.has(bareHost)) {
+      throw new HttpApiError(403, 'FORBIDDEN_HOST', 'Host header is not permitted.');
+    }
+  }
+}
+
+/**
+ * Validates optional `Origin` header on `/api/mcp` against explicit allowlists to mitigate
+ * cross-site requests and DNS-rebinding attacks against MCP endpoints.
+ */
+export function validateMcpOrigin(
+  headers: Record<string, string | string[] | undefined>,
+  env: ApiRuntimeEnv = process.env
+): void {
+  const rawOrigin = getHeaderValue(headers, 'origin');
+  if (rawOrigin === undefined) return;
+  const trimmed = rawOrigin.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'null') {
+    throw new HttpApiError(403, 'ORIGIN_NOT_ALLOWED', 'Null or empty Origin is not permitted.');
+  }
+
+  let parsedOrigin: URL;
+  try {
+    parsedOrigin = new URL(trimmed);
+  } catch {
+    throw new HttpApiError(403, 'ORIGIN_NOT_ALLOWED', 'Malformed Origin header.');
+  }
+
+  if (parsedOrigin.protocol !== 'https:' && parsedOrigin.protocol !== 'http:') {
+    throw new HttpApiError(403, 'ORIGIN_NOT_ALLOWED', 'Origin scheme is not permitted.');
+  }
+
+  const allowed = new Set<string>([
+    ...parseOriginSet(env.VECTORDESK_ALLOWED_ORIGINS),
+    ...parseOriginSet(env.VECTORDESK_CORS_ORIGINS),
+    ...parseOriginSet(env.VECTORDESK_PUBLIC_URL || 'https://orthoview-3d-sepia.vercel.app'),
+  ]);
+
+  if (allowed.has(parsedOrigin.origin)) {
+    return;
+  }
+
+  const isProductionEnv = env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production';
+  if (!isProductionEnv && LOOPBACK_HOSTS.has(parsedOrigin.hostname.toLowerCase())) {
+    return;
+  }
+
+  throw new HttpApiError(403, 'ORIGIN_NOT_ALLOWED', 'Origin is not allowed for MCP requests.');
+}
+
+/**
+ * Enforces `Content-Type: application/json` on `POST` requests to block simple-request CSRF.
+ */
+export function assertJsonContentType(
+  headers: Record<string, string | string[] | undefined>
+): void {
+  const rawCt = getHeaderValue(headers, 'content-type') ?? '';
+  const mediaType = rawCt.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (mediaType !== 'application/json') {
+    throw new HttpApiError(
+      415,
+      'UNSUPPORTED_MEDIA_TYPE',
+      'POST requests must use Content-Type: application/json.'
+    );
+  }
+}
+
+export function buildCorsHeaders(
+  headers: Record<string, string | string[] | undefined>,
+  env: ApiRuntimeEnv = process.env,
+  allowedMethods: readonly string[] = ['GET', 'POST', 'OPTIONS']
 ): Record<string, string> {
   const configured = (env.VECTORDESK_CORS_ORIGINS ?? '*').trim();
-  let allowOrigin = '*';
+  const methodHeader = Array.from(new Set([...allowedMethods, 'OPTIONS'])).join(', ');
+
+  let allowOriginHeader: string | null = null;
   let varyOrigin = false;
 
-  if (configured && configured !== '*') {
-    const allowedList = configured
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const requestOrigin = getHeaderValue(headers, 'origin');
-    if (requestOrigin && allowedList.includes(requestOrigin)) {
-      allowOrigin = requestOrigin;
-      varyOrigin = true;
-    } else {
-      allowOrigin = allowedList[0] ?? 'null';
-      varyOrigin = true;
+  if (!configured || configured === '*') {
+    allowOriginHeader = '*';
+  } else {
+    const allowedSet = parseOriginSet(configured);
+    const requestOrigin = getHeaderValue(headers, 'origin')?.trim();
+    varyOrigin = true;
+    if (requestOrigin) {
+      try {
+        const normalized = new URL(requestOrigin).origin;
+        if (allowedSet.has(normalized)) {
+          allowOriginHeader = normalized;
+        }
+      } catch {
+        // Unparseable Origin never reflected
+      }
     }
   }
 
   return {
-    'Access-Control-Allow-Origin': allowOrigin,
+    ...(allowOriginHeader ? { 'Access-Control-Allow-Origin': allowOriginHeader } : {}),
     ...(varyOrigin ? { Vary: 'Origin' } : {}),
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, DELETE',
+    'Access-Control-Allow-Methods': methodHeader,
     'Access-Control-Allow-Headers':
-      'Authorization, X-API-Key, Content-Type, Accept, Mcp-Session-Id',
+      'Content-Type, Authorization, X-API-Key, Mcp-Session-Id, Accept',
     'Access-Control-Expose-Headers':
       'X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After, X-Request-Id, Mcp-Session-Id',
   };
