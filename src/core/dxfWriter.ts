@@ -22,9 +22,11 @@ export interface DxfLineTypeDef {
   patternLengths?: number[];
 }
 
+const MAX_DXF_TEXT_LENGTH = 255;
+
 /**
- * Collapses CR/LF line breaks to spaces and strips ASCII control characters so
- * untrusted text cannot forge additional DXF group codes (e.g. `0\nEOF`).
+ * Collapses CR/LF line breaks to spaces, strips ASCII control characters, and caps
+ * string length so untrusted text cannot forge additional DXF group codes (e.g. `0\nEOF`).
  */
 export function sanitizeDxfText(text: string): string {
   return (
@@ -32,6 +34,7 @@ export function sanitizeDxfText(text: string): string {
       .replace(/[\r\n]+/g, ' ')
       // eslint-disable-next-line no-control-regex
       .replace(/[\u0000-\u001f\u007f]/g, '')
+      .slice(0, MAX_DXF_TEXT_LENGTH)
   );
 }
 

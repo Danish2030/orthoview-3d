@@ -34,8 +34,36 @@ function toUint8Array(data: Uint8Array | string): Uint8Array {
   return data;
 }
 
-function sanitizeFilename(name: string): string {
-  const cleaned = name.replace(/[^a-zA-Z0-9._-]/g, '_');
+const MAX_ARTIFACT_FILENAME_LENGTH = 100;
+const ALLOWED_ARTIFACT_EXTENSIONS: Record<string, string> = {
+  dxf: 'dxf',
+  svg: 'svg',
+  csv: 'csv',
+  stl: 'stl',
+};
+
+export function sanitizeFilename(name: string, format?: string): string {
+  const leaf = name.split(/[\\/]/).pop() ?? '';
+  let cleaned = leaf
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\.{2,}/g, '_')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/^[._-]+/, '');
+
+  const expectedExt = format ? ALLOWED_ARTIFACT_EXTENSIONS[format.toLowerCase()] : undefined;
+  if (expectedExt) {
+    const dotIndex = cleaned.lastIndexOf('.');
+    const stemRaw = dotIndex > 0 ? cleaned.slice(0, dotIndex) : cleaned;
+    const stem =
+      stemRaw
+        .replace(/[.]+/g, '_')
+        .replace(/^[._-]+|[._-]+$/g, '')
+        .slice(0, MAX_ARTIFACT_FILENAME_LENGTH - expectedExt.length - 1) || 'export';
+    return `${stem}.${expectedExt}`;
+  }
+
+  cleaned = cleaned.slice(0, MAX_ARTIFACT_FILENAME_LENGTH).replace(/^[._-]+/, '');
   return cleaned || 'export.dat';
 }
 
@@ -54,7 +82,7 @@ export class VercelBlobArtifactStore implements ArtifactStore {
   async put(input: ArtifactPutInput): Promise<StoredArtifact> {
     const raw = toUint8Array(input.bytes);
     const sizeBytes = raw.byteLength;
-    const safeName = sanitizeFilename(input.filename);
+    const safeName = sanitizeFilename(input.filename, input.format);
     const pathname = `${this.prefix}/${randomUUID()}-${safeName}`;
     const ttl = input.ttlSeconds ?? 3600;
     const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
@@ -100,7 +128,7 @@ export class InlineFallbackArtifactStore implements ArtifactStore {
   async put(input: ArtifactPutInput): Promise<StoredArtifact> {
     const raw = toUint8Array(input.bytes);
     const sizeBytes = raw.byteLength;
-    const safeName = sanitizeFilename(input.filename);
+    const safeName = sanitizeFilename(input.filename, input.format);
     const ttl = input.ttlSeconds ?? 3600;
     const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
 

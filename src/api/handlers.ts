@@ -25,10 +25,30 @@ import { HttpApiError } from './security';
 export const DEFAULT_PUBLIC_VIEWER_URL = 'https://orthoview-3d-sepia.vercel.app';
 
 export function resolvePublicViewerUrl(
-  env: { VECTORDESK_PUBLIC_URL?: string } = process.env
+  env: { VECTORDESK_PUBLIC_URL?: string; VERCEL_ENV?: string; NODE_ENV?: string } = process.env
 ): string {
   const raw = env.VECTORDESK_PUBLIC_URL?.trim();
-  return (raw || DEFAULT_PUBLIC_VIEWER_URL).replace(/\/+$/, '');
+  if (!raw) return DEFAULT_PUBLIC_VIEWER_URL;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.username || parsed.password) {
+      return DEFAULT_PUBLIC_VIEWER_URL;
+    }
+    const isProduction = env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production';
+    const isLoopback =
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '[::1]';
+    const protocolAllowed =
+      parsed.protocol === 'https:' || (!isProduction && isLoopback && parsed.protocol === 'http:');
+    if (!protocolAllowed) {
+      return DEFAULT_PUBLIC_VIEWER_URL;
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    return `${parsed.origin}${cleanPath}`;
+  } catch {
+    return DEFAULT_PUBLIC_VIEWER_URL;
+  }
 }
 
 function buildSuggestedFixForZodPath(pathStr: string, message: string): string {

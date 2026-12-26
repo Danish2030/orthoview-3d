@@ -1,10 +1,16 @@
+const MAX_STL_SOLID_NAME_LENGTH = 80;
+
 /**
  * Pure Web-Worker-safe ASCII STL builder operating directly on non-indexed
  * vertex position coordinates [x0, y0, z0, x1, y1, z1, ...].
  * Keeps Web Workers free of Three.js bundle weight.
  */
 export function buildAsciiStlFromPositions(positions: Float32Array, solidName: string): string {
-  const safeName = solidName.replace(/\W+/g, '_');
+  const cleanedName = solidName
+    .replace(/\W+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, MAX_STL_SOLID_NAME_LENGTH);
+  const safeName = cleanedName || 'VectorDesk_Solid';
   const out: string[] = [`solid ${safeName}`];
 
   for (let i = 0; i + 8 < positions.length; i += 9) {
