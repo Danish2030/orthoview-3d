@@ -6,7 +6,9 @@ import {
   buildCorsHeaders,
   buildErrorEnvelope,
   buildRateLimitHeaderMap,
+  defaultAuthFailureLimiter,
   defaultRateLimiter,
+  extractClientIp,
   generateRequestId,
   getHeaderValue,
   HttpApiError,
@@ -107,9 +109,30 @@ export async function dispatchApiRequest(
     }
 
     if (!options.publicEndpoint) {
-      const auth = authenticateRequest(req.headers, env);
+      const clientIp = extractClientIp(req.headers, req.socket?.remoteAddress);
       const limiter = options.rateLimiter ?? defaultRateLimiter;
       const limitPerMin = resolveRateLimitPerMin(env);
+
+      let auth;
+      try {
+        auth = authenticateRequest(req.headers, env, req.socket?.remoteAddress);
+      } catch (err) {
+        if (err instanceof HttpApiError && err.statusCode === 401) {
+          const authFailLimit = Math.max(5, Math.min(20, limitPerMin));
+          const failRl = defaultAuthFailureLimiter.check(`authfail:${clientIp}`, authFailLimit);
+          if (failRl.retryAfterSec !== undefined) {
+            applyHeaders(res, buildRateLimitHeaderMap(failRl));
+            throw new HttpApiError(
+              429,
+              'RATE_LIMITED',
+              `Too many failed authentication attempts. Retry after ${failRl.retryAfterSec}s.`,
+              { retryAfterSec: failRl.retryAfterSec, limit: failRl.limit }
+            );
+          }
+        }
+        throw err;
+      }
+
       const rl = limiter.check(auth.rateLimitBucket, limitPerMin);
       applyHeaders(res, buildRateLimitHeaderMap(rl));
 

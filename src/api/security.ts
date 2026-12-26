@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+import { MAX_JSON_DEPTH, safeJsonParse, sanitizeParsedJsonTree } from '../core/jsonSafety';
 import { BODY_SIZE_LIMIT_BYTES } from './schemas';
 
 const PROCESS_HMAC_PEPPER = randomBytes(32);
@@ -91,24 +92,44 @@ export function extractBearerOrApiKey(
   return null;
 }
 
-export function extractClientIp(headers: Record<string, string | string[] | undefined>): string {
-  const xff = getHeaderValue(headers, 'x-forwarded-for');
-  if (xff) {
-    const first = xff.split(',')[0]?.trim();
-    if (first) return first;
+/**
+ * Resolves client IP safely: trusts Vercel proxy `x-vercel-forwarded-for` first,
+ * then `x-real-ip`, then `req.socket.remoteAddress`, never blindly trusting leftmost XFF.
+ */
+export function extractClientIp(
+  headers: Record<string, string | string[] | undefined>,
+  socketRemoteAddress?: string
+): string {
+  const vercelXff = getHeaderValue(headers, 'x-vercel-forwarded-for');
+  if (vercelXff) {
+    const entries = vercelXff
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (entries.length > 0) return entries[entries.length - 1];
   }
   const realIp = getHeaderValue(headers, 'x-real-ip');
   if (realIp?.trim()) return realIp.trim();
+  if (socketRemoteAddress?.trim()) return socketRemoteAddress.trim();
+  const xff = getHeaderValue(headers, 'x-forwarded-for');
+  if (xff) {
+    const entries = xff
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (entries.length > 0) return entries[entries.length - 1];
+  }
   return 'unknown-ip';
 }
 
 /**
- * Authenticates incoming REST or MCP calls using `VECTORDESK_API_KEYS` (timing-safe SHA-256 compare).
- * Fails closed with `503` if no keys are configured unless `VECTORDESK_ALLOW_ANON=1` or `NODE_ENV==='test'`.
+ * Authenticates incoming REST or MCP calls using `VECTORDESK_API_KEYS` (HMAC-SHA256 + timingSafeEqual).
+ * Fails closed whenever keys are unset in production (`VERCEL_ENV` or `NODE_ENV` = `production`).
  */
 export function authenticateRequest(
   headers: Record<string, string | string[] | undefined>,
-  env: ApiRuntimeEnv = process.env
+  env: ApiRuntimeEnv = process.env,
+  socketRemoteAddress?: string
 ): AuthResult {
   const rawKeys = env.VECTORDESK_API_KEYS ?? '';
   const configuredKeys = rawKeys
@@ -150,29 +171,56 @@ export function authenticateRequest(
   ) {
     return {
       mode: 'anonymous',
-      rateLimitBucket: `ip:${extractClientIp(headers)}`,
+      rateLimitBucket: `ip:${extractClientIp(headers, socketRemoteAddress)}`,
     };
   }
 
   throw new HttpApiError(503, 'AUTH_NOT_CONFIGURED', 'Service authentication is not configured.');
 }
 
+export const MAX_RATE_LIMIT_BUCKETS = 10_000;
+
 /**
- * In-memory sliding-window rate limiter per serverless instance.
+ * In-memory sliding-window rate limiter per serverless instance with bounded memory eviction.
  * NOTE: For multi-instance / horizontally scaled production deployments, replace with
  * a distributed store such as Upstash Redis.
  */
 export class SlidingWindowRateLimiter {
   private readonly buckets = new Map<string, number[]>();
   private readonly windowMs: number;
+  private readonly maxBuckets: number;
 
-  constructor(windowMs = 60_000) {
+  constructor(windowMs = 60_000, maxBuckets = MAX_RATE_LIMIT_BUCKETS) {
     this.windowMs = windowMs;
+    this.maxBuckets = Math.max(10, maxBuckets);
+  }
+
+  get size(): number {
+    return this.buckets.size;
+  }
+
+  private pruneAndBound(cutoff: number): void {
+    for (const [key, stamps] of this.buckets.entries()) {
+      const latest = stamps[stamps.length - 1] ?? 0;
+      if (latest <= cutoff) {
+        this.buckets.delete(key);
+      }
+    }
+    while (this.buckets.size >= this.maxBuckets) {
+      const oldestKey = this.buckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.buckets.delete(oldestKey);
+    }
   }
 
   check(bucketKey: string, limitPerMin: number, nowMs = Date.now()): RateLimitHeaders {
     const safeLimit = Math.max(1, Math.min(10_000, Math.floor(limitPerMin)));
     const cutoff = nowMs - this.windowMs;
+    const hasExisting = this.buckets.has(bucketKey);
+    if (!hasExisting && this.buckets.size >= this.maxBuckets) {
+      this.pruneAndBound(cutoff);
+    }
+
     const prev = this.buckets.get(bucketKey) ?? [];
     const active = prev.filter((ts) => ts > cutoff);
 
@@ -203,7 +251,16 @@ export class SlidingWindowRateLimiter {
   }
 }
 
-export const defaultRateLimiter = new SlidingWindowRateLimiter(60_000);
+export const defaultRateLimiter = new SlidingWindowRateLimiter(60_000, MAX_RATE_LIMIT_BUCKETS);
+export const defaultAuthFailureLimiter = new SlidingWindowRateLimiter(
+  60_000,
+  MAX_RATE_LIMIT_BUCKETS
+);
+
+export function resetAllRateLimiters(): void {
+  defaultRateLimiter.clear();
+  defaultAuthFailureLimiter.clear();
+}
 
 export function resolveRateLimitPerMin(env: ApiRuntimeEnv = process.env): number {
   const parsed = Number(env.VECTORDESK_RATE_LIMIT_PER_MIN);
@@ -397,11 +454,13 @@ export function generateRequestId(candidate?: string): string {
 }
 
 /**
- * Reads and parses a JSON request body safely with an explicit `256 KB` payload byte cap (`413`).
+ * Reads and parses a JSON request body safely with an explicit `256 KB` payload byte cap (`413`),
+ * JSON recursion depth cap (`<= 32` -> `400`), and recursive prototype-pollution key removal.
  */
 export async function readBoundedJsonBody(
   req: IncomingMessage & { body?: unknown; rawBody?: Buffer | string },
-  maxBytes = BODY_SIZE_LIMIT_BYTES
+  maxBytes = BODY_SIZE_LIMIT_BYTES,
+  maxDepth = MAX_JSON_DEPTH
 ): Promise<unknown> {
   const rawLengthHeader = getHeaderValue(req.headers, 'content-length');
   if (rawLengthHeader) {
@@ -426,11 +485,18 @@ export async function readBoundedJsonBody(
         );
       }
       if (!req.body.trim()) return {};
-      try {
-        return JSON.parse(req.body);
-      } catch {
+      const parsed = safeJsonParse(req.body, maxDepth);
+      if (!parsed.ok) {
+        if (parsed.reason === 'depth') {
+          throw new HttpApiError(
+            400,
+            'JSON_DEPTH_EXCEEDED',
+            `JSON nesting exceeds maximum allowed depth of ${maxDepth}.`
+          );
+        }
         throw new HttpApiError(400, 'INVALID_JSON', 'Request body is not valid JSON.');
       }
+      return parsed.value;
     }
     const serializedBytes = Buffer.byteLength(JSON.stringify(req.body), 'utf8');
     if (serializedBytes > maxBytes) {
@@ -440,7 +506,15 @@ export async function readBoundedJsonBody(
         `Request body (${serializedBytes} B) exceeds maximum allowed limit of ${maxBytes} bytes.`
       );
     }
-    return req.body;
+    const clean = sanitizeParsedJsonTree(req.body, maxDepth, 0);
+    if (!clean.ok) {
+      throw new HttpApiError(
+        400,
+        'JSON_DEPTH_EXCEEDED',
+        `JSON nesting exceeds maximum allowed depth of ${maxDepth}.`
+      );
+    }
+    return clean.value;
   }
 
   const chunks: Buffer[] = [];
@@ -461,9 +535,16 @@ export async function readBoundedJsonBody(
   if (chunks.length === 0) return {};
   const text = Buffer.concat(chunks).toString('utf8').trim();
   if (!text) return {};
-  try {
-    return JSON.parse(text);
-  } catch {
+  const parsed = safeJsonParse(text, maxDepth);
+  if (!parsed.ok) {
+    if (parsed.reason === 'depth') {
+      throw new HttpApiError(
+        400,
+        'JSON_DEPTH_EXCEEDED',
+        `JSON nesting exceeds maximum allowed depth of ${maxDepth}.`
+      );
+    }
     throw new HttpApiError(400, 'INVALID_JSON', 'Request body is not valid JSON.');
   }
+  return parsed.value;
 }

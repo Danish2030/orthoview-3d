@@ -141,7 +141,7 @@ function extractNumber(text: string, patterns: RegExp[]): number | null {
 }
 
 export function parseLineQuestion(rawQuestion: string): ParsedLineQuestion {
-  const text = rawQuestion.trim().toLowerCase();
+  const text = rawQuestion.slice(0, 4000).trim().toLowerCase();
   const notes: string[] = [];
   const missingFields: string[] = [];
   const unsupportedConditions = detectUnsupportedConditions(text);
@@ -302,7 +302,7 @@ export function parseLineQuestion(rawQuestion: string): ParsedLineQuestion {
 }
 
 export function parsePlanometricQuestion(rawQuestion: string): ParsedPlanometricQuestion {
-  const text = rawQuestion.trim().toLowerCase();
+  const text = rawQuestion.slice(0, 4000).trim().toLowerCase();
   const notes: string[] = [];
   const missingFields: string[] = [];
   const unsupportedConditions = detectUnsupportedConditions(text);
@@ -348,7 +348,7 @@ export function parsePlanometricQuestion(rawQuestion: string): ParsedPlanometric
   }[] = [];
 
   let m: RegExpExecArray | null;
-  while ((m = blockRegex.exec(text)) !== null) {
+  while ((m = blockRegex.exec(text)) !== null && rawBlocks.length < 50) {
     const dx = Math.max(5, Math.min(baseX, Math.round(parseFloat(m[1]))));
     const dy = Math.max(5, Math.min(baseY, Math.round(parseFloat(m[3]))));
     const dz = Math.max(5, Math.min(100, Math.round(parseFloat(m[4]))));
@@ -503,7 +503,7 @@ export function parsePlanometricQuestion(rawQuestion: string): ParsedPlanometric
 }
 
 export function parseEngineeringQuestion(rawQuestion: string): ParsedQuestionResult {
-  const text = rawQuestion.trim().toLowerCase();
+  const text = rawQuestion.slice(0, 4000).trim().toLowerCase();
   const notes: string[] = [];
   const unsupportedConditions = detectUnsupportedConditions(text);
 

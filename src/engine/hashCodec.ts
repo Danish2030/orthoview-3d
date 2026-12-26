@@ -1,3 +1,4 @@
+import { MAX_JSON_DEPTH, safeJsonParse } from '../core/jsonSafety';
 import { ProProjectState, sanitizeProProject } from '../types/pro';
 
 export const PROJECT_HASH_PREFIX = '#project=';
@@ -209,7 +210,15 @@ export async function decodeProjectFromHash(rawHashOrToken: string): Promise<Pro
   }
 
   const jsonText = textDecoder.decode(jsonBytes);
-  const parsed: unknown = JSON.parse(jsonText);
+  const parsedResult = safeJsonParse(jsonText, MAX_JSON_DEPTH);
+  if (!parsedResult.ok) {
+    throw new Error(
+      parsedResult.reason === 'depth'
+        ? `Project payload exceeds maximum JSON nesting depth (${MAX_JSON_DEPTH}).`
+        : 'Malformed JSON in project hash payload.'
+    );
+  }
+  const parsed = parsedResult.value;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Decoded project hash payload must be a JSON object.');
   }

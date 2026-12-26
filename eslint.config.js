@@ -76,6 +76,7 @@ export default tseslint.config(
       'src/engine/**/*.ts',
       'src/core/csv.ts',
       'src/core/dxfWriter.ts',
+      'src/core/jsonSafety.ts',
       'src/core/stlPositions.ts',
       'src/core/stlWriter.ts',
       'src/core/svgPrimitives.ts',
