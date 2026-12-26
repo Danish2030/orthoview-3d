@@ -158,7 +158,7 @@ export async function handleDrawOrthographicSheet(
   const artifacts: StoredArtifact[] = [];
   const warnings: string[] = [];
 
-  for (const fmt of parsed.formats) {
+  for (const fmt of Array.from(new Set(parsed.formats))) {
     const content = result.artifacts[fmt];
     if (!content) continue;
     const meta = ACADEMIC_ARTIFACT_META[fmt];
@@ -208,6 +208,12 @@ export function handleValidateAndMeasure(rawInput: unknown) {
       rows: res.boq.rows,
     },
     joinery: res.joinery,
+    joineryScope:
+      res.project.floorPlans && res.project.floorPlans.length > 0
+        ? 'all-floors'
+        : res.metrics.numFloors > 1
+          ? 'per-floor'
+          : 'all-floors',
     sanitizedProject: res.project,
     disclaimer: PRO_ESTIMATE_DISCLAIMER,
   };
@@ -252,7 +258,7 @@ export async function handleExportBuildingPack(rawInput: unknown, storeOverride?
   const artifacts: StoredArtifact[] = [];
   const warnings: string[] = [];
 
-  for (const fmt of parsed.formats) {
+  for (const fmt of Array.from(new Set(parsed.formats))) {
     const content = pack.artifacts[fmt];
     if (!content) continue;
     const meta = PRO_ARTIFACT_META[fmt];
@@ -296,6 +302,12 @@ export async function handleExportBuildingPack(rawInput: unknown, storeOverride?
       rows: pack.boq.rows,
     },
     joinery: pack.joinery,
+    joineryScope:
+      pack.project.floorPlans && pack.project.floorPlans.length > 0
+        ? 'all-floors'
+        : pack.metrics.numFloors > 1
+          ? 'per-floor'
+          : 'all-floors',
     artifacts,
     diagnostics: pack.diagnostics,
     warnings,

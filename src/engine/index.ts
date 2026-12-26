@@ -342,6 +342,12 @@ export function generateBuildingExportPack(
   options: BuildingExportPackOptions = {}
 ): BuildingExportPackResult {
   const checked = validateAndMeasureProject(rawProject);
+  if (!checked.valid) {
+    return {
+      ...checked,
+      artifacts: {},
+    };
+  }
   const formats: BuildingExportFormat[] =
     options.formats && options.formats.length > 0 ? options.formats : ['dxf', 'svg', 'csv'];
 

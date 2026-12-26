@@ -19,7 +19,7 @@ import {
   VercelBlobArtifactStore,
 } from '../../src/api/artifactStore';
 import { INLINE_ARTIFACT_LIMIT_BYTES } from '../../src/api/schemas';
-import { authenticateRequest, defaultRateLimiter, HttpApiError } from '../../src/api/security';
+import { authenticateRequest, HttpApiError, resetAllRateLimiters } from '../../src/api/security';
 import {
   decodeProjectFromHash,
   encodeProjectToHash,
@@ -105,7 +105,7 @@ describe('VectorDesk REST API v1, Auth/Limits & Stateless MCP Server', () => {
   });
 
   beforeEach(() => {
-    defaultRateLimiter.clear();
+    resetAllRateLimiters();
     process.env.VECTORDESK_API_KEYS = 'test-secret-key-1,test-secret-key-2';
     delete process.env.VECTORDESK_ALLOW_ANON;
     delete process.env.VECTORDESK_RATE_LIMIT_PER_MIN;
@@ -115,7 +115,7 @@ describe('VectorDesk REST API v1, Auth/Limits & Stateless MCP Server', () => {
 
   afterEach(() => {
     process.env = { ...savedEnv };
-    defaultRateLimiter.clear();
+    resetAllRateLimiters();
   });
 
   it('enforces API key auth (401/200), fail-closed production mode (503), and local anon opt-in', async () => {
@@ -124,12 +124,15 @@ describe('VectorDesk REST API v1, Auth/Limits & Stateless MCP Server', () => {
     expect(healthRes.status).toBe(200);
     const healthJson = (await healthRes.json()) as {
       status: string;
-      storageMode: string;
-      authConfigured: boolean;
+      service: string;
+      version: string;
+      storageMode?: string;
+      authConfigured?: boolean;
     };
     expect(healthJson.status).toBe('ok');
-    expect(healthJson.storageMode).toBe('inline-fallback');
-    expect(healthJson.authConfigured).toBe(true);
+    expect(healthJson.service).toBe('vectordesk-cad-api');
+    expect(healthJson.storageMode).toBeUndefined();
+    expect(healthJson.authConfigured).toBeUndefined();
 
     // Missing API key -> 401
     const unauthRes = await fetch(`${baseUrl}/api/v1/schema`);

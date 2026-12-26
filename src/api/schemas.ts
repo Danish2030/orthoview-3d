@@ -193,7 +193,12 @@ const cadLayerSchema = z
   .object({
     id: z.enum(['A-WALL', 'A-DOOR', 'S-COLS', 'E-LITE', 'P-PIPE', 'M-HVAC', 'A-DIMS']),
     label: z.string().max(80),
-    color: z.string().max(32),
+    color: z
+      .string()
+      .regex(
+        /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/,
+        'Layer color must be a valid hex code.'
+      ),
     visible: z.boolean(),
     lineWeight: z.number().finite().min(0.01).max(10),
   })

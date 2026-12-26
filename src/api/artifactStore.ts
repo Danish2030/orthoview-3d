@@ -126,6 +126,7 @@ export class VercelBlobArtifactStore implements ArtifactStore {
         'x-cache-control-max-age': String(ttl),
       },
       body: bodyCopy,
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!response.ok) {
@@ -140,7 +141,7 @@ export class VercelBlobArtifactStore implements ArtifactStore {
       contentType: safeContentType,
       sizeBytes,
       storageMode: 'vercel-blob',
-      url: payload.url ?? payload.downloadUrl,
+      url: payload.downloadUrl ?? payload.url,
       expiresAt,
     };
   }

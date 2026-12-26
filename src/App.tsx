@@ -402,6 +402,20 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [setActiveModule]);
 
+  const handleSaveSharedCopy = useCallback(() => {
+    const savedCopy = {
+      ...proProject,
+      id: `proj-shared-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setSharedPreviewActive(false);
+    handleUpdateProProject(savedCopy);
+    pushToast({
+      title: 'Saved copy to your browser',
+      detail: `"${savedCopy.name}" is now saved and autosave is resumed.`,
+      tone: 'success',
+    });
+  }, [proProject, handleUpdateProProject, pushToast]);
+
   const handleOpenProDashboard = () => {
     setView('pro-dashboard');
   };
@@ -937,6 +951,8 @@ export function App() {
                 onResetWorkspaceSettings={resetWorkspaceSettings}
                 onFlushSave={flushSave}
                 onDownloadBackup={handleDownloadRecoveryBackup}
+                isSharedPreview={sharedPreviewActive}
+                onSaveSharedCopy={handleSaveSharedCopy}
                 onNavigateAcademicStudio={() => {
                   setActiveModule('orthographic');
                   setView('studio');

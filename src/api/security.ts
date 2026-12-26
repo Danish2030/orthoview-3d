@@ -213,6 +213,32 @@ export class SlidingWindowRateLimiter {
     }
   }
 
+  private touch(bucketKey: string, active: number[]): void {
+    // Delete-then-set keeps JS Map insertion order aligned with LRU recency.
+    this.buckets.delete(bucketKey);
+    this.buckets.set(bucketKey, active);
+  }
+
+  /**
+   * Non-mutating check used to reject already-throttled IPs prior to expensive HMAC work.
+   */
+  peek(bucketKey: string, limitPerMin: number, nowMs = Date.now()): RateLimitHeaders | null {
+    const safeLimit = Math.max(1, Math.min(10_000, Math.floor(limitPerMin)));
+    const prev = this.buckets.get(bucketKey);
+    if (!prev || prev.length === 0) return null;
+    const cutoff = nowMs - this.windowMs;
+    const active = prev.filter((ts) => ts > cutoff);
+    if (active.length < safeLimit) return null;
+    const oldestTs = active[0] ?? nowMs;
+    const retryAfterMs = Math.max(1000, oldestTs + this.windowMs - nowMs);
+    return {
+      limit: safeLimit,
+      remaining: 0,
+      resetEpochSec: Math.ceil((oldestTs + this.windowMs) / 1000),
+      retryAfterSec: Math.ceil(retryAfterMs / 1000),
+    };
+  }
+
   check(bucketKey: string, limitPerMin: number, nowMs = Date.now()): RateLimitHeaders {
     const safeLimit = Math.max(1, Math.min(10_000, Math.floor(limitPerMin)));
     const cutoff = nowMs - this.windowMs;
@@ -225,7 +251,7 @@ export class SlidingWindowRateLimiter {
     const active = prev.filter((ts) => ts > cutoff);
 
     if (active.length >= safeLimit) {
-      this.buckets.set(bucketKey, active);
+      this.touch(bucketKey, active);
       const oldestTs = active[0] ?? nowMs;
       const retryAfterMs = Math.max(1000, oldestTs + this.windowMs - nowMs);
       return {
@@ -237,7 +263,7 @@ export class SlidingWindowRateLimiter {
     }
 
     active.push(nowMs);
-    this.buckets.set(bucketKey, active);
+    this.touch(bucketKey, active);
     const oldestTs = active[0] ?? nowMs;
     return {
       limit: safeLimit,
@@ -475,6 +501,29 @@ export async function readBoundedJsonBody(
   }
 
   if (req.body !== undefined) {
+    if (Buffer.isBuffer(req.body)) {
+      if (req.body.byteLength > maxBytes) {
+        throw new HttpApiError(
+          413,
+          'PAYLOAD_TOO_LARGE',
+          `Request body (${req.body.byteLength} B) exceeds maximum allowed limit of ${maxBytes} bytes.`
+        );
+      }
+      const text = req.body.toString('utf8').trim();
+      if (!text) return {};
+      const parsed = safeJsonParse(text, maxDepth);
+      if (!parsed.ok) {
+        if (parsed.reason === 'depth') {
+          throw new HttpApiError(
+            400,
+            'JSON_DEPTH_EXCEEDED',
+            `JSON nesting exceeds maximum allowed depth of ${maxDepth}.`
+          );
+        }
+        throw new HttpApiError(400, 'INVALID_JSON', 'Request body is not valid JSON.');
+      }
+      return parsed.value;
+    }
     if (typeof req.body === 'string') {
       const len = Buffer.byteLength(req.body, 'utf8');
       if (len > maxBytes) {
@@ -498,20 +547,26 @@ export async function readBoundedJsonBody(
       }
       return parsed.value;
     }
-    const serializedBytes = Buffer.byteLength(JSON.stringify(req.body), 'utf8');
-    if (serializedBytes > maxBytes) {
-      throw new HttpApiError(
-        413,
-        'PAYLOAD_TOO_LARGE',
-        `Request body (${serializedBytes} B) exceeds maximum allowed limit of ${maxBytes} bytes.`
-      );
-    }
     const clean = sanitizeParsedJsonTree(req.body, maxDepth, 0);
     if (!clean.ok) {
       throw new HttpApiError(
         400,
         'JSON_DEPTH_EXCEEDED',
         `JSON nesting exceeds maximum allowed depth of ${maxDepth}.`
+      );
+    }
+    let serialized: string | undefined;
+    try {
+      serialized = JSON.stringify(clean.value);
+    } catch {
+      throw new HttpApiError(400, 'INVALID_JSON', 'Request body is not valid JSON.');
+    }
+    const serializedBytes = Buffer.byteLength(serialized ?? '', 'utf8');
+    if (serializedBytes > maxBytes) {
+      throw new HttpApiError(
+        413,
+        'PAYLOAD_TOO_LARGE',
+        `Request body (${serializedBytes} B) exceeds maximum allowed limit of ${maxBytes} bytes.`
       );
     }
     return clean.value;

@@ -83,7 +83,7 @@ function computeGridBeamLengthM(columns: ProProjectState['columnGrid']['columns'
  */
 export function computeBoqTakeoff(project: ProProjectState): BoqTakeoffSummary {
   const rawFloors = project.buildingLevels.numFloors ?? 1;
-  const numFloors = Math.max(1, Number.isFinite(rawFloors) ? rawFloors : 1);
+  const numFloors = Math.max(1, Math.round(Number.isFinite(rawFloors) ? rawFloors : 1));
   const rawFloorH = project.buildingLevels.floorHeightMm ?? 3000;
   const wallHeightMm = Math.max(2100, Number.isFinite(rawFloorH) ? rawFloorH : 3000);
   const wallHeightM = wallHeightMm / 1000;

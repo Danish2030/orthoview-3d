@@ -83,3 +83,20 @@
 | `b434257` | Patch 6       | `chore(security): harden CI workflow permissions and ignore sensitive files`         |
 | `1735ba8` | Phase 3 Tests | `test(security): add adversarial security regression suite`                          |
 | `c53056b` | Router Fix    | `fix(router): prevent hash overwrite race on initial studio deep-link`               |
+
+---
+
+## 5. Follow-Up Executive Audit Remediation (P0/P1/P2/P3)
+
+- **BUG-03 (Body Parser & Buffer Safety):** Added `export const config = { api: { bodyParser: false } }` to all POST routes (`api/mcp.ts`, `api/v1/schema.ts`, `api/v1/academic/{parse,draw}.ts`, `api/v1/pro/{validate,export}.ts`), handled `Buffer.isBuffer(req.body)` directly, and moved `sanitizeParsedJsonTree` ahead of `JSON.stringify`.
+- **BUG-06 (Diagnostics Redaction):** Added recursive redaction for `extra` context in `buildDiagnosticsReport` (`errorReporter.ts`).
+- **BUG-07 (MCP Error Redaction):** Replaced verbatim `err.message` on unexpected MCP tool exceptions with a generic redacted message (`src/api/mcpServer.ts`).
+- **BUG-08 (Auth Response Caching):** Removed `public` `Cache-Control` from `/api/v1/schema` and deferred custom `Cache-Control` application to `200` responses only (`src/api/httpAdapter.ts`).
+- **BUG-09 (Invalid Export Short-Circuit):** `generateBuildingExportPack` now returns `{ ...checked, artifacts: {} }` when `!checked.valid`.
+- **BUG-10 (Joinery Scope Clarity):** Added explicit `joineryScope` (`'per-floor' | 'all-floors'`) to Pro validate/export API responses while preserving legacy single-plan test parity.
+- **BUG-11 (Validation Completeness):** Defaulted omitted `sitePlot` dimensions during validation, validated `room.polygon` vertices against plot bounds, and added `OPENING_OUT_OF_BOUNDS` warnings.
+- **BUG-12 (Shared Preview Data-Loss Guard):** Added a persistent `role="status"` shared-preview banner and **Save Copy to My Projects** button in `ProWorkspace` wired to `App.tsx`.
+- **BUG-13 (Blob Upload Hardening):** Preferred `payload.downloadUrl ?? payload.url` and enforced `AbortSignal.timeout(15_000)` in `VercelBlobArtifactStore`.
+- **BUG-14 (Rate-Limiter Hardening):** Updated `SlidingWindowRateLimiter` to maintain LRU recency (`touch()`) and added pre-HMAC `peek()` throttling against `401` floods.
+- **BUG-15 (XML/SVG Sanitization):** Escaped single quotes (`&#39;`) in `escapeXml` and hardened `stripUnsafeSvgMarkup` (multi-pass, `animate*`/`set`/`use`, `data:image/svg+xml`, unquoted `javascript:`).
+- **BUG-17 / BUG-21 / BUG-22 / BUG-23 / BUG-24 / P3:** Rounded `numFloors` in `computeBoqTakeoff`, deduplicated `formats`, added hex regex on `cadLayerSchema.color`, added `safeFixed` `NaN`/`Infinity` guards in DXF/STL + sanitized `DxfR12Writer.pushRaw`, removed deleted zip from `release.yml`, excluded `src/api` from frontend `tsconfig.json`, trimmed `/api/v1/health` to `{ status, service, version }`, removed unused `out` map in `src/types/pro.ts`, and aligned `deploy.yml` to `.nvmrc`.

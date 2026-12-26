@@ -29,6 +29,8 @@ function assertValidMcpJsonRpcEnvelope(body: unknown): void {
   }
 }
 
+export const config = { api: { bodyParser: false } };
+
 export default async function handler(
   req: IncomingMessage & { body?: unknown },
   res: ServerResponse

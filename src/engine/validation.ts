@@ -1,4 +1,4 @@
-import { ProProjectState, ProRoom, sanitizeProProject } from '../types/pro';
+import { DEFAULT_PRO_PROJECT, ProProjectState, ProRoom, sanitizeProProject } from '../types/pro';
 import { JoineryScheduleItem } from '../utils/floorPlanGeometry';
 import {
   BoqTakeoffSummary,
@@ -122,7 +122,18 @@ function checkRoomsArray(
       Number.isFinite(d)
     ) {
       const exceedsPlot = x < 0 || y < 0 || x + w > plotW || y + d > plotD;
-      if (exceedsPlot) {
+      const polyExceeds =
+        Array.isArray(room.polygon) &&
+        room.polygon.some(
+          (pt) =>
+            pt &&
+            typeof pt.x === 'number' &&
+            typeof pt.y === 'number' &&
+            Number.isFinite(pt.x) &&
+            Number.isFinite(pt.y) &&
+            (pt.x < 0 || pt.y < 0 || pt.x > plotW || pt.y > plotD)
+        );
+      if (exceedsPlot || polyExceeds) {
         diagnostics.push({
           severity: 'error',
           code: 'ROOM_EXCEEDS_PLOT',
@@ -131,6 +142,37 @@ function checkRoomsArray(
           suggestedFix: `Keep room coordinates within [0, ${plotW}] × [0, ${plotD}] mm, or enlarge sitePlot.plotWidthMm / plotDepthMm.`,
         });
       }
+    }
+
+    if (
+      typeof w === 'number' &&
+      Number.isFinite(w) &&
+      w > 0 &&
+      typeof d === 'number' &&
+      Number.isFinite(d) &&
+      d > 0
+    ) {
+      const checkOpenings = (list: unknown, kind: 'doors' | 'windows') => {
+        if (!Array.isArray(list)) return;
+        list.forEach((op, oIdx) => {
+          if (!op || typeof op !== 'object') return;
+          const rec = op as { wall?: unknown; offset?: unknown; widthMm?: unknown };
+          if (typeof rec.offset !== 'number' || typeof rec.widthMm !== 'number') return;
+          if (!Number.isFinite(rec.offset) || !Number.isFinite(rec.widthMm)) return;
+          const wallLen = rec.wall === 'N' || rec.wall === 'S' ? w : d;
+          if (rec.offset < 0 || rec.offset + rec.widthMm > wallLen + 1) {
+            diagnostics.push({
+              severity: 'warning',
+              code: 'OPENING_OUT_OF_BOUNDS',
+              field: `${fieldPrefix}[${idx}].${kind}[${oIdx}]`,
+              message: `Opening on wall ${String(rec.wall ?? '?')} (${rec.offset}..${rec.offset + rec.widthMm} mm) exceeds host wall length (${wallLen} mm).`,
+              suggestedFix: `Adjust offset and widthMm so 0 <= offset and offset + widthMm <= ${wallLen} mm.`,
+            });
+          }
+        });
+      };
+      checkOpenings(room.doors, 'doors');
+      checkOpenings(room.windows, 'windows');
     }
   });
 }
@@ -183,14 +225,15 @@ function inspectRawProjectInputs(rawInput: unknown): EngineDiagnostic[] {
   }
 
   const site = asRecord(obj.sitePlot);
-  let validPlotW: number | null = null;
-  let validPlotD: number | null = null;
+  let validPlotW: number | null = DEFAULT_PRO_PROJECT.sitePlot.plotWidthMm;
+  let validPlotD: number | null = DEFAULT_PRO_PROJECT.sitePlot.plotDepthMm;
 
   if (site) {
     const pw = site.plotWidthMm;
     const pd = site.plotDepthMm;
     if (pw !== undefined) {
       if (typeof pw !== 'number' || !Number.isFinite(pw) || pw <= 0 || pw > 500000) {
+        validPlotW = null;
         diagnostics.push({
           severity: 'error',
           code: 'INVALID_PLOT_DIMENSIONS',
@@ -204,6 +247,7 @@ function inspectRawProjectInputs(rawInput: unknown): EngineDiagnostic[] {
     }
     if (pd !== undefined) {
       if (typeof pd !== 'number' || !Number.isFinite(pd) || pd <= 0 || pd > 500000) {
+        validPlotD = null;
         diagnostics.push({
           severity: 'error',
           code: 'INVALID_PLOT_DIMENSIONS',

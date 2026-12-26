@@ -1402,13 +1402,11 @@ function cloneBoundedJsonValue(val: unknown, depth: number): unknown {
 
   if (typeof val === 'object') {
     const src = val as Record<string, unknown>;
-    const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     const normalized: Record<string, unknown> = {};
     for (const key of Object.keys(src)) {
       if (FORBIDDEN_BAG_KEYS.has(key)) continue;
       const cleaned = cloneBoundedJsonValue(src[key], depth + 1);
       if (cleaned !== undefined) {
-        out[key] = cleaned;
         normalized[key] = cleaned;
       }
     }

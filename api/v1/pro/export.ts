@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleExportBuildingPack } from '../../../src/api/handlers';
 import { dispatchApiRequest } from '../../../src/api/httpAdapter';
 
+export const config = { api: { bodyParser: false } };
+
 export default async function handler(
   req: IncomingMessage & { body?: unknown },
   res: ServerResponse

@@ -78,7 +78,7 @@ export async function dispatchApiRequest(
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
-    'Cache-Control': options.cacheControl ?? 'no-store',
+    'Cache-Control': 'no-store',
   });
 
   const method = (req.method ?? 'GET').toUpperCase();
@@ -112,13 +112,23 @@ export async function dispatchApiRequest(
       const clientIp = extractClientIp(req.headers, req.socket?.remoteAddress);
       const limiter = options.rateLimiter ?? defaultRateLimiter;
       const limitPerMin = resolveRateLimitPerMin(env);
+      const authFailLimit = Math.max(5, Math.min(20, limitPerMin));
+      const preFailRl = defaultAuthFailureLimiter.peek(`authfail:${clientIp}`, authFailLimit);
+      if (preFailRl?.retryAfterSec !== undefined) {
+        applyHeaders(res, buildRateLimitHeaderMap(preFailRl));
+        throw new HttpApiError(
+          429,
+          'RATE_LIMITED',
+          `Too many failed authentication attempts. Retry after ${preFailRl.retryAfterSec}s.`,
+          { retryAfterSec: preFailRl.retryAfterSec, limit: preFailRl.limit }
+        );
+      }
 
       let auth;
       try {
         auth = authenticateRequest(req.headers, env, req.socket?.remoteAddress);
       } catch (err) {
         if (err instanceof HttpApiError && err.statusCode === 401) {
-          const authFailLimit = Math.max(5, Math.min(20, limitPerMin));
           const failRl = defaultAuthFailureLimiter.check(`authfail:${clientIp}`, authFailLimit);
           if (failRl.retryAfterSec !== undefined) {
             applyHeaders(res, buildRateLimitHeaderMap(failRl));
@@ -161,6 +171,9 @@ export async function dispatchApiRequest(
 
     if (options.jsonHandler) {
       const payload = await options.jsonHandler(ctx);
+      if (options.cacheControl) {
+        res.setHeader('Cache-Control', options.cacheControl);
+      }
       writeJson(res, 200, payload);
       return;
     }

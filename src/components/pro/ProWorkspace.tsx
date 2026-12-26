@@ -97,6 +97,8 @@ export interface ProWorkspaceProps {
   onResetWorkspaceSettings?: () => void;
   onFlushSave?: () => void;
   onDownloadBackup?: () => void;
+  isSharedPreview?: boolean;
+  onSaveSharedCopy?: () => void;
   onNavigateAcademicStudio?: () => void;
   onNavigateAcademicDashboard?: () => void;
 }
@@ -140,6 +142,8 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
   onResetWorkspaceSettings,
   onFlushSave,
   onDownloadBackup,
+  isSharedPreview = false,
+  onSaveSharedCopy,
   onNavigateAcademicStudio,
   onNavigateAcademicDashboard,
 }) => {
@@ -851,6 +855,32 @@ export const ProWorkspace: React.FC<ProWorkspaceProps> = ({
             setIsExportMenuOpen(false);
           }}
         />
+      )}
+
+      {isSharedPreview && (
+        <div
+          role="status"
+          className={`px-4 py-2 text-xs border-b flex flex-wrap items-center justify-between gap-2 shrink-0 ${
+            isDark
+              ? 'bg-amber-950/80 border-amber-500/30 text-amber-100'
+              : 'bg-amber-50 border-amber-300 text-amber-950'
+          }`}
+        >
+          <span>Shared preview — autosave is paused so saved projects stay untouched.</span>
+          {onSaveSharedCopy && (
+            <button
+              type="button"
+              onClick={onSaveSharedCopy}
+              className={`px-3 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                  : 'bg-amber-800 text-white hover:bg-amber-900'
+              }`}
+            >
+              Save Copy to My Projects
+            </button>
+          )}
+        </div>
       )}
 
       {/* Main Studio Viewport */}

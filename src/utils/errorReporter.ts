@@ -68,6 +68,20 @@ export function subscribeErrorReports(listener: (record: CapturedErrorRecord) =>
   };
 }
 
+function redactUnknownValue(value: unknown, depth = 0): unknown {
+  if (depth > 8 || value === null || value === undefined) return value;
+  if (typeof value === 'string') return redactSensitiveUrlTokens(value);
+  if (Array.isArray(value)) return value.map((item) => redactUnknownValue(item, depth + 1));
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = redactUnknownValue(v, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
 export function buildDiagnosticsReport(extra?: Record<string, unknown>): string {
   let storageBackup: Record<string, unknown> = {};
   try {
@@ -86,7 +100,7 @@ export function buildDiagnosticsReport(extra?: Record<string, unknown>): string 
         ? { width: window.innerWidth, height: window.innerHeight }
         : null,
     userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
-    ...(extra ? { context: extra } : {}),
+    ...(extra ? { context: redactUnknownValue(extra) } : {}),
     storageBackup,
     recentErrors: capturedErrors,
   };

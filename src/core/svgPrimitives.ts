@@ -14,7 +14,8 @@ export function escapeXml(str: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /**
@@ -30,16 +31,28 @@ export function escapeHtml(str: string): string {
  * embedding in a print window HTML document.
  */
 export function stripUnsafeSvgMarkup(svg: string): string {
-  return stripInvalidXmlControlChars(svg)
-    .replace(/<(script|foreignObject|iframe|object|embed|applet)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|foreignObject|iframe|object|embed|applet|link|meta|base)\b[^>]*\/?>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(
-      /\b(?:xlink:href|href|src)\s*=\s*(?:"\s*(?:javascript|vbscript|data\s*:\s*text\/html)[^"]*"|'\s*(?:javascript|vbscript|data\s*:\s*text\/html)[^']*')/gi,
-      ''
-    )
-    .replace(/@import\b[^;]*(?:;|$)/gi, '')
-    .replace(/expression\s*\(/gi, 'blocked(');
+  let current = stripInvalidXmlControlChars(svg);
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = current
+      .replace(
+        /<(script|foreignObject|iframe|object|embed|applet|animate|animateTransform|animateMotion|set|use)\b[^>]*>[\s\S]*?<\/\1>/gi,
+        ''
+      )
+      .replace(
+        /<(script|foreignObject|iframe|object|embed|applet|link|meta|base|animate|animateTransform|animateMotion|set|use)\b[^>]*\/?>/gi,
+        ''
+      )
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(
+        /\b(?:xlink:href|href|src)\s*=\s*(?:"\s*(?:javascript|vbscript|data\s*:\s*(?:text\/html|image\/svg\+xml))[^"]*"|'\s*(?:javascript|vbscript|data\s*:\s*(?:text\/html|image\/svg\+xml))[^']*'|\s*(?:javascript|vbscript|data\s*:\s*(?:text\/html|image\/svg\+xml))[^\s>]*)/gi,
+        ''
+      )
+      .replace(/@import\b[^;]*(?:;|$)/gi, '')
+      .replace(/expression\s*\(/gi, 'blocked(');
+    if (next === current) break;
+    current = next;
+  }
+  return current;
 }
 
 const SAFE_HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;

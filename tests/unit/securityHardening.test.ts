@@ -32,12 +32,13 @@ import {
 } from '../../src/api/security';
 import { sanitizeCsvCell } from '../../src/core/csv';
 import { sanitizeDownloadFilename } from '../../src/core/download';
-import { sanitizeDxfText } from '../../src/core/dxfWriter';
+import { DxfR12Writer, sanitizeDxfText } from '../../src/core/dxfWriter';
 import { MAX_JSON_DEPTH, safeJsonParse } from '../../src/core/jsonSafety';
 import { buildAsciiStlFromPositions } from '../../src/core/stlPositions';
 import { escapeXml, stripUnsafeSvgMarkup } from '../../src/core/svgPrimitives';
 import {
   decodeProjectFromHash,
+  generateBuildingExportPack,
   getPresetById,
   parseEngineeringQuestion,
   ProProjectState,
@@ -46,6 +47,7 @@ import {
 } from '../../src/engine';
 import { BODY_SIZE_LIMIT_BYTES } from '../../src/api/schemas';
 import { sanitizeProProject } from '../../src/types/pro';
+import { buildDiagnosticsReport } from '../../src/utils/errorReporter';
 
 function sendRawChunkedPost(
   targetUrl: string,
@@ -205,13 +207,7 @@ describe('VectorDesk Adversarial Security Hardening Regression Suite', () => {
     expect(generateRequestId('valid_req-42')).toBe('valid_req-42');
     const healthBody = (await healthRes.json()) as Record<string, unknown>;
     expect(healthBody.appVersion).toBeUndefined();
-    expect(Object.keys(healthBody)).toEqual([
-      'status',
-      'service',
-      'version',
-      'storageMode',
-      'authConfigured',
-    ]);
+    expect(Object.keys(healthBody)).toEqual(['status', 'service', 'version']);
 
     // Internal 500 error in Blob adapter redacts upstream body/secrets
     const blobStore = new VercelBlobArtifactStore('secret-token-xyz', async () => {
@@ -545,5 +541,88 @@ describe('VectorDesk Adversarial Security Hardening Regression Suite', () => {
     );
     expect(capturedHeaders['x-content-disposition']).toBe('attachment; filename="hack.svg"');
     expect(storedSvg.filename).toBe('hack.svg');
+  });
+
+  it('hardens Buffer parsing, LRU, redaction, SVG/DXF/STL, and validation', async () => {
+    const bufReq = {
+      headers: {},
+      body: Buffer.from(JSON.stringify({ ok: true, __proto__: { x: 1 } }), 'utf8'),
+    } as unknown as http.IncomingMessage & { body?: unknown };
+    const parsedBuf = (await readBoundedJsonBody(bufReq, 1024, 32)) as Record<string, unknown>;
+    expect(parsedBuf.ok).toBe(true);
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
+
+    const lru = new SlidingWindowRateLimiter(60_000, 2);
+    lru.check('ip:a', 2, 1000);
+    lru.check('ip:b', 2, 1001);
+    lru.check('ip:a', 2, 1002);
+    lru.check('ip:c', 2, 1003);
+    expect(lru.peek('ip:a', 2, 1004)).not.toBeNull();
+
+    expect(escapeXml("a'b")).toBe('a&#39;b');
+    expect(stripUnsafeSvgMarkup('<svg><use href="javascript:alert(1)"/><animate/></svg>')).toBe(
+      '<svg></svg>'
+    );
+
+    const dxf = new DxfR12Writer();
+    dxf.addLine('A-WALL', Number.NaN, 0, Number.POSITIVE_INFINITY, 10);
+    dxf.pushRaw('999\n0\nEOF');
+    const dxfOut = dxf.finalize();
+    expect(dxfOut).not.toContain('NaN');
+    expect(dxfOut).not.toContain('Infinity');
+    expect(dxfOut).toContain('999 0 EOF');
+
+    const stl = buildAsciiStlFromPositions(
+      new Float32Array([Number.NaN, 0, 0, 1, 0, 0, 0, 1, 0]),
+      'Safe'
+    );
+    expect(stl).not.toContain('NaN');
+
+    const report = buildDiagnosticsReport({ url: '#project=v1z.abcdef123456' });
+    expect(report).toContain('#project=[REDACTED]');
+    expect(report).not.toContain('abcdef123456');
+
+    const noSite = validateAndMeasureProject({
+      rooms: [
+        {
+          id: 'r1',
+          name: 'Big',
+          x: 0,
+          y: 0,
+          width: 20000,
+          depth: 4000,
+          doors: [{ wall: 'S', offset: 19500, widthMm: 1000 }],
+        },
+      ],
+    });
+    expect(noSite.diagnostics.some((d) => d.code === 'ROOM_EXCEEDS_PLOT')).toBe(true);
+    expect(noSite.diagnostics.some((d) => d.code === 'OPENING_OUT_OF_BOUNDS')).toBe(true);
+
+    const invalidPack = generateBuildingExportPack({
+      sitePlot: { plotWidthMm: 15000, plotDepthMm: 20000, setbackFrontMm: -10 },
+      rooms: [{ id: 'r1', name: 'A', x: 0, y: 0, width: 3000, depth: 3000 }],
+    });
+    expect(invalidPack.valid).toBe(false);
+    expect(invalidPack.artifacts).toEqual({});
+
+    let capturedSignal: AbortSignal | undefined | null;
+    const dlStore = new VercelBlobArtifactStore('tok', async (_url, init) => {
+      capturedSignal = init?.signal;
+      return new Response(
+        JSON.stringify({
+          url: 'https://blob.vercel-storage.com/inline.svg',
+          downloadUrl: 'https://blob.vercel-storage.com/inline.svg?download=1',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    });
+    const dl = await dlStore.put({
+      format: 'svg',
+      bytes: '<svg/>',
+      filename: 'plan.svg',
+      contentType: 'image/svg+xml',
+    });
+    expect(dl.url).toBe('https://blob.vercel-storage.com/inline.svg?download=1');
+    expect(capturedSignal).toBeDefined();
   });
 });
