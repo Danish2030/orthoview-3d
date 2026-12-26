@@ -312,6 +312,10 @@ export function App() {
     initialRoute.proModule ?? 'floor-plan'
   );
 
+  const initialStudioSyncedRef = useRef(
+    !initialRoute.studioModule || initialRoute.studioModule === 'orthographic'
+  );
+
   // Seed initial Studio sub-module once if deep-linked via hash
   useEffect(() => {
     if (initialRoute.studioModule && initialRoute.studioModule !== 'orthographic') {
@@ -367,12 +371,19 @@ export function App() {
   // Bidirectional URL hash synchronization (#/studio, #/pro/floor-plan, etc.)
   useEffect(() => {
     if (typeof window === 'undefined' || sharedProjectTokenToLoad) return;
+    if (!initialStudioSyncedRef.current) {
+      if (activeModule === initialRoute.studioModule) {
+        initialStudioSyncedRef.current = true;
+      } else {
+        return;
+      }
+    }
     const nextHash = buildHashRoute(view, activeModule, activeProModule);
     const curHash = window.location.hash || '#/';
     if (nextHash !== curHash && (window.location.hash !== '' || nextHash !== '#/')) {
       window.location.hash = nextHash;
     }
-  }, [view, activeModule, activeProModule, sharedProjectTokenToLoad]);
+  }, [view, activeModule, activeProModule, sharedProjectTokenToLoad, initialRoute.studioModule]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
