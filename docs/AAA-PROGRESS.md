@@ -1,8 +1,18 @@
 # VectorDesk — Live Progress Log
 
-**Last Updated:** 2026-12-09  
-**Active Milestone:** AAA Experience & Realism Program (v1.1 Amended) — **Stage 8 Complete (`phase-cd-stage-8`), Advancing to Stage 9**  
-**Current Branch Status:** `main` at `536bf6b` (PRs #12–#17 merged); `phase-cd-stage-6` (`568bddb`, PR #18 open & all CI checks green); `phase-cd-stage-7` (`cf2f246`); **`phase-cd-stage-8`** stacked — _note: final Stage 7–13 rollup PR must be retargeted to `main` after PR #18 merges_.
+**Last Updated:** 2026-12-23  
+**Active Milestone:** Headless CAD Engine, REST API (v1) & Stateless MCP Server — **Complete on `feat/vectordesk-api-v1`** (AAA Stages 9–13 frozen/deferred)  
+**Current Branch Status:** `main` at `faefcf1` (PRs #18 Stage 6 & #19 Stage 7 merged); `phase-cd-stage-8` (`49b18b4`, PR #20 open with all CI checks green); `phase-cd-stage-9` (`b5425ad` local / `720996a` origin, PR #21 parked WIP & untouched); **`feat/vectordesk-api-v1`** stacked off `origin/phase-cd-stage-8` (`49b18b4`) — _retarget API PR to `main` after PR #20 merges_.
+
+---
+
+## Headless CAD Engine, REST API v1 & MCP Server (`feat/vectordesk-api-v1`)
+
+- **Milestone 1 — Baseline Lockdown & Dependabot Rules (`5a2e3b9`):** Verified `main @ faefcf1` (#18 & #19 already merged), verified PR #20 (`phase-cd-stage-8`) green across CI, kept `phase-cd-stage-9` untouched, noted manual PR actions for maintainer (no GitHub write token present), queued `.github/dependabot.yml` ignore rules for pinned `three`, `react`, `react-dom`, `@types/*`, and major `lucide-react` while preserving security alerts.
+- **Milestone 2 — Headless Node Engine (`06c0551`):** Extracted DOM download/print/canvas helpers to `src/utils/browserExport.ts`, leaving `src/utils/proExport.ts` and `src/utils/exportDrawingSheet.ts` DOM-free; created `src/engine/` (`index.ts`, `validation.ts`, `buildingMesh.ts`, `hashCodec.ts`), locked via ESLint `no-restricted-globals`/`no-restricted-imports`, and verified with `tests/unit/engineHeadless.test.ts` + unchanged DXF/SVG/STL/CSV golden snapshots.
+- **Milestone 3 — Shared API Core, Auth, Caps & Artifact Storage (`51c1d09`):** Installed `zod@^4.6.7` & `@modelcontextprotocol/sdk@^1.32.3`; added `tsconfig.api.json` (`ES2022`, zero DOM), `src/api/{schemas,security,artifactStore,handlers}.ts` (`256 KB` body limit -> `413`, Zod domain limits, timing-safe `VECTORDESK_API_KEYS` auth + fail-closed `503` in prod, `60 req/min` sliding-window limiter -> `429`, `VercelBlobArtifactStore` + `128 KB` `InlineFallbackArtifactStore`, mandatory disclaimer).
+- **Milestone 4 — Vercel REST v1, OpenAPI 3.1, Stateless MCP & `#project=` Links (`920b9f6`):** Exposed `api/v1/{health,openapi,schema,presets,academic/parse,academic/draw,pro/validate,pro/export}.ts` & stateless Streamable HTTP `api/mcp.ts`, hardened `/api/(.*)` headers in `vercel.json`, and wired lazy `1.17 kB` gz `#project=` decoding in `hashRouter.ts` / `useProProjectState.ts` / `App.tsx` (non-overwriting workspace load; Core Landing measured `94,034 B` <= `101,550 B`).
+- **Milestone 5 — Integration Suite, Docs & Full Verification (`complete`):** Added `tests/unit/apiAndMcp.test.ts` (live Node HTTP + `StreamableHTTPServerTransport` MCP + `dxf-parser` + `csv-parse` + self-healing flow), expanded `securityHeaders.test.ts` & `hashRouter.test.ts`, added `#project=` deep-link E2E test in `smoke.spec.ts`, and documented decisions/quickstart in `docs/api/V1-DECISIONS.md`, `docs/api/README.md`, and `docs/pr/API-V1.md`.
 
 ---
 
@@ -62,6 +72,8 @@
 
 ---
 
-## Exact Next Step (`A1`)
+## Exact Next Step (Maintainer Handoff)
 
-- Re-read `docs/AAA-NERD-MASTER-PROMPT.md`, `docs/AAA-PROGRAM-AMENDMENTS.md`, `docs/RISK-REGISTER.md`, and `docs/BACKLOG.md`, branch `phase-cd-stage-9` off `phase-cd-stage-8`, and execute **Stage 9 — High-Res Tiled Stills, Video Turntable/Walkthrough & Gallery (`Ultra` stays in `BACKLOG.md`, `A4`)**.
+1. Merge PR #20 (`phase-cd-stage-8` -> `main`), then retarget `feat/vectordesk-api-v1` -> `main` and merge.
+2. Close unneeded Dependabot PRs (`#6`, `#23`, `#25`) cleanly (`#7`, `#8`, `#9` are already closed).
+3. Configure `VECTORDESK_API_KEYS` and `BLOB_READ_WRITE_TOKEN` in Vercel env vars and deploy `main` (Stages 9–13 remain parked on `phase-cd-stage-9` unless later resumed).

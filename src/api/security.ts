@@ -1,0 +1,344 @@
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
+import { BODY_SIZE_LIMIT_BYTES } from './schemas';
+
+export interface ApiErrorEnvelope {
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+    requestId: string;
+  };
+}
+
+export class HttpApiError extends Error {
+  readonly statusCode: number;
+  readonly code: string;
+  readonly details?: unknown;
+
+  constructor(statusCode: number, code: string, message: string, details?: unknown) {
+    super(message);
+    this.name = 'HttpApiError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export interface ApiRuntimeEnv {
+  VECTORDESK_API_KEYS?: string;
+  VECTORDESK_ALLOW_ANON?: string;
+  VECTORDESK_RATE_LIMIT_PER_MIN?: string;
+  VECTORDESK_CORS_ORIGINS?: string;
+  NODE_ENV?: string;
+}
+
+export interface AuthResult {
+  mode: 'api-key' | 'anonymous';
+  rateLimitBucket: string;
+}
+
+export interface RateLimitHeaders {
+  limit: number;
+  remaining: number;
+  resetEpochSec: number;
+  retryAfterSec?: number;
+}
+
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function sha256Digest(value: string): Buffer {
+  return createHash('sha256').update(value, 'utf8').digest();
+}
+
+export function getHeaderValue(
+  headers: Record<string, string | string[] | undefined>,
+  name: string
+): string | undefined {
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === lower) {
+      if (Array.isArray(v)) return v[0];
+      return v;
+    }
+  }
+  return undefined;
+}
+
+export function extractBearerOrApiKey(
+  headers: Record<string, string | string[] | undefined>
+): string | null {
+  const auth = getHeaderValue(headers, 'authorization');
+  if (auth) {
+    const match = auth.match(/^Bearer\s+(.+)$/i);
+    if (match && match[1].trim()) {
+      return match[1].trim();
+    }
+  }
+  const apiKey = getHeaderValue(headers, 'x-api-key');
+  if (apiKey && apiKey.trim()) {
+    return apiKey.trim();
+  }
+  return null;
+}
+
+export function extractClientIp(headers: Record<string, string | string[] | undefined>): string {
+  const xff = getHeaderValue(headers, 'x-forwarded-for');
+  if (xff) {
+    const first = xff.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  const realIp = getHeaderValue(headers, 'x-real-ip');
+  if (realIp?.trim()) return realIp.trim();
+  return 'unknown-ip';
+}
+
+/**
+ * Authenticates incoming REST or MCP calls using `VECTORDESK_API_KEYS` (timing-safe SHA-256 compare).
+ * Fails closed with `503` if no keys are configured unless `VECTORDESK_ALLOW_ANON=1` or `NODE_ENV==='test'`.
+ */
+export function authenticateRequest(
+  headers: Record<string, string | string[] | undefined>,
+  env: ApiRuntimeEnv = process.env
+): AuthResult {
+  const rawKeys = env.VECTORDESK_API_KEYS ?? '';
+  const configuredKeys = rawKeys
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (configuredKeys.length > 0) {
+    const presented = extractBearerOrApiKey(headers);
+    if (!presented) {
+      throw new HttpApiError(
+        401,
+        'UNAUTHORIZED',
+        'Missing API key. Supply Authorization: Bearer <key> or X-API-Key header.'
+      );
+    }
+
+    const presentedDigest = sha256Digest(presented);
+    let matchedKey: string | null = null;
+    for (const candidate of configuredKeys) {
+      const candidateDigest = sha256Digest(candidate);
+      if (timingSafeEqual(presentedDigest, candidateDigest)) {
+        matchedKey = candidate;
+      }
+    }
+
+    if (!matchedKey) {
+      throw new HttpApiError(401, 'UNAUTHORIZED', 'Invalid API key.');
+    }
+
+    return {
+      mode: 'api-key',
+      rateLimitBucket: `key:${sha256Hex(matchedKey)}`,
+    };
+  }
+
+  if (env.VECTORDESK_ALLOW_ANON === '1' || env.NODE_ENV === 'test') {
+    return {
+      mode: 'anonymous',
+      rateLimitBucket: `ip:${extractClientIp(headers)}`,
+    };
+  }
+
+  throw new HttpApiError(
+    503,
+    'AUTH_NOT_CONFIGURED',
+    'API authentication is not configured. Configure VECTORDESK_API_KEYS (or set VECTORDESK_ALLOW_ANON=1 for local development).'
+  );
+}
+
+/**
+ * In-memory sliding-window rate limiter per serverless instance.
+ * NOTE: For multi-instance / horizontally scaled production deployments, replace with
+ * a distributed store such as Upstash Redis.
+ */
+export class SlidingWindowRateLimiter {
+  private readonly buckets = new Map<string, number[]>();
+  private readonly windowMs: number;
+
+  constructor(windowMs = 60_000) {
+    this.windowMs = windowMs;
+  }
+
+  check(bucketKey: string, limitPerMin: number, nowMs = Date.now()): RateLimitHeaders {
+    const safeLimit = Math.max(1, Math.min(10_000, Math.floor(limitPerMin)));
+    const cutoff = nowMs - this.windowMs;
+    const prev = this.buckets.get(bucketKey) ?? [];
+    const active = prev.filter((ts) => ts > cutoff);
+
+    if (active.length >= safeLimit) {
+      this.buckets.set(bucketKey, active);
+      const oldestTs = active[0] ?? nowMs;
+      const retryAfterMs = Math.max(1000, oldestTs + this.windowMs - nowMs);
+      return {
+        limit: safeLimit,
+        remaining: 0,
+        resetEpochSec: Math.ceil((oldestTs + this.windowMs) / 1000),
+        retryAfterSec: Math.ceil(retryAfterMs / 1000),
+      };
+    }
+
+    active.push(nowMs);
+    this.buckets.set(bucketKey, active);
+    const oldestTs = active[0] ?? nowMs;
+    return {
+      limit: safeLimit,
+      remaining: Math.max(0, safeLimit - active.length),
+      resetEpochSec: Math.ceil((oldestTs + this.windowMs) / 1000),
+    };
+  }
+
+  clear(): void {
+    this.buckets.clear();
+  }
+}
+
+export const defaultRateLimiter = new SlidingWindowRateLimiter(60_000);
+
+export function resolveRateLimitPerMin(env: ApiRuntimeEnv = process.env): number {
+  const parsed = Number(env.VECTORDESK_RATE_LIMIT_PER_MIN);
+  if (Number.isFinite(parsed) && parsed >= 1) {
+    return Math.min(10_000, Math.floor(parsed));
+  }
+  return 60;
+}
+
+export function buildCorsHeaders(
+  headers: Record<string, string | string[] | undefined>,
+  env: ApiRuntimeEnv = process.env
+): Record<string, string> {
+  const configured = (env.VECTORDESK_CORS_ORIGINS ?? '*').trim();
+  let allowOrigin = '*';
+  let varyOrigin = false;
+
+  if (configured && configured !== '*') {
+    const allowedList = configured
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const requestOrigin = getHeaderValue(headers, 'origin');
+    if (requestOrigin && allowedList.includes(requestOrigin)) {
+      allowOrigin = requestOrigin;
+      varyOrigin = true;
+    } else {
+      allowOrigin = allowedList[0] ?? 'null';
+      varyOrigin = true;
+    }
+  }
+
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    ...(varyOrigin ? { Vary: 'Origin' } : {}),
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, DELETE',
+    'Access-Control-Allow-Headers':
+      'Authorization, X-API-Key, Content-Type, Accept, Mcp-Session-Id',
+    'Access-Control-Expose-Headers':
+      'X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After, X-Request-Id, Mcp-Session-Id',
+  };
+}
+
+export function buildRateLimitHeaderMap(rl: RateLimitHeaders): Record<string, string> {
+  return {
+    'X-RateLimit-Limit': String(rl.limit),
+    'X-RateLimit-Remaining': String(rl.remaining),
+    'X-RateLimit-Reset': String(rl.resetEpochSec),
+    ...(rl.retryAfterSec !== undefined ? { 'Retry-After': String(rl.retryAfterSec) } : {}),
+  };
+}
+
+export function buildErrorEnvelope(
+  code: string,
+  message: string,
+  requestId: string,
+  details?: unknown
+): ApiErrorEnvelope {
+  return {
+    error: {
+      code,
+      message,
+      ...(details !== undefined ? { details } : {}),
+      requestId,
+    },
+  };
+}
+
+export function generateRequestId(): string {
+  return randomUUID();
+}
+
+/**
+ * Reads and parses a JSON request body safely with an explicit `256 KB` payload byte cap (`413`).
+ */
+export async function readBoundedJsonBody(
+  req: IncomingMessage & { body?: unknown; rawBody?: Buffer | string },
+  maxBytes = BODY_SIZE_LIMIT_BYTES
+): Promise<unknown> {
+  const rawLengthHeader = getHeaderValue(req.headers, 'content-length');
+  if (rawLengthHeader) {
+    const contentLength = Number(rawLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      throw new HttpApiError(
+        413,
+        'PAYLOAD_TOO_LARGE',
+        `Request body (${contentLength} B) exceeds maximum allowed limit of ${maxBytes} bytes.`
+      );
+    }
+  }
+
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      const len = Buffer.byteLength(req.body, 'utf8');
+      if (len > maxBytes) {
+        throw new HttpApiError(
+          413,
+          'PAYLOAD_TOO_LARGE',
+          `Request body (${len} B) exceeds maximum allowed limit of ${maxBytes} bytes.`
+        );
+      }
+      if (!req.body.trim()) return {};
+      try {
+        return JSON.parse(req.body);
+      } catch {
+        throw new HttpApiError(400, 'INVALID_JSON', 'Request body is not valid JSON.');
+      }
+    }
+    const serializedBytes = Buffer.byteLength(JSON.stringify(req.body), 'utf8');
+    if (serializedBytes > maxBytes) {
+      throw new HttpApiError(
+        413,
+        'PAYLOAD_TOO_LARGE',
+        `Request body (${serializedBytes} B) exceeds maximum allowed limit of ${maxBytes} bytes.`
+      );
+    }
+    return req.body;
+  }
+
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.byteLength;
+    if (totalBytes > maxBytes) {
+      throw new HttpApiError(
+        413,
+        'PAYLOAD_TOO_LARGE',
+        `Request body exceeds maximum allowed limit of ${maxBytes} bytes.`
+      );
+    }
+    chunks.push(buf);
+  }
+
+  if (chunks.length === 0) return {};
+  const text = Buffer.concat(chunks).toString('utf8').trim();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new HttpApiError(400, 'INVALID_JSON', 'Request body is not valid JSON.');
+  }
+}

@@ -10,7 +10,6 @@ import type {
 } from '../types/index.ts';
 import { DEFAULT_TITLE_BLOCK_OPTIONS, DEFAULT_LINE_COLORS } from '../types/index.ts';
 
-import { triggerBlobDownload } from '../core/download';
 import { buildAsciiStl } from '../core/stlWriter';
 import { sanitizeDxfText } from '../core/dxfWriter';
 import {
@@ -19,7 +18,6 @@ import {
   sanitizeSvgColor,
   stripUnsafeSvgMarkup,
 } from '../core/svgPrimitives';
-import { runStlExportAsync } from './exportWorkerClient';
 
 export type ExportFormat = 'png' | 'pdf' | 'dxf' | 'svg' | 'stl';
 
@@ -33,10 +31,10 @@ export interface SheetExportParams {
   titleBlockOptions?: TitleBlockOptions;
   // Legacy optional fields kept for backwards compatibility
   canvases?: {
-    front: HTMLCanvasElement | null;
-    top: HTMLCanvasElement | null;
-    leftSide: HTMLCanvasElement | null;
-    isometric?: HTMLCanvasElement | null;
+    front: { width?: number; height?: number } | null;
+    top: { width?: number; height?: number } | null;
+    leftSide: { width?: number; height?: number } | null;
+    isometric?: { width?: number; height?: number } | null;
   };
   theme?: ThemeMode;
   showMiterLine?: boolean;
@@ -1760,95 +1758,4 @@ export function buildAcademicPrintHtml(svgStr: string, documentTitle: string): s
     ${safeSvg}
   </body>
 </html>`;
-}
-
-export async function exportSheetInFormat(
-  format: ExportFormat,
-  params: SheetExportParams
-): Promise<void> {
-  const safeName = params.solidName.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
-  const baseFilename = `VectorDesk_${safeName}_${params.dimensions.length}x${params.dimensions.width}x${params.dimensions.height}`;
-
-  if (format === 'dxf') {
-    const dxf = buildAutoCADDXF(params);
-    triggerBlobDownload(new Blob([dxf], { type: 'application/dxf' }), `${baseFilename}.dxf`);
-    return;
-  }
-
-  if (format === 'stl') {
-    const stl = await runStlExportAsync(params.geometry, params.solidName);
-    triggerBlobDownload(new Blob([stl], { type: 'model/stl' }), `${baseFilename}.stl`);
-    return;
-  }
-
-  const svgStr = buildAutoCADSheetSVG(params);
-
-  if (format === 'svg') {
-    triggerBlobDownload(
-      new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }),
-      `${baseFilename}.svg`
-    );
-    return;
-  }
-
-  if (format === 'pdf') {
-    const win = window.open('', '_blank', 'width=1200,height=850');
-    if (win) {
-      win.document.write(buildAcademicPrintHtml(svgStr, `${baseFilename} — A3 AutoCAD Sheet`));
-      win.document.close();
-      win.focus();
-      setTimeout(() => {
-        win.print();
-      }, 250);
-    } else {
-      // Fallback if pop-up blocked: download SVG
-      triggerBlobDownload(
-        new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }),
-        `${baseFilename}.svg`
-      );
-    }
-    return;
-  }
-
-  // High-Res Crisp White AutoCAD PNG (2400 x 1697)
-  await new Promise<void>((resolve, reject) => {
-    const img = new Image();
-    const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(svgBlob);
-
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 2400;
-        canvas.height = 1697;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob((pngBlob) => {
-            if (pngBlob) triggerBlobDownload(pngBlob, `${baseFilename}_AutoCAD_Sheet.png`);
-            URL.revokeObjectURL(url);
-            resolve();
-          }, 'image/png');
-        } else {
-          URL.revokeObjectURL(url);
-          resolve();
-        }
-      } catch (e) {
-        URL.revokeObjectURL(url);
-        reject(e);
-      }
-    };
-    img.onerror = (e) => {
-      URL.revokeObjectURL(url);
-      reject(e);
-    };
-    img.src = url;
-  });
-}
-
-// Backwards-compatible helper
-export async function exportSheetAsPNG(params: SheetExportParams): Promise<void> {
-  return exportSheetInFormat('png', params);
 }

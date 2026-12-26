@@ -29,11 +29,8 @@ import {
   DEFAULT_LINE_COLORS,
   LINE_COLOR_PRESETS,
 } from '../types';
-import {
-  buildAutoCADSheetSVG,
-  ExportFormat,
-  exportSheetInFormat,
-} from '../utils/exportDrawingSheet';
+import { buildAutoCADSheetSVG, ExportFormat } from '../utils/exportDrawingSheet';
+import { exportSheetInFormat } from '../utils/browserExport';
 import { ToastItem } from './ToastHost';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 

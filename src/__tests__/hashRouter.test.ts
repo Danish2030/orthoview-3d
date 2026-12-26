@@ -56,4 +56,13 @@ describe('hashRouter', () => {
     expect(buildHashRoute('pro-dashboard')).toBe('#/pro');
     expect(buildHashRoute('pro-studio', 'orthographic', 'staircase')).toBe('#/pro/staircase');
   });
+
+  it('preserves case sensitivity when parsing shared #project= hash links', () => {
+    const token = '#project=v1z.AbCdEf_123-XYZ';
+    expect(parseHashRoute(token)).toEqual({
+      view: 'pro-studio',
+      proModule: 'floor-plan',
+      sharedProjectToken: token,
+    });
+  });
 });

@@ -9,6 +9,10 @@ interface VercelHeader {
 
 interface VercelConfig {
   framework?: string;
+  rewrites?: Array<{
+    source: string;
+    destination: string;
+  }>;
   headers?: Array<{
     source: string;
     headers: VercelHeader[];
@@ -41,6 +45,18 @@ describe('vercel.json security headers & index.html CSP compatibility', () => {
     expect(headerMap.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(headerMap.get('Permissions-Policy')).toBe('camera=(), microphone=(), geolocation=()');
     expect(headerMap.get('X-Frame-Options')).toBe('DENY');
+  });
+
+  it('hardens /api/(.*) headers without rewriting API routes to index.html', () => {
+    const apiHeaders = vercel.headers?.find((rule) => rule.source === '/api/(.*)')?.headers ?? [];
+    const apiMap = new Map(apiHeaders.map((h) => [h.key, h.value]));
+    expect(apiMap.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(apiMap.get('Cache-Control')).toBe('no-store');
+
+    const catchAllRewrite = (vercel.rewrites ?? []).find(
+      (r) => r.source === '/(.*)' || r.source.startsWith('/api')
+    );
+    expect(catchAllRewrite).toBeUndefined();
   });
 
   it('keeps index.html free of inline <script> blocks and external Google Fonts CDN links', () => {

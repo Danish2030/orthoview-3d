@@ -1,4 +1,3 @@
-import { triggerTextDownload } from '../core/download';
 import { sanitizeCsvCell, formatCsvRow } from '../core/csv';
 import { DxfR12Writer } from '../core/dxfWriter';
 import { escapeHtml, escapeXml, stripUnsafeSvgMarkup } from '../core/svgPrimitives';
@@ -283,9 +282,6 @@ export function computeProjectJoinerySchedule(project: ProProjectState): Joinery
 }
 
 /**
- * Downloads arbitrary text as a file in the browser
- */
-/**
  * Generates an AutoCAD R12 (AC1009) compliant DXF string with valid group codes (10/20/11/21),
  * LTYPE + LAYER tables, active-layer filtering, door swing ARCs, and room TEXT labels.
  */
@@ -467,17 +463,6 @@ export function buildProProjectDxf(project: ProProjectState): string {
   return writer.finalize('\r\n');
 }
 
-export function exportProjectAsDxf(project: ProProjectState): void {
-  const isImperial = project.unitSystem === 'imperial';
-  const dxfContent = buildProProjectDxf(project);
-  const safeName = project.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  triggerTextDownload(
-    dxfContent,
-    `${safeName}_vector_cad_${isImperial ? 'imperial' : 'metric'}.dxf`,
-    'application/dxf'
-  );
-}
-
 /**
  * Generates an auto-fitted fallback schematic SVG of the active project's Floor Plan
  * (used when exporting from ProDashboard or a non-SVG 3D/table tab).
@@ -555,8 +540,8 @@ function buildFallbackPlanInnerSvg(project: ProProjectState): { viewBox: string;
 }
 
 /**
- * Captures the live active Pro studio SVG from the DOM (if present) and normalizes it
- * for print/light-background GFC output, or falls back to the auto-fitted Floor Plan schematic.
+ * Resolves supplied raw SVG markup into the GFC drawing frame, or falls back
+ * to the auto-fitted deterministic Floor Plan schematic.
  */
 function resolveGfcDrawingViewport(
   project: ProProjectState,
@@ -569,22 +554,7 @@ function resolveGfcDrawingViewport(
     return `<svg x="26" y="16" width="${frameW}" height="${frameH}" preserveAspectRatio="xMidYMid meet">${stripUnsafeSvgMarkup(innerSvgOrModule)}</svg>`;
   }
 
-  // 2. Try capturing the active Pro studio SVG from the DOM
-  if (typeof document !== 'undefined') {
-    const liveSvg = document.querySelector('#pro-active-stage svg') as SVGSVGElement | null;
-    if (liveSvg) {
-      const vb = liveSvg.getAttribute('viewBox') || '0 0 1000 800';
-      const clone = liveSvg.cloneNode(true) as SVGSVGElement;
-      // Ensure dark-mode currentColor resolves to crisp dark ink on white GFC paper
-      const serializedInner = clone.innerHTML
-        .replace(/currentColor/g, '#0f172a')
-        .replace(/var\(--accent-hex\)/g, '#0284c7')
-        .replace(/var\(--accent-soft\)/g, 'rgba(2,132,199,0.12)');
-      return `<svg x="26" y="16" width="${frameW}" height="${frameH}" viewBox="${vb}" preserveAspectRatio="xMidYMid meet">${serializedInner}</svg>`;
-    }
-  }
-
-  // 3. Fallback: auto-fitted architectural floor plan schematic
+  // 2. Fallback: auto-fitted architectural floor plan schematic
   const fallback = buildFallbackPlanInnerSvg(project);
   return `<svg x="26" y="16" width="${frameW}" height="${frameH}" viewBox="${fallback.viewBox}" preserveAspectRatio="xMidYMid meet">${fallback.body}</svg>`;
 }
@@ -711,24 +681,6 @@ export function buildGfcSheetSvg(
     </g>
   </g>
 </svg>`;
-}
-
-/**
- * Downloads active GFC SVG Sheet directly
- */
-export function exportGfcSvgSheetFile(
-  project: ProProjectState,
-  innerSvgOrModule?: string,
-  title?: string
-): void {
-  const sheetTitle =
-    title ||
-    (innerSvgOrModule && !innerSvgOrModule.trim().startsWith('<')
-      ? innerSvgOrModule.toUpperCase().replace(/-/g, ' ')
-      : 'GFC WORKING DRAWING');
-  const fullSvg = buildGfcSheetSvg(project, innerSvgOrModule || '', sheetTitle);
-  const safeName = sheetTitle.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  triggerTextDownload(fullSvg, `${safeName}_gfc_sheet.svg`, 'image/svg+xml');
 }
 
 /**
@@ -866,12 +818,6 @@ export function buildBoqCsv(
   return lines.join('\n');
 }
 
-export function exportBoqAsCsv(project: ProProjectState, boqRows?: BoqRow[]): void {
-  const csvContent = buildBoqCsv(project, boqRows);
-  const safeName = project.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  triggerTextDownload(csvContent, `${safeName}_boq_schedule.csv`, 'text/csv;charset=utf-8;');
-}
-
 /**
  * Builds the print-ready HTML document for GFC architectural sheets with escaped
  * title metadata and stripped script payloads.
@@ -901,40 +847,4 @@ export function buildGfcPrintHtml(
       </body>
     </html>
   `;
-}
-
-/**
- * Triggers print-ready GFC Sheet (.PDF via browser print) with exact page sizing & zero clipping
- */
-export function printGfcSheet(
-  svgOrProject: string | ProProjectState,
-  innerSvgOrModule?: string,
-  title?: string
-): void {
-  let svgString = typeof svgOrProject === 'string' ? svgOrProject : '';
-  let pageSize = 'A3 landscape';
-  let docTitle = 'VectorDesk — GFC Sheet Print';
-
-  if (typeof svgOrProject !== 'string') {
-    const sheetTitle =
-      title ||
-      (innerSvgOrModule && !innerSvgOrModule.trim().startsWith('<')
-        ? innerSvgOrModule.toUpperCase().replace(/-/g, ' ')
-        : 'GFC PRINT SHEET');
-    pageSize = `${svgOrProject.gfcMeta.sheetSize} landscape`;
-    docTitle = `${svgOrProject.gfcMeta.projectTitle} — ${sheetTitle}`;
-    svgString = buildGfcSheetSvg(svgOrProject, innerSvgOrModule || '', sheetTitle);
-  } else if (title) {
-    docTitle = title;
-  }
-
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) return;
-
-  printWindow.document.write(buildGfcPrintHtml(svgString, pageSize, docTitle));
-  printWindow.document.close();
-  printWindow.focus();
-  setTimeout(() => {
-    printWindow.print();
-  }, 300);
 }

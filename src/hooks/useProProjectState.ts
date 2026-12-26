@@ -219,6 +219,23 @@ export function useProProjectState(
     }
   }, [proHistory, store]);
 
+  /**
+   * Loads a decoded shared `#project=...` payload into the active workspace state
+   * without writing over the user's persisted `localStorage` project.
+   */
+  const loadSharedProject = useCallback(
+    (sharedProject: ProProjectState) => {
+      if (saveTimerRef.current !== null) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      pendingProjectRef.current = null;
+      lastCommittedProjectRef.current = sharedProject;
+      proHistory.set(sharedProject);
+    },
+    [proHistory]
+  );
+
   return {
     proProject,
     futureSchemaVersion,
@@ -233,5 +250,6 @@ export function useProProjectState(
     undoPro,
     redoPro,
     resetProProject,
+    loadSharedProject,
   };
 }
