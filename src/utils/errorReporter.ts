@@ -21,7 +21,7 @@ let globalHandlersInstalled = false;
 
 export function redactSensitiveUrlTokens(text: string): string {
   return text
-    .replace(/(#?project=)[A-Za-z0-9_=-]{8,}/gi, '$1[REDACTED]')
+    .replace(/(#?project=)[A-Za-z0-9_.=-]{8,}/gi, '$1[REDACTED]')
     .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]')
     .replace(/(x-api-key['":=\s]+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]');
 }

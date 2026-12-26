@@ -192,7 +192,7 @@ export class SlidingWindowRateLimiter {
 
   constructor(windowMs = 60_000, maxBuckets = MAX_RATE_LIMIT_BUCKETS) {
     this.windowMs = windowMs;
-    this.maxBuckets = Math.max(10, maxBuckets);
+    this.maxBuckets = Math.max(1, maxBuckets);
   }
 
   get size(): number {
