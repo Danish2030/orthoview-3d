@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { INLINE_ARTIFACT_LIMIT_BYTES } from './schemas';
 
 export type ArtifactStorageMode = 'vercel-blob' | 'inline-fallback';
@@ -42,6 +42,32 @@ const ALLOWED_ARTIFACT_EXTENSIONS: Record<string, string> = {
   stl: 'stl',
 };
 
+const ALLOWED_ARTIFACT_CONTENT_TYPES: Record<string, string> = {
+  dxf: 'application/dxf',
+  svg: 'image/svg+xml',
+  csv: 'text/csv; charset=utf-8',
+  stl: 'model/stl',
+};
+
+export function resolveSafeArtifactContentType(
+  format: string,
+  requestedContentType: string
+): string {
+  const normalizedFormat = format.trim().toLowerCase();
+  const expectedMime = ALLOWED_ARTIFACT_CONTENT_TYPES[normalizedFormat];
+  if (!expectedMime) {
+    throw new Error('Disallowed artifact format.');
+  }
+  const normalizedRequested = requestedContentType
+    .trim()
+    .toLowerCase()
+    .replace(/\s*;\s*/g, '; ');
+  if (normalizedRequested !== expectedMime) {
+    throw new Error('Disallowed artifact content type.');
+  }
+  return expectedMime;
+}
+
 export function sanitizeFilename(name: string, format?: string): string {
   const leaf = name.split(/[\\/]/).pop() ?? '';
   let cleaned = leaf
@@ -82,8 +108,10 @@ export class VercelBlobArtifactStore implements ArtifactStore {
   async put(input: ArtifactPutInput): Promise<StoredArtifact> {
     const raw = toUint8Array(input.bytes);
     const sizeBytes = raw.byteLength;
+    const safeContentType = resolveSafeArtifactContentType(input.format, input.contentType);
     const safeName = sanitizeFilename(input.filename, input.format);
-    const pathname = `${this.prefix}/${randomUUID()}-${safeName}`;
+    const randomPrefix = randomBytes(16).toString('hex');
+    const pathname = `${this.prefix}/${randomPrefix}-${safeName}`;
     const ttl = input.ttlSeconds ?? 3600;
     const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
 
@@ -93,7 +121,8 @@ export class VercelBlobArtifactStore implements ArtifactStore {
       headers: {
         authorization: `Bearer ${this.token}`,
         'x-api-version': '7',
-        'x-content-type': input.contentType,
+        'x-content-type': safeContentType,
+        'x-content-disposition': `attachment; filename="${safeName}"`,
         'x-cache-control-max-age': String(ttl),
       },
       body: bodyCopy,
@@ -108,7 +137,7 @@ export class VercelBlobArtifactStore implements ArtifactStore {
     return {
       format: input.format,
       filename: safeName,
-      contentType: input.contentType,
+      contentType: safeContentType,
       sizeBytes,
       storageMode: 'vercel-blob',
       url: payload.url ?? payload.downloadUrl,
@@ -128,6 +157,7 @@ export class InlineFallbackArtifactStore implements ArtifactStore {
   async put(input: ArtifactPutInput): Promise<StoredArtifact> {
     const raw = toUint8Array(input.bytes);
     const sizeBytes = raw.byteLength;
+    const safeContentType = resolveSafeArtifactContentType(input.format, input.contentType);
     const safeName = sanitizeFilename(input.filename, input.format);
     const ttl = input.ttlSeconds ?? 3600;
     const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
@@ -136,7 +166,7 @@ export class InlineFallbackArtifactStore implements ArtifactStore {
       return {
         format: input.format,
         filename: safeName,
-        contentType: input.contentType,
+        contentType: safeContentType,
         sizeBytes,
         storageMode: 'inline-fallback',
         expiresAt,
@@ -145,13 +175,14 @@ export class InlineFallbackArtifactStore implements ArtifactStore {
     }
 
     const b64 = Buffer.from(raw).toString('base64');
+    const dataUrlMime = safeContentType.replace(/;\s+/g, ';');
     return {
       format: input.format,
       filename: safeName,
-      contentType: input.contentType,
+      contentType: safeContentType,
       sizeBytes,
       storageMode: 'inline-fallback',
-      url: `data:${input.contentType};base64,${b64}`,
+      url: `data:${dataUrlMime};base64,${b64}`,
       expiresAt,
     };
   }

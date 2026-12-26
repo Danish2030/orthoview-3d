@@ -330,12 +330,16 @@ export function App() {
         if (cancelled) return;
         setSharedProjectTokenToLoad(null);
         if (res.ok) {
+          const previewProject = {
+            ...res.project,
+            id: `shared-preview-${Date.now().toString(36)}`,
+          };
           setSharedPreviewActive(true);
-          loadSharedProject(res.project);
+          loadSharedProject(previewProject);
           setActiveProModule('floor-plan');
           setView('pro-studio');
           pushToast({
-            title: `Loaded shared project: ${res.project.name}`,
+            title: `Loaded shared project: ${previewProject.name}`,
             detail:
               'Opened from share link without overwriting your existing saved browser project.',
             tone: 'info',
@@ -703,6 +707,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => {
+                    setSharedPreviewActive(false);
                     handleResetProProject();
                     setIsConfirmingRecoveryReset(false);
                   }}
@@ -847,7 +852,10 @@ export function App() {
         <div className="animate-view-enter">
           <ErrorBoundary
             moduleName="Professional Sub-Dashboard"
-            onResetData={handleResetProProject}
+            onResetData={() => {
+              setSharedPreviewActive(false);
+              handleResetProProject();
+            }}
           >
             <Suspense fallback={<StudioSkeleton label="Loading Pro Builders Hub..." />}>
               <ProDashboard
@@ -868,6 +876,8 @@ export function App() {
                 onResetWorkspaceSettings={resetWorkspaceSettings}
                 onFlushSave={flushSave}
                 onDownloadBackup={handleDownloadRecoveryBackup}
+                isSharedPreview={sharedPreviewActive}
+                onExitSharedPreview={() => setSharedPreviewActive(false)}
                 onNavigateAcademicStudio={() => {
                   setActiveModule('orthographic');
                   setView('studio');
@@ -883,7 +893,10 @@ export function App() {
         <div className="animate-view-enter">
           <ErrorBoundary
             moduleName="Professional CAD Workspace"
-            onResetData={handleResetProProject}
+            onResetData={() => {
+              setSharedPreviewActive(false);
+              handleResetProProject();
+            }}
           >
             <Suspense fallback={<StudioSkeleton label="Loading Pro CAD Workspace..." />}>
               <ProWorkspace
@@ -902,7 +915,10 @@ export function App() {
                 onModuleChange={setActiveProModule}
                 onOpenShortcuts={() => setIsShortcutsOpen(true)}
                 saveStatus={saveStatus}
-                onResetProject={handleResetProProject}
+                onResetProject={() => {
+                  setSharedPreviewActive(false);
+                  handleResetProProject();
+                }}
                 onRequestReset={() => setIsResetProjectModalOpen(true)}
                 onToast={pushToast}
                 workspaceSettings={workspaceSettings}
@@ -980,7 +996,10 @@ export function App() {
             isOpen={isResetProjectModalOpen}
             onClose={() => setIsResetProjectModalOpen(false)}
             onDownloadBackup={handleDownloadRecoveryBackup}
-            onConfirmReset={handleResetProProject}
+            onConfirmReset={() => {
+              setSharedPreviewActive(false);
+              handleResetProProject();
+            }}
           />
         )}
       </Suspense>

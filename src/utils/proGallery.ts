@@ -41,9 +41,13 @@ function createEntry(project: ProProjectState, updatedAt?: string): ProGalleryEn
   };
 }
 
-function sanitizeGalleryState(raw: unknown, activeProject: ProProjectState): ProGalleryState {
+function sanitizeGalleryState(
+  raw: unknown,
+  activeProject: ProProjectState,
+  skipSync = false
+): ProGalleryState {
   if (!raw || typeof raw !== 'object') {
-    return buildDefaultGallery(activeProject);
+    return buildDefaultGallery(skipSync ? DEFAULT_PRO_PROJECT : activeProject);
   }
   const obj = raw as Record<string, unknown>;
   const rawList = Array.isArray(obj.projects) ? obj.projects : [];
@@ -75,7 +79,18 @@ function sanitizeGalleryState(raw: unknown, activeProject: ProProjectState): Pro
   }
 
   if (entries.length === 0) {
-    return buildDefaultGallery(activeProject);
+    return buildDefaultGallery(skipSync ? DEFAULT_PRO_PROJECT : activeProject);
+  }
+
+  if (skipSync) {
+    const preservedActiveId =
+      typeof obj.activeProjectId === 'string' && seen.has(obj.activeProjectId)
+        ? obj.activeProjectId
+        : entries[0].id;
+    return {
+      activeProjectId: preservedActiveId,
+      projects: entries,
+    };
   }
 
   const hasActive = entries.some((e) => e.id === activeProject.id);
@@ -128,12 +143,16 @@ export function buildDefaultGallery(activeProject: ProProjectState): ProGalleryS
 /**
  * Loads the persisted Pro project gallery, synchronized cleanly with the current active project.
  */
-export function loadProGallery(activeProject: ProProjectState): ProGalleryState {
+export function loadProGallery(
+  activeProject: ProProjectState,
+  options?: { skipSync?: boolean }
+): ProGalleryState {
+  const skipSync = Boolean(options?.skipSync);
   return readStorageJson<ProGalleryState>(
     STORAGE_KEYS.PRO_GALLERY,
-    buildDefaultGallery(activeProject),
+    buildDefaultGallery(skipSync ? DEFAULT_PRO_PROJECT : activeProject),
     {
-      validate: (raw) => sanitizeGalleryState(raw, activeProject),
+      validate: (raw) => sanitizeGalleryState(raw, activeProject, skipSync),
     }
   );
 }
