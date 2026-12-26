@@ -262,6 +262,7 @@ export interface DisplayOptions {
   showCenterLines: boolean;
   showHatching: boolean;
   showContactShadow: boolean;
+  showShaded2DViews?: boolean;
   renderStyle: RenderStyle;
   transferMethod: TransferMethod;
   sideViewMode: SideViewMode;

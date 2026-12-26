@@ -1,8 +1,15 @@
-import React, { useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { Download, Plus, Trash2, RotateCcw, Layers, Wand2 } from 'lucide-react';
 import { PlanometricBlock, PlanometricParams, ThemeMode } from '../types';
+import { buildConstructionSteps, type ConstructionStep } from '../utils/constructionSteps';
 import { Q2_DEFAULT_PLANOMETRIC } from '../utils/examBank';
 import { parsePlanometricQuestion } from '../utils/questionParser';
+import { ConstructionPlayer } from './ConstructionPlayer';
+import { StudioSkeleton } from './StudioSkeleton';
+
+const Planometric3DCanvas = lazy(() =>
+  import('./Planometric3DCanvas').then((m) => ({ default: m.Planometric3DCanvas }))
+);
 
 interface PlanometricStudioProps {
   params: PlanometricParams;
@@ -19,9 +26,32 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
 }) => {
   const isDark = theme === 'blueprint';
   const [showHidden, setShowHidden] = useState(true);
+  const [viewMode, setViewMode] = useState<'2d' | '3d' | 'presentation'>('2d');
   const [questionText, setQuestionText] = useState('');
   const [parsedStatus, setParsedStatus] = useState<string | null>(null);
+  const [activePrimitives, setActivePrimitives] = useState<Set<string> | null>(null);
+  const [showConstructionLines, setShowConstructionLines] = useState(true);
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const steps = useMemo(() => buildConstructionSteps({ kind: 'planometric', params }), [params]);
+
+  const handleStepChange = useCallback(
+    ({
+      step,
+      showConstructionLines: show,
+    }: {
+      step: ConstructionStep;
+      showConstructionLines: boolean;
+    }) => {
+      setActivePrimitives(new Set(step.primitives));
+      setShowConstructionLines(show);
+    },
+    []
+  );
+
+  const hasPrim = (id: string) => (activePrimitives ? activePrimitives.has(id) : true);
+  const showExtrusions = hasPrim('extrusions');
+  const showStepHidden = showHidden && hasPrim('hidden');
 
   const handleSolvePlanometricQuestion = (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,6 +174,7 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
             </div>
             <textarea
               rows={2}
+              aria-label="Engineering graphics planometric question"
               value={questionText}
               onChange={(e) => setQuestionText(e.target.value)}
               placeholder="e.g. Base 120x60 mm with blocks 30/30/30 top-left, 25/20/15 at (50, 15), and 35/25/20 bottom-right..."
@@ -230,13 +261,16 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <input
                     type="text"
+                    aria-label={`Block label for ${blk.label}`}
                     value={blk.label}
                     onChange={(e) => updateBlock(blk.id, 'label', e.target.value)}
                     className="text-xs font-semibold bg-transparent focus:outline-none w-full"
                   />
                   <button
+                    type="button"
+                    aria-label={`Remove ${blk.label}`}
                     onClick={() => removeBlock(blk.id)}
-                    className="p-1 rounded-full opacity-50 hover:opacity-100 cursor-pointer"
+                    className="p-1 rounded-full opacity-70 hover:opacity-100 cursor-pointer"
                     title="Remove block"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -294,222 +328,302 @@ export const PlanometricStudio: React.FC<PlanometricStudioProps> = ({
             : 'bg-[#fafafb] border-black/15 text-[#0d0d10]'
         }`}
       >
-        <div className="px-5 py-3.5 border-b border-current/10 flex items-center justify-between text-xs">
+        <div className="px-5 py-3 border-b border-current/10 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <div className="flex items-center gap-2 font-semibold">
             <Layers className="w-4 h-4 opacity-70" />
-            <span>Planometric Projection (True Plan Rotated 45° + Vertical Z-Axis)</span>
+            <span>Planometric Projection &amp; 3D Diorama</span>
           </div>
-          <span className="text-[11px] opacity-55 tabular-nums">
-            Base {params.baseX} × {params.baseY} mm
-          </span>
+
+          <div className="flex items-center gap-2">
+            <div className="p-0.5 rounded-full glass-pill flex items-center gap-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                data-testid="planometric-view-2d"
+                aria-pressed={viewMode === '2d'}
+                onClick={() => setViewMode('2d')}
+                className={`px-2.5 py-1 rounded-full cursor-pointer ${
+                  viewMode === '2d' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+                }`}
+              >
+                2D CAD
+              </button>
+              <button
+                type="button"
+                data-testid="planometric-view-3d"
+                aria-pressed={viewMode === '3d'}
+                onClick={() => setViewMode('3d')}
+                className={`px-2.5 py-1 rounded-full cursor-pointer ${
+                  viewMode === '3d' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+                }`}
+              >
+                3D Diorama
+              </button>
+              <button
+                type="button"
+                data-testid="planometric-view-presentation"
+                aria-pressed={viewMode === 'presentation'}
+                onClick={() => setViewMode('presentation')}
+                className={`px-2.5 py-1 rounded-full cursor-pointer ${
+                  viewMode === 'presentation' ? 'glass-pill-active' : 'opacity-65 hover:opacity-100'
+                }`}
+              >
+                Presentation
+              </button>
+            </div>
+            <span className="text-[11px] opacity-80 tabular-nums hidden sm:inline">
+              Base {params.baseX} × {params.baseY} mm
+            </span>
+          </div>
         </div>
 
-        <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
-          <svg
-            ref={svgRef}
-            viewBox="0 0 720 460"
-            className="w-full h-full max-h-[540px]"
-            style={{ fontFamily: "'Inter Variable', system-ui, sans-serif" }}
-          >
-            <rect width="720" height="460" fill={isDark ? '#0b0b0e' : '#fafafb'} />
-
-            {/* 45°/45° Base Plate */}
-            <polygon
-              points={ptsStr(basePts)}
-              fill={baseFill}
-              stroke={strokeInk}
-              strokeWidth="1.8"
-            />
-
-            {/* Axis Reference Lines at Origin */}
-            <line
-              x1={proj(0, 0, 0).sx}
-              y1={proj(0, 0, 0).sy}
-              x2={proj(params.baseX + 20, 0, 0).sx}
-              y2={proj(params.baseX + 20, 0, 0).sy}
-              stroke={strokeMuted}
-              strokeWidth="1"
-              strokeDasharray="4 3"
-            />
-            <text
-              x={proj(params.baseX + 24, 0, 0).sx}
-              y={proj(params.baseX + 24, 0, 0).sy}
-              fill={strokeMuted}
-              fontSize="11"
-              fontWeight="600"
+        {viewMode !== '2d' ? (
+          <div className="flex-1 min-h-0 flex flex-col">
+            <Suspense fallback={<StudioSkeleton label="Loading 3D Planometric Diorama..." />}>
+              <Planometric3DCanvas
+                params={params}
+                isDark={isDark}
+                presentationMode={viewMode === 'presentation'}
+              />
+            </Suspense>
+          </div>
+        ) : (
+          <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
+            <svg
+              ref={svgRef}
+              viewBox="0 0 720 460"
+              className="w-full h-full max-h-[540px]"
+              style={{ fontFamily: "'Inter Variable', system-ui, sans-serif" }}
             >
-              X (45°)
-            </text>
+              <rect width="720" height="460" fill={isDark ? '#0b0b0e' : '#fafafb'} />
 
-            <line
-              x1={proj(0, 0, 0).sx}
-              y1={proj(0, 0, 0).sy}
-              x2={proj(0, params.baseY + 20, 0).sx}
-              y2={proj(0, params.baseY + 20, 0).sy}
-              stroke={strokeMuted}
-              strokeWidth="1"
-              strokeDasharray="4 3"
-            />
-            <text
-              x={proj(0, params.baseY + 24, 0).sx - 28}
-              y={proj(0, params.baseY + 24, 0).sy}
-              fill={strokeMuted}
-              fontSize="11"
-              fontWeight="600"
-            >
-              Y (45°)
-            </text>
+              {/* 45°/45° Base Plate */}
+              <polygon
+                points={ptsStr(basePts)}
+                fill={baseFill}
+                stroke={strokeInk}
+                strokeWidth="1.8"
+              />
 
-            <line
-              x1={proj(0, 0, 0).sx}
-              y1={proj(0, 0, 0).sy}
-              x2={proj(0, 0, 42).sx}
-              y2={proj(0, 0, 42).sy}
-              stroke={strokeMuted}
-              strokeWidth="1"
-              strokeDasharray="4 3"
-            />
-            <text
-              x={proj(0, 0, 46).sx - 12}
-              y={proj(0, 0, 46).sy}
-              fill={strokeMuted}
-              fontSize="11"
-              fontWeight="600"
-            >
-              Z (90°)
-            </text>
-
-            {/* Render Sorted Blocks */}
-            {sortedBlocks.map((b) => {
-              const p000 = proj(b.x, b.y, 0);
-              const p100 = proj(b.x + b.dx, b.y, 0);
-              const p110 = proj(b.x + b.dx, b.y + b.dy, 0);
-              const p010 = proj(b.x, b.y + b.dy, 0);
-
-              const p001 = proj(b.x, b.y, b.dz);
-              const p101 = proj(b.x + b.dx, b.y, b.dz);
-              const p111 = proj(b.x + b.dx, b.y + b.dy, b.dz);
-              const p011 = proj(b.x, b.y + b.dy, b.dz);
-
-              const centerTop = proj(b.x + b.dx / 2, b.y + b.dy / 2, b.dz);
-
-              return (
-                <g key={b.id}>
-                  {/* Hidden back vertical/base edges */}
-                  {showHidden && (
-                    <>
-                      <line
-                        x1={p110.sx}
-                        y1={p110.sy}
-                        x2={p111.sx}
-                        y2={p111.sy}
-                        stroke={strokeMuted}
-                        strokeWidth="0.9"
-                        strokeDasharray="3 3"
-                      />
-                      <line
-                        x1={p100.sx}
-                        y1={p100.sy}
-                        x2={p110.sx}
-                        y2={p110.sy}
-                        stroke={strokeMuted}
-                        strokeWidth="0.9"
-                        strokeDasharray="3 3"
-                      />
-                      <line
-                        x1={p010.sx}
-                        y1={p010.sy}
-                        x2={p110.sx}
-                        y2={p110.sy}
-                        stroke={strokeMuted}
-                        strokeWidth="0.9"
-                        strokeDasharray="3 3"
-                      />
-                    </>
-                  )}
-                  {/* Front-Left Face (y=0 side -> actually x=b.x face) */}
-                  <polygon
-                    points={ptsStr([p000, p010, p011, p001])}
-                    fill={leftFill}
-                    stroke={strokeInk}
-                    strokeWidth="1.6"
-                    strokeLinejoin="round"
-                  />
-                  {/* Front-Right Face (y=b.y face) */}
-                  <polygon
-                    points={ptsStr([p000, p100, p101, p001])}
-                    fill={rightFill}
-                    stroke={strokeInk}
-                    strokeWidth="1.6"
-                    strokeLinejoin="round"
-                  />
-                  {/* Top Face (z=b.dz) */}
-                  <polygon
-                    points={ptsStr([p001, p101, p111, p011])}
-                    fill={topFill}
-                    stroke={strokeInk}
-                    strokeWidth="1.6"
-                    strokeLinejoin="round"
+              {/* Axis Reference Lines at Origin */}
+              {showConstructionLines && hasPrim('axes') && (
+                <>
+                  <line
+                    x1={proj(0, 0, 0).sx}
+                    y1={proj(0, 0, 0).sy}
+                    x2={proj(params.baseX + 20, 0, 0).sx}
+                    y2={proj(params.baseX + 20, 0, 0).sy}
+                    stroke={strokeMuted}
+                    strokeWidth="1"
+                    strokeDasharray="4 3"
                   />
                   <text
-                    x={centerTop.sx}
-                    y={centerTop.sy + 3}
-                    textAnchor="middle"
-                    fill={strokeInk}
-                    fontSize="9.5"
+                    x={proj(params.baseX + 24, 0, 0).sx}
+                    y={proj(params.baseX + 24, 0, 0).sy}
+                    fill={strokeMuted}
+                    fontSize="11"
                     fontWeight="600"
                   >
-                    {b.dx}/{b.dy}/{b.dz}
+                    X (45°)
                   </text>
-                </g>
-              );
-            })}
 
-            {/* Inset 2D Reference Plan (Top-Left Corner) */}
-            <g transform="translate(24, 24)">
-              <rect
-                x="0"
-                y="0"
-                width="172"
-                height="112"
-                rx="14"
-                fill={isDark ? '#121216' : '#ffffff'}
-                stroke={strokeMuted}
-                strokeOpacity="0.3"
-              />
-              <text x="12" y="18" fill={strokeMuted} fontSize="9.5" fontWeight="600">
-                2D PLAN REFERENCE
-              </text>
-              <g transform="translate(16, 28)">
+                  <line
+                    x1={proj(0, 0, 0).sx}
+                    y1={proj(0, 0, 0).sy}
+                    x2={proj(0, params.baseY + 20, 0).sx}
+                    y2={proj(0, params.baseY + 20, 0).sy}
+                    stroke={strokeMuted}
+                    strokeWidth="1"
+                    strokeDasharray="4 3"
+                  />
+                  <text
+                    x={proj(0, params.baseY + 24, 0).sx - 28}
+                    y={proj(0, params.baseY + 24, 0).sy}
+                    fill={strokeMuted}
+                    fontSize="11"
+                    fontWeight="600"
+                  >
+                    Y (45°)
+                  </text>
+
+                  <line
+                    x1={proj(0, 0, 0).sx}
+                    y1={proj(0, 0, 0).sy}
+                    x2={proj(0, 0, 42).sx}
+                    y2={proj(0, 0, 42).sy}
+                    stroke={strokeMuted}
+                    strokeWidth="1"
+                    strokeDasharray="4 3"
+                  />
+                  <text
+                    x={proj(0, 0, 46).sx - 12}
+                    y={proj(0, 0, 46).sy}
+                    fill={strokeMuted}
+                    fontSize="11"
+                    fontWeight="600"
+                  >
+                    Z (90°)
+                  </text>
+                </>
+              )}
+
+              {/* Render Sorted Blocks */}
+              {sortedBlocks.map((b) => {
+                const p000 = proj(b.x, b.y, 0);
+                const p100 = proj(b.x + b.dx, b.y, 0);
+                const p110 = proj(b.x + b.dx, b.y + b.dy, 0);
+                const p010 = proj(b.x, b.y + b.dy, 0);
+
+                const p001 = proj(b.x, b.y, b.dz);
+                const p101 = proj(b.x + b.dx, b.y, b.dz);
+                const p111 = proj(b.x + b.dx, b.y + b.dy, b.dz);
+                const p011 = proj(b.x, b.y + b.dy, b.dz);
+
+                const centerTop = proj(b.x + b.dx / 2, b.y + b.dy / 2, b.dz);
+
+                return (
+                  <g key={b.id}>
+                    {/* 2D Footprint Outline before Extrusion */}
+                    {hasPrim('footprints') && !showExtrusions && (
+                      <polygon
+                        points={ptsStr([p000, p100, p110, p010])}
+                        fill={isDark ? 'rgba(99, 102, 241, 0.14)' : 'rgba(13, 13, 16, 0.08)'}
+                        stroke={strokeInk}
+                        strokeWidth="1.2"
+                        strokeDasharray="4 3"
+                      />
+                    )}
+                    {/* Hidden back vertical/base edges */}
+                    {showExtrusions && showStepHidden && showConstructionLines && (
+                      <>
+                        <line
+                          x1={p110.sx}
+                          y1={p110.sy}
+                          x2={p111.sx}
+                          y2={p111.sy}
+                          stroke={strokeMuted}
+                          strokeWidth="0.9"
+                          strokeDasharray="3 3"
+                        />
+                        <line
+                          x1={p100.sx}
+                          y1={p100.sy}
+                          x2={p110.sx}
+                          y2={p110.sy}
+                          stroke={strokeMuted}
+                          strokeWidth="0.9"
+                          strokeDasharray="3 3"
+                        />
+                        <line
+                          x1={p010.sx}
+                          y1={p010.sy}
+                          x2={p110.sx}
+                          y2={p110.sy}
+                          stroke={strokeMuted}
+                          strokeWidth="0.9"
+                          strokeDasharray="3 3"
+                        />
+                      </>
+                    )}
+                    {showExtrusions && (
+                      <>
+                        {/* Front-Left Face (y=0 side -> actually x=b.x face) */}
+                        <polygon
+                          points={ptsStr([p000, p010, p011, p001])}
+                          fill={leftFill}
+                          stroke={strokeInk}
+                          strokeWidth="1.6"
+                          strokeLinejoin="round"
+                        />
+                        {/* Front-Right Face (y=b.y face) */}
+                        <polygon
+                          points={ptsStr([p000, p100, p101, p001])}
+                          fill={rightFill}
+                          stroke={strokeInk}
+                          strokeWidth="1.6"
+                          strokeLinejoin="round"
+                        />
+                        {/* Top Face (z=b.dz) */}
+                        <polygon
+                          points={ptsStr([p001, p101, p111, p011])}
+                          fill={topFill}
+                          stroke={strokeInk}
+                          strokeWidth="1.6"
+                          strokeLinejoin="round"
+                        />
+                        <text
+                          x={centerTop.sx}
+                          y={centerTop.sy + 3}
+                          textAnchor="middle"
+                          fill={strokeInk}
+                          fontSize="9.5"
+                          fontWeight="600"
+                        >
+                          {b.dx}/{b.dy}/{b.dz}
+                        </text>
+                      </>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Inset 2D Reference Plan (Top-Left Corner) */}
+              <g transform="translate(24, 24)">
                 <rect
                   x="0"
                   y="0"
-                  width="140"
-                  height={(params.baseY / Math.max(1, params.baseX)) * 140}
-                  fill="none"
-                  stroke={strokeInk}
-                  strokeWidth="1.2"
+                  width="172"
+                  height="112"
+                  rx="14"
+                  fill={isDark ? '#121216' : '#ffffff'}
+                  stroke={strokeMuted}
+                  strokeOpacity="0.3"
                 />
-                {params.blocks.map((b) => {
-                  const s = 140 / Math.max(1, params.baseX);
-                  const hTotal = params.baseY * s;
-                  return (
-                    <rect
-                      key={b.id}
-                      x={b.x * s}
-                      y={hTotal - (b.y + b.dy) * s}
-                      width={b.dx * s}
-                      height={b.dy * s}
-                      fill={isDark ? 'rgba(255,255,255,0.14)' : 'rgba(13,13,16,0.1)'}
-                      stroke={strokeInk}
-                      strokeWidth="1"
-                    />
-                  );
-                })}
+                <text x="12" y="18" fill={strokeMuted} fontSize="9.5" fontWeight="600">
+                  2D PLAN REFERENCE
+                </text>
+                <g transform="translate(16, 28)">
+                  <rect
+                    x="0"
+                    y="0"
+                    width="140"
+                    height={(params.baseY / Math.max(1, params.baseX)) * 140}
+                    fill="none"
+                    stroke={strokeInk}
+                    strokeWidth="1.2"
+                  />
+                  {params.blocks.map((b) => {
+                    const s = 140 / Math.max(1, params.baseX);
+                    const hTotal = params.baseY * s;
+                    return (
+                      <rect
+                        key={b.id}
+                        x={b.x * s}
+                        y={hTotal - (b.y + b.dy) * s}
+                        width={b.dx * s}
+                        height={b.dy * s}
+                        fill={isDark ? 'rgba(255,255,255,0.14)' : 'rgba(13,13,16,0.1)'}
+                        stroke={strokeInk}
+                        strokeWidth="1"
+                      />
+                    );
+                  })}
+                </g>
               </g>
-            </g>
-          </svg>
-        </div>
+            </svg>
+          </div>
+        )}
+
+        {viewMode === '2d' && (
+          <div className="px-4 pb-3 shrink-0">
+            <ConstructionPlayer
+              steps={steps}
+              title="Planometric Construction Engine"
+              isDark={isDark}
+              defaultAtEnd
+              onStepChange={handleStepChange}
+            />
+          </div>
+        )}
       </section>
     </div>
   );

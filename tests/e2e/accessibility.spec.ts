@@ -351,6 +351,30 @@ test.describe('Task B.4: Multi-Theme, Multi-Accent & Responsive Accessibility Sc
         });
       }
     );
+
+    test(
+      `scans Stage 8 Academic, Line Solver & Planometric 3D states in ${theme} theme across 390/1280 with zero violations`,
+      { tag: '@webgl' },
+      async ({ browser }) => {
+        await runThemedWebglMatrix(browser, theme, 'STAGE8', async ({ page, runScan }) => {
+          await page.goto('#/studio', { waitUntil: 'domcontentloaded' });
+          await expect(page.locator('canvas').first()).toBeVisible();
+          await page.getByTitle('Section Cut Plane').click();
+          await page.getByRole('button', { name: /^y$/i }).click();
+          await page.getByTestId('toggle-orthographic-steps').click();
+          await runScan('stage8-academic-stencil-steps');
+
+          await page.goto('#/studio/lines', { waitUntil: 'domcontentloaded' });
+          await expect(page.getByTestId('construction-player')).toBeVisible();
+          await runScan('stage8-line-solver-steps');
+
+          await page.goto('#/studio/planometric', { waitUntil: 'domcontentloaded' });
+          await page.getByTestId('planometric-view-3d').click();
+          await expect(page.locator('canvas').first()).toBeVisible();
+          await runScan('stage8-planometric-3d-diorama');
+        });
+      }
+    );
   }
 
   test('verifies A5 interactive canvas invariants and keyboard camera toolbar controls', async ({

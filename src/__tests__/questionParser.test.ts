@@ -164,11 +164,238 @@ describe('questionParser (20+ exam-style inputs)', () => {
       const parsed = parseEngineeringQuestion(sample.text);
       expect(['orthographic', 'lines', 'planometric']).toContain(parsed.targetModule);
       expect(parsed.notes.length).toBeGreaterThan(0);
+      expect(parsed.understood.length).toBeGreaterThan(0);
     }
 
     for (const examQ of EXAM_BANK_24EST1004C) {
       const parsed = parseEngineeringQuestion(examQ.statement);
       expect(['orthographic', 'lines', 'planometric']).toContain(parsed.targetModule);
+      expect(parsed.understood.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('handles 20 additional representative exam prompts and edge cases explicitly', () => {
+    const edgeCases: Array<{
+      label: string;
+      prompt: string;
+      module: 'orthographic' | 'lines' | 'planometric';
+      solid?: string;
+      check: (r: ReturnType<typeof parseEngineeringQuestion>) => void;
+    }> = [
+      {
+        label: 'Line with respective HP/VP order & distances',
+        prompt:
+          'A line PQ 80 mm long has end P 15 mm and 25 mm above HP and in front of VP, inclined at 35° and 40° to HP and VP.',
+        module: 'lines',
+        check: (r) => {
+          expect(r.lineParams).toEqual({
+            trueLength: 80,
+            distHP: 15,
+            distVP: 25,
+            thetaHP: 35,
+            phiVP: 40,
+          });
+          expect(r.missingFields).toHaveLength(0);
+          expect(r.unsupportedConditions).toHaveLength(0);
+        },
+      },
+      {
+        label: 'Line lying in VP and 20 mm above HP',
+        prompt:
+          'A line AB 70 mm long has end A 20 mm above HP and lies in VP, θ = 45° to HP, φ = 30° to VP.',
+        module: 'lines',
+        check: (r) => {
+          expect(r.lineParams?.distHP).toBe(20);
+          expect(r.lineParams?.distVP).toBe(0);
+          expect(r.lineParams?.thetaHP).toBe(45);
+          expect(r.lineParams?.phiVP).toBe(30);
+        },
+      },
+      {
+        label: 'Line impossible angles theta + phi > 90',
+        prompt: 'A line AB 65 mm long lies in HP and VP inclined 60 deg to HP and 55 deg to VP.',
+        module: 'lines',
+        check: (r) => {
+          expect(r.unsupportedConditions.some((u) => u.includes('exceeds 90°'))).toBe(true);
+        },
+      },
+      {
+        label: 'Line missing all parameters flags missingFields',
+        prompt: 'Draw the projections and traces of a straight line.',
+        module: 'lines',
+        check: (r) => {
+          expect(r.missingFields.length).toBeGreaterThanOrEqual(4);
+          expect(r.confidence).toBe('low');
+        },
+      },
+      {
+        label: 'Line clamping extreme lengths',
+        prompt:
+          'Draw traces of line AB 500 mm long above HP 120 mm before VP 90 mm at 85° to HP and 88° to VP.',
+        module: 'lines',
+        check: (r) => {
+          expect(r.lineParams?.trueLength).toBe(110);
+          expect(r.lineParams?.distHP).toBe(50);
+          expect(r.lineParams?.distVP).toBe(50);
+          expect(r.lineParams?.thetaHP).toBe(80);
+          expect(r.lineParams?.phiVP).toBe(80);
+        },
+      },
+      {
+        label: 'Planometric custom cube 30mm on 120x80 base',
+        prompt: 'Draw planometric view of base of 120 by 80 mm with a cube of 30mm centered.',
+        module: 'planometric',
+        check: (r) => {
+          expect(r.planometricParams?.baseX).toBe(120);
+          expect(r.planometricParams?.baseY).toBe(80);
+          expect(r.planometricParams?.blocks[0]).toMatchObject({ dx: 30, dy: 30, dz: 30 });
+        },
+      },
+      {
+        label: 'Planometric missing base size flags missing base',
+        prompt: 'Planometric view with blocks 20/20/30 and 15/15/10.',
+        module: 'planometric',
+        check: (r) => {
+          expect(r.missingFields.some((f) => f.includes('Base Plate'))).toBe(true);
+          expect(r.planometricParams?.blocks).toHaveLength(2);
+        },
+      },
+      {
+        label: 'Cube equal side orthographic solid',
+        prompt: 'Projections of a cube side 45 mm inclined 35 deg to HP.',
+        module: 'orthographic',
+        solid: 'square-prism',
+        check: (r) => {
+          expect(r.dimensions).toEqual({ length: 45, width: 45, height: 45 });
+          expect(r.rotation.x).toBe(35);
+        },
+      },
+      {
+        label: 'Cone length of axis syntax',
+        prompt: 'A cone base diameter 55 mm and length of axis 75 mm tilted 40° to HP.',
+        module: 'orthographic',
+        solid: 'cone',
+        check: (r) => {
+          expect(r.dimensions).toEqual({ length: 55, width: 55, height: 75 });
+          expect(r.rotation.x).toBe(40);
+        },
+      },
+      {
+        label: 'Hexagonal prism with diameter/edge and long axis',
+        prompt: 'Hexagonal prism base side 28 mm, 68 mm long axis inclined 50° to VP.',
+        module: 'orthographic',
+        solid: 'hex-prism',
+        check: (r) => {
+          expect(r.dimensions).toEqual({ length: 28, width: 28, height: 68 });
+          expect(r.rotation.y).toBe(50);
+        },
+      },
+      {
+        label: 'Pentagonal pyramid negative angle normalization & dims',
+        prompt: 'Pentagonal pyramid base edge 32 mm, altitude 72 mm resting on HP.',
+        module: 'orthographic',
+        solid: 'pent-pyramid',
+        check: (r) => {
+          expect(r.dimensions.length).toBe(32);
+          expect(r.dimensions.height).toBe(72);
+          expect(r.missingFields).toHaveLength(0);
+        },
+      },
+      {
+        label: 'Dimension clamping low/high bounds',
+        prompt: 'Square prism of 5x8x999 mm standing on HP.',
+        module: 'orthographic',
+        solid: 'square-prism',
+        check: (r) => {
+          expect(r.dimensions).toEqual({ length: 15, width: 15, height: 150 });
+        },
+      },
+      {
+        label: 'Empty input safely warns without crash',
+        prompt: '   ',
+        module: 'orthographic',
+        check: (r) => {
+          expect(r.confidence).toBe('low');
+          expect(r.missingFields.length).toBeGreaterThanOrEqual(2);
+        },
+      },
+      {
+        label: 'Unsupported: Development of lateral surface',
+        prompt: 'Draw the development of lateral surface of a square prism side 40 mm axis 60 mm.',
+        module: 'orthographic',
+        solid: 'square-prism',
+        check: (r) => {
+          expect(r.unsupportedConditions.some((u) => u.includes('Surface development'))).toBe(true);
+        },
+      },
+      {
+        label: 'Unsupported: Interpenetration of cylinders',
+        prompt: 'Draw curves of interpenetration of two cylinders diameter 50 mm height 80 mm.',
+        module: 'orthographic',
+        solid: 'cylinder-hole',
+        check: (r) => {
+          expect(r.unsupportedConditions.some((u) => u.includes('interpenetration'))).toBe(true);
+        },
+      },
+      {
+        label: 'Unsupported: Auxiliary inclined plane (AIP)',
+        prompt:
+          'Projections of a hexagonal pyramid base 30 mm axis 60 mm on an auxiliary inclined plane at 45°.',
+        module: 'orthographic',
+        solid: 'hex-pyramid',
+        check: (r) => {
+          expect(r.unsupportedConditions.some((u) => u.includes('Auxiliary'))).toBe(true);
+        },
+      },
+      {
+        label: 'Unsupported: Section plane / true shape notice',
+        prompt:
+          'A cone base 50 mm height 65 mm cut by a section plane to find true shape of section.',
+        module: 'orthographic',
+        solid: 'cone',
+        check: (r) => {
+          expect(r.unsupportedConditions.some((u) => u.includes('Stencil Section'))).toBe(true);
+        },
+      },
+      {
+        label: 'Unsupported: Sphere / Tetrahedron specialized solid notice',
+        prompt: 'Orthographic projections of a regular tetrahedron of 45 mm edge.',
+        module: 'orthographic',
+        check: (r) => {
+          expect(r.unsupportedConditions.some((u) => u.includes('tetrahedron'))).toBe(true);
+        },
+      },
+      {
+        label: 'Solid missing dimensions explicitly listed in missingFields',
+        prompt: 'Draw orthographic views of a machined bracket in RHSV.',
+        module: 'orthographic',
+        solid: 'machined-bracket',
+        check: (r) => {
+          expect(r.sideViewMode).toBe('right');
+          expect(
+            r.missingFields.some((f) => f.includes('Dimensions') || f.includes('L / W / H'))
+          ).toBe(true);
+        },
+      },
+      {
+        label: 'Ambiguous noun-less prompt flags solid + dims missing',
+        prompt: 'Make an engineering drawing for tomorrow homework.',
+        module: 'orthographic',
+        check: (r) => {
+          expect(r.confidence).toBe('low');
+          expect(r.missingFields.length).toBeGreaterThanOrEqual(2);
+        },
+      },
+    ];
+
+    expect(edgeCases.length).toBeGreaterThanOrEqual(20);
+    for (const tc of edgeCases) {
+      const result = parseEngineeringQuestion(tc.prompt);
+      expect(result.targetModule, tc.label).toBe(tc.module);
+      if (tc.solid) {
+        expect(result.solidType, tc.label).toBe(tc.solid);
+      }
+      tc.check(result);
     }
   });
 });
