@@ -1,8 +1,22 @@
 # VectorDesk — Live Progress Log
 
-**Last Updated:** 2026-12-23  
-**Active Milestone:** Headless CAD Engine, REST API (v1) & Stateless MCP Server — **Complete on `feat/vectordesk-api-v1`** (AAA Stages 9–13 frozen/deferred)  
-**Current Branch Status:** `main` at `faefcf1` (PRs #18 Stage 6 & #19 Stage 7 merged); `phase-cd-stage-8` (`49b18b4`, PR #20 open with all CI checks green); `phase-cd-stage-9` (`b5425ad` local / `720996a` origin, PR #21 parked WIP & untouched); **`feat/vectordesk-api-v1`** stacked off `origin/phase-cd-stage-8` (`49b18b4`) — _retarget API PR to `main` after PR #20 merges_.
+**Last Updated:** 2026-12-26  
+**Active Milestone:** Security Audit, Patching & Hardening (`security/hardening-v1`) — **Complete** (AAA Stages 9–13 frozen/deferred)  
+**Current Branch Status:** `main` at `faefcf1` (PRs #18 Stage 6 & #19 Stage 7 merged); `phase-cd-stage-8` (`49b18b4`, PR #20 open with all CI checks green); `phase-cd-stage-9` (`b5425ad` local / `720996a` origin, PR #21 parked WIP & untouched); `feat/vectordesk-api-v1` (`1003a5e`) stacked off `origin/phase-cd-stage-8`; **`security/hardening-v1`** stacked off `origin/feat/vectordesk-api-v1` — _retarget PRs sequentially to `main` as upstream PRs merge_.
+
+---
+
+## Security Audit, Patching & Hardening (`security/hardening-v1`)
+
+- **Phase 1 — Attack-Surface Audit (`6c8e897`):** Cataloged `SEC-01`..`SEC-17` across API/MCP, headless engine, CAD exporters, browser state, and CI workflows in [`docs/security/AUDIT-V1.md`](security/AUDIT-V1.md).
+- **Patch 1 — Auth, Fail-Closed & Error Redaction (`8e6069d`):** Keyed HMAC-SHA256 + `timingSafeEqual` key verification, production fail-closed blocking `VECTORDESK_ALLOW_ANON=1` (`503`), sanitized `x-request-id`, redacted `500`/Blob errors, and minimized `/api/v1/health`.
+- **Patch 2 — MCP Origin/Host/CSRF, CORS & Security Headers (`a989cad`):** Strict `/api/mcp` `Origin` allowlist (`403`), `Host` check (`400`/`403`), `Content-Type: application/json` (`415`), single JSON-RPC envelope check rejecting batches (`400`), per-route CORS methods, and strict `vercel.json` + adapter security headers.
+- **Patch 3 — Anti-DoS, Prototype Pollution & Rate Limiter (`411e900`):** Pre-parse `256 KB` streaming cap (`413`), `MAX_JSON_DEPTH = 32` + recursive `__proto__`/`constructor`/`prototype` stripping (`src/core/jsonSafety.ts`), `.strict()` Zod domain bounds, parser input caps, `x-vercel-forwarded-for` IP extraction, `401` flood IP limiter, and bounded `10,000`-bucket rate limiter.
+- **Patch 4 — XSS, CAD Exporter Injection & Path/URL Safety (`4434605`):** XML C0 stripping & `<foreignObject>`/`<iframe>`/`javascript:`/`data:text/html` stripping in `svgPrimitives.ts`, `opener = null` on print popups, `80`-char STL & `255`-char DXF bounds, CSV C0 evasion guard, traversal-safe filenames (`artifactStore.ts`, `download.ts`), and `https:` viewer URL checks.
+- **Patch 5 — Hash-Link Isolation, Token Redaction & Blob Hardening (`14de1ee`):** Isolated `#project=` preview IDs + skipped gallery overwrite while active, redacted `#project=`/`Bearer`/`x-api-key` in `errorReporter.ts`, restricted ArtifactStore MIME allowlist, and added CSPRNG hex prefixes + `x-content-disposition: attachment`.
+- **Patch 6 — CI Least Privilege & Supply Chain (`b434257`):** Workflow-level `contents: read` + job-scoped write permissions (`deploy.yml`, `release.yml`), removed `|| npm install`, updated `.gitignore`, confirmed `0` production advisories (`npm audit --omit=dev`).
+- **Phase 3 & Router Fix (`1735ba8`, `c53056b`):** Added `tests/unit/securityHardening.test.ts` + `src/__tests__/securityStateIsolation.test.ts` and eliminated initial `#/studio/<module>` hash overwrite race (`src/App.tsx`).
+- **Phase 4 Docs (`complete`):** Finalized [`docs/security/AUDIT-V1.md`](security/AUDIT-V1.md), [`docs/security/API-SECURITY.md`](security/API-SECURITY.md), [`SECURITY.md`](../SECURITY.md), and [`docs/pr/SECURITY-V1.md`](pr/SECURITY-V1.md).
 
 ---
 
@@ -74,6 +88,6 @@
 
 ## Exact Next Step (Maintainer Handoff)
 
-1. Merge PR #20 (`phase-cd-stage-8` -> `main`), then retarget `feat/vectordesk-api-v1` -> `main` and merge.
-2. Close unneeded Dependabot PRs (`#6`, `#23`, `#25`) cleanly (`#7`, `#8`, `#9` are already closed).
-3. Configure `VECTORDESK_API_KEYS` and `BLOB_READ_WRITE_TOKEN` in Vercel env vars and deploy `main` (Stages 9–13 remain parked on `phase-cd-stage-9` unless later resumed).
+1. Merge PR #20 (`phase-cd-stage-8` -> `main`), then open/retarget `feat/vectordesk-api-v1` -> `main` and merge, then open/retarget `security/hardening-v1` -> `main` and merge.
+2. Close unneeded Dependabot PRs targeting pinned packages (`#6`, `#23`, `#25`; `#7`, `#8`, `#9` are already closed).
+3. Configure `VECTORDESK_API_KEYS` (strictly omit `VECTORDESK_ALLOW_ANON` in Production), `BLOB_READ_WRITE_TOKEN`, and optional `VECTORDESK_CORS_ORIGINS` / `VECTORDESK_ALLOWED_ORIGINS` in Vercel Production env vars per [`docs/security/API-SECURITY.md`](security/API-SECURITY.md), then deploy `main` (Stages 9–13 remain parked on `phase-cd-stage-9` unless later resumed).

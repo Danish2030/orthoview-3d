@@ -1,16 +1,22 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   ApiRuntimeEnv,
+  assertJsonContentType,
   authenticateRequest,
   buildCorsHeaders,
   buildErrorEnvelope,
   buildRateLimitHeaderMap,
+  defaultAuthFailureLimiter,
   defaultRateLimiter,
+  extractClientIp,
   generateRequestId,
+  getHeaderValue,
   HttpApiError,
   readBoundedJsonBody,
   resolveRateLimitPerMin,
   SlidingWindowRateLimiter,
+  validateHostHeader,
+  validateMcpOrigin,
 } from './security';
 
 export interface HttpHandlerContext {
@@ -24,6 +30,7 @@ export interface HttpHandlerContext {
 export interface DispatchOptions {
   methods: readonly ('GET' | 'POST' | 'DELETE')[];
   publicEndpoint?: boolean;
+  enforceMcpOrigin?: boolean;
   cacheControl?: string;
   env?: ApiRuntimeEnv;
   rateLimiter?: SlidingWindowRateLimiter;
@@ -61,14 +68,17 @@ export async function dispatchApiRequest(
   options: DispatchOptions
 ): Promise<void> {
   const env = options.env ?? process.env;
-  const requestId = generateRequestId();
-  const corsHeaders = buildCorsHeaders(req.headers, env);
+  const requestId = generateRequestId(getHeaderValue(req.headers, 'x-request-id')?.trim());
+  const corsHeaders = buildCorsHeaders(req.headers, env, options.methods);
 
   applyHeaders(res, {
     ...corsHeaders,
     'X-Request-Id': requestId,
     'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': options.cacheControl ?? 'no-store',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+    'Cache-Control': 'no-store',
   });
 
   const method = (req.method ?? 'GET').toUpperCase();
@@ -93,10 +103,46 @@ export async function dispatchApiRequest(
   }
 
   try {
+    validateHostHeader(req.headers, env);
+    if (options.enforceMcpOrigin) {
+      validateMcpOrigin(req.headers, env);
+    }
+
     if (!options.publicEndpoint) {
-      const auth = authenticateRequest(req.headers, env);
+      const clientIp = extractClientIp(req.headers, req.socket?.remoteAddress);
       const limiter = options.rateLimiter ?? defaultRateLimiter;
       const limitPerMin = resolveRateLimitPerMin(env);
+      const authFailLimit = Math.max(5, Math.min(20, limitPerMin));
+      const preFailRl = defaultAuthFailureLimiter.peek(`authfail:${clientIp}`, authFailLimit);
+      if (preFailRl?.retryAfterSec !== undefined) {
+        applyHeaders(res, buildRateLimitHeaderMap(preFailRl));
+        throw new HttpApiError(
+          429,
+          'RATE_LIMITED',
+          `Too many failed authentication attempts. Retry after ${preFailRl.retryAfterSec}s.`,
+          { retryAfterSec: preFailRl.retryAfterSec, limit: preFailRl.limit }
+        );
+      }
+
+      let auth;
+      try {
+        auth = authenticateRequest(req.headers, env, req.socket?.remoteAddress);
+      } catch (err) {
+        if (err instanceof HttpApiError && err.statusCode === 401) {
+          const failRl = defaultAuthFailureLimiter.check(`authfail:${clientIp}`, authFailLimit);
+          if (failRl.retryAfterSec !== undefined) {
+            applyHeaders(res, buildRateLimitHeaderMap(failRl));
+            throw new HttpApiError(
+              429,
+              'RATE_LIMITED',
+              `Too many failed authentication attempts. Retry after ${failRl.retryAfterSec}s.`,
+              { retryAfterSec: failRl.retryAfterSec, limit: failRl.limit }
+            );
+          }
+        }
+        throw err;
+      }
+
       const rl = limiter.check(auth.rateLimitBucket, limitPerMin);
       applyHeaders(res, buildRateLimitHeaderMap(rl));
 
@@ -110,7 +156,11 @@ export async function dispatchApiRequest(
       }
     }
 
-    const body = method === 'POST' ? await readBoundedJsonBody(req) : undefined;
+    let body: unknown;
+    if (method === 'POST') {
+      assertJsonContentType(req.headers);
+      body = await readBoundedJsonBody(req);
+    }
     const query = parseRequestUrl(req);
     const ctx: HttpHandlerContext = { requestId, body, query, req, res };
 
@@ -121,6 +171,9 @@ export async function dispatchApiRequest(
 
     if (options.jsonHandler) {
       const payload = await options.jsonHandler(ctx);
+      if (options.cacheControl) {
+        res.setHeader('Cache-Control', options.cacheControl);
+      }
       writeJson(res, 200, payload);
       return;
     }
@@ -135,7 +188,10 @@ export async function dispatchApiRequest(
       );
       return;
     }
-    const message = err instanceof Error ? err.message : 'Unexpected server error.';
-    writeJson(res, 500, buildErrorEnvelope('INTERNAL_ERROR', message, requestId));
+    writeJson(
+      res,
+      500,
+      buildErrorEnvelope('INTERNAL_ERROR', 'An unexpected internal error occurred.', requestId)
+    );
   }
 }

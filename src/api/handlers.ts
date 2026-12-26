@@ -25,10 +25,30 @@ import { HttpApiError } from './security';
 export const DEFAULT_PUBLIC_VIEWER_URL = 'https://orthoview-3d-sepia.vercel.app';
 
 export function resolvePublicViewerUrl(
-  env: { VECTORDESK_PUBLIC_URL?: string } = process.env
+  env: { VECTORDESK_PUBLIC_URL?: string; VERCEL_ENV?: string; NODE_ENV?: string } = process.env
 ): string {
   const raw = env.VECTORDESK_PUBLIC_URL?.trim();
-  return (raw || DEFAULT_PUBLIC_VIEWER_URL).replace(/\/+$/, '');
+  if (!raw) return DEFAULT_PUBLIC_VIEWER_URL;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.username || parsed.password) {
+      return DEFAULT_PUBLIC_VIEWER_URL;
+    }
+    const isProduction = env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production';
+    const isLoopback =
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '[::1]';
+    const protocolAllowed =
+      parsed.protocol === 'https:' || (!isProduction && isLoopback && parsed.protocol === 'http:');
+    if (!protocolAllowed) {
+      return DEFAULT_PUBLIC_VIEWER_URL;
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    return `${parsed.origin}${cleanPath}`;
+  } catch {
+    return DEFAULT_PUBLIC_VIEWER_URL;
+  }
 }
 
 function buildSuggestedFixForZodPath(pathStr: string, message: string): string {
@@ -138,7 +158,7 @@ export async function handleDrawOrthographicSheet(
   const artifacts: StoredArtifact[] = [];
   const warnings: string[] = [];
 
-  for (const fmt of parsed.formats) {
+  for (const fmt of Array.from(new Set(parsed.formats))) {
     const content = result.artifacts[fmt];
     if (!content) continue;
     const meta = ACADEMIC_ARTIFACT_META[fmt];
@@ -188,6 +208,12 @@ export function handleValidateAndMeasure(rawInput: unknown) {
       rows: res.boq.rows,
     },
     joinery: res.joinery,
+    joineryScope:
+      res.project.floorPlans && res.project.floorPlans.length > 0
+        ? 'all-floors'
+        : res.metrics.numFloors > 1
+          ? 'per-floor'
+          : 'all-floors',
     sanitizedProject: res.project,
     disclaimer: PRO_ESTIMATE_DISCLAIMER,
   };
@@ -232,7 +258,7 @@ export async function handleExportBuildingPack(rawInput: unknown, storeOverride?
   const artifacts: StoredArtifact[] = [];
   const warnings: string[] = [];
 
-  for (const fmt of parsed.formats) {
+  for (const fmt of Array.from(new Set(parsed.formats))) {
     const content = pack.artifacts[fmt];
     if (!content) continue;
     const meta = PRO_ARTIFACT_META[fmt];
@@ -276,6 +302,12 @@ export async function handleExportBuildingPack(rawInput: unknown, storeOverride?
       rows: pack.boq.rows,
     },
     joinery: pack.joinery,
+    joineryScope:
+      pack.project.floorPlans && pack.project.floorPlans.length > 0
+        ? 'all-floors'
+        : pack.metrics.numFloors > 1
+          ? 'per-floor'
+          : 'all-floors',
     artifacts,
     diagnostics: pack.diagnostics,
     warnings,

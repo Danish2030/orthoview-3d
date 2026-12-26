@@ -1,4 +1,9 @@
-import { triggerBlobDownload, triggerTextDownload } from '../core/download';
+import {
+  sanitizeDownloadFilename,
+  triggerBlobDownload,
+  triggerTextDownload,
+} from '../core/download';
+import { escapeXml, stripUnsafeSvgMarkup } from '../core/svgPrimitives';
 import type { ProProjectState } from '../types/pro';
 import {
   buildAcademicPrintHtml,
@@ -19,10 +24,14 @@ import {
 export function exportProjectAsDxf(project: ProProjectState): void {
   const isImperial = project.unitSystem === 'imperial';
   const dxfContent = buildProProjectDxf(project);
-  const safeName = project.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+  const safeName =
+    project.name
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '_')
+      .replace(/^_+|_+$/g, '') || 'vectordesk_project';
   triggerTextDownload(
     dxfContent,
-    `${safeName}_vector_cad_${isImperial ? 'imperial' : 'metric'}.dxf`,
+    sanitizeDownloadFilename(`${safeName}_vector_cad_${isImperial ? 'imperial' : 'metric'}.dxf`),
     'application/dxf'
   );
 }
@@ -31,12 +40,14 @@ export function captureLiveProStageSvgMarkup(): string | undefined {
   if (typeof document === 'undefined') return undefined;
   const liveSvg = document.querySelector('#pro-active-stage svg') as SVGSVGElement | null;
   if (!liveSvg) return undefined;
-  const vb = liveSvg.getAttribute('viewBox') || '0 0 1000 800';
+  const vb = escapeXml(liveSvg.getAttribute('viewBox') || '0 0 1000 800');
   const clone = liveSvg.cloneNode(true) as SVGSVGElement;
-  const serializedInner = clone.innerHTML
-    .replace(/currentColor/g, '#0f172a')
-    .replace(/var\(--accent-hex\)/g, '#0284c7')
-    .replace(/var\(--accent-soft\)/g, 'rgba(2,132,199,0.12)');
+  const serializedInner = stripUnsafeSvgMarkup(
+    clone.innerHTML
+      .replace(/currentColor/g, '#0f172a')
+      .replace(/var\(--accent-hex\)/g, '#0284c7')
+      .replace(/var\(--accent-soft\)/g, 'rgba(2,132,199,0.12)')
+  );
   return `<svg viewBox="${vb}">${serializedInner}</svg>`;
 }
 
@@ -58,14 +69,30 @@ export function exportGfcSvgSheetFile(
       ? innerSvgOrModule
       : (captureLiveProStageSvgMarkup() ?? innerSvgOrModule ?? '');
   const fullSvg = buildGfcSheetSvg(project, resolvedInner, sheetTitle);
-  const safeName = sheetTitle.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  triggerTextDownload(fullSvg, `${safeName}_gfc_sheet.svg`, 'image/svg+xml');
+  const safeName =
+    sheetTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '_')
+      .replace(/^_+|_+$/g, '') || 'vectordesk_sheet';
+  triggerTextDownload(
+    fullSvg,
+    sanitizeDownloadFilename(`${safeName}_gfc_sheet.svg`),
+    'image/svg+xml'
+  );
 }
 
 export function exportBoqAsCsv(project: ProProjectState, boqRows?: BoqRow[]): void {
   const csvContent = buildBoqCsv(project, boqRows);
-  const safeName = project.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  triggerTextDownload(csvContent, `${safeName}_boq_schedule.csv`, 'text/csv;charset=utf-8;');
+  const safeName =
+    project.name
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '_')
+      .replace(/^_+|_+$/g, '') || 'vectordesk_project';
+  triggerTextDownload(
+    csvContent,
+    sanitizeDownloadFilename(`${safeName}_boq_schedule.csv`),
+    'text/csv;charset=utf-8;'
+  );
 }
 
 /**
@@ -99,6 +126,11 @@ export function printGfcSheet(
 
   const printWindow = window.open('', '_blank');
   if (!printWindow) return;
+  try {
+    printWindow.opener = null;
+  } catch {
+    // ignore read-only opener property in restrictive contexts
+  }
 
   printWindow.document.write(buildGfcPrintHtml(svgString, pageSize, docTitle));
   printWindow.document.close();
@@ -112,8 +144,11 @@ export async function exportSheetInFormat(
   format: ExportFormat,
   params: SheetExportParams
 ): Promise<void> {
-  const safeName = params.solidName.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
-  const baseFilename = `VectorDesk_${safeName}_${params.dimensions.length}x${params.dimensions.width}x${params.dimensions.height}`;
+  const safeName = params.solidName.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'solid';
+  const baseFilename = sanitizeDownloadFilename(
+    `VectorDesk_${safeName}_${params.dimensions.length}x${params.dimensions.width}x${params.dimensions.height}`,
+    'VectorDesk_solid'
+  ).replace(/\.[^.]+$/, '');
 
   if (format === 'dxf') {
     const dxf = buildAutoCADDXF(params);
@@ -140,6 +175,11 @@ export async function exportSheetInFormat(
   if (format === 'pdf') {
     const win = window.open('', '_blank', 'width=1200,height=850');
     if (win) {
+      try {
+        win.opener = null;
+      } catch {
+        // ignore read-only opener property in restrictive contexts
+      }
       win.document.write(buildAcademicPrintHtml(svgStr, `${baseFilename} — A3 AutoCAD Sheet`));
       win.document.close();
       win.focus();

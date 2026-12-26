@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { INLINE_ARTIFACT_LIMIT_BYTES } from './schemas';
 
 export type ArtifactStorageMode = 'vercel-blob' | 'inline-fallback';
@@ -34,8 +34,62 @@ function toUint8Array(data: Uint8Array | string): Uint8Array {
   return data;
 }
 
-function sanitizeFilename(name: string): string {
-  const cleaned = name.replace(/[^a-zA-Z0-9._-]/g, '_');
+const MAX_ARTIFACT_FILENAME_LENGTH = 100;
+const ALLOWED_ARTIFACT_EXTENSIONS: Record<string, string> = {
+  dxf: 'dxf',
+  svg: 'svg',
+  csv: 'csv',
+  stl: 'stl',
+};
+
+const ALLOWED_ARTIFACT_CONTENT_TYPES: Record<string, string> = {
+  dxf: 'application/dxf',
+  svg: 'image/svg+xml',
+  csv: 'text/csv; charset=utf-8',
+  stl: 'model/stl',
+};
+
+export function resolveSafeArtifactContentType(
+  format: string,
+  requestedContentType: string
+): string {
+  const normalizedFormat = format.trim().toLowerCase();
+  const expectedMime = ALLOWED_ARTIFACT_CONTENT_TYPES[normalizedFormat];
+  if (!expectedMime) {
+    throw new Error('Disallowed artifact format.');
+  }
+  const normalizedRequested = requestedContentType
+    .trim()
+    .toLowerCase()
+    .replace(/\s*;\s*/g, '; ');
+  if (normalizedRequested !== expectedMime) {
+    throw new Error('Disallowed artifact content type.');
+  }
+  return expectedMime;
+}
+
+export function sanitizeFilename(name: string, format?: string): string {
+  const leaf = name.split(/[\\/]/).pop() ?? '';
+  let cleaned = leaf
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\.{2,}/g, '_')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/^[._-]+/, '');
+
+  const expectedExt = format ? ALLOWED_ARTIFACT_EXTENSIONS[format.toLowerCase()] : undefined;
+  if (expectedExt) {
+    const dotIndex = cleaned.lastIndexOf('.');
+    const stemRaw = dotIndex > 0 ? cleaned.slice(0, dotIndex) : cleaned;
+    const stem =
+      stemRaw
+        .replace(/[.]+/g, '_')
+        .replace(/^[._-]+|[._-]+$/g, '')
+        .slice(0, MAX_ARTIFACT_FILENAME_LENGTH - expectedExt.length - 1) || 'export';
+    return `${stem}.${expectedExt}`;
+  }
+
+  cleaned = cleaned.slice(0, MAX_ARTIFACT_FILENAME_LENGTH).replace(/^[._-]+/, '');
   return cleaned || 'export.dat';
 }
 
@@ -54,8 +108,10 @@ export class VercelBlobArtifactStore implements ArtifactStore {
   async put(input: ArtifactPutInput): Promise<StoredArtifact> {
     const raw = toUint8Array(input.bytes);
     const sizeBytes = raw.byteLength;
-    const safeName = sanitizeFilename(input.filename);
-    const pathname = `${this.prefix}/${randomUUID()}-${safeName}`;
+    const safeContentType = resolveSafeArtifactContentType(input.format, input.contentType);
+    const safeName = sanitizeFilename(input.filename, input.format);
+    const randomPrefix = randomBytes(16).toString('hex');
+    const pathname = `${this.prefix}/${randomPrefix}-${safeName}`;
     const ttl = input.ttlSeconds ?? 3600;
     const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
 
@@ -65,27 +121,27 @@ export class VercelBlobArtifactStore implements ArtifactStore {
       headers: {
         authorization: `Bearer ${this.token}`,
         'x-api-version': '7',
-        'x-content-type': input.contentType,
+        'x-content-type': safeContentType,
+        'x-content-disposition': `attachment; filename="${safeName}"`,
         'x-cache-control-max-age': String(ttl),
       },
       body: bodyCopy,
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!response.ok) {
-      const errBody = await response.text().catch(() => '');
-      throw new Error(
-        `Vercel Blob upload failed (${response.status}): ${errBody || response.statusText}`
-      );
+      await response.body?.cancel().catch(() => {});
+      throw new Error('Upstream artifact storage upload failed.');
     }
 
     const payload = (await response.json()) as { url?: string; downloadUrl?: string };
     return {
       format: input.format,
       filename: safeName,
-      contentType: input.contentType,
+      contentType: safeContentType,
       sizeBytes,
       storageMode: 'vercel-blob',
-      url: payload.url ?? payload.downloadUrl,
+      url: payload.downloadUrl ?? payload.url,
       expiresAt,
     };
   }
@@ -102,7 +158,8 @@ export class InlineFallbackArtifactStore implements ArtifactStore {
   async put(input: ArtifactPutInput): Promise<StoredArtifact> {
     const raw = toUint8Array(input.bytes);
     const sizeBytes = raw.byteLength;
-    const safeName = sanitizeFilename(input.filename);
+    const safeContentType = resolveSafeArtifactContentType(input.format, input.contentType);
+    const safeName = sanitizeFilename(input.filename, input.format);
     const ttl = input.ttlSeconds ?? 3600;
     const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
 
@@ -110,22 +167,23 @@ export class InlineFallbackArtifactStore implements ArtifactStore {
       return {
         format: input.format,
         filename: safeName,
-        contentType: input.contentType,
+        contentType: safeContentType,
         sizeBytes,
         storageMode: 'inline-fallback',
         expiresAt,
-        omittedReason: `Artifact size (${sizeBytes} B) exceeds inline fallback cap of ${this.maxInlineBytes} bytes. Configure BLOB_READ_WRITE_TOKEN for object-storage URLs.`,
+        omittedReason: `Artifact size (${sizeBytes} B) exceeds inline fallback cap of ${this.maxInlineBytes} bytes. Enable object storage for large exports.`,
       };
     }
 
     const b64 = Buffer.from(raw).toString('base64');
+    const dataUrlMime = safeContentType.replace(/;\s+/g, ';');
     return {
       format: input.format,
       filename: safeName,
-      contentType: input.contentType,
+      contentType: safeContentType,
       sizeBytes,
       storageMode: 'inline-fallback',
-      url: `data:${input.contentType};base64,${b64}`,
+      url: `data:${dataUrlMime};base64,${b64}`,
       expiresAt,
     };
   }

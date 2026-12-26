@@ -84,18 +84,16 @@ export function buildOpenApiSpec(serverUrl = resolvePublicViewerUrl()): Record<s
           security: [],
           responses: {
             '200': {
-              description:
-                'Service operational status, storage mode, and auth configuration state.',
+              description: 'Service operational status.',
               content: {
                 'application/json': {
                   schema: {
                     type: 'object',
-                    required: ['status', 'version', 'storageMode', 'authConfigured'],
+                    required: ['status', 'service', 'version'],
                     properties: {
                       status: { type: 'string', enum: ['ok'] },
+                      service: { type: 'string' },
                       version: { type: 'string' },
-                      storageMode: { type: 'string', enum: ['vercel-blob', 'inline-fallback'] },
-                      authConfigured: { type: 'boolean' },
                     },
                   },
                 },

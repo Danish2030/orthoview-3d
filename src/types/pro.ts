@@ -1031,16 +1031,29 @@ export function buildColumnGridFromRooms(
   };
 }
 
+function sanitizeSafeText(val: unknown, fallback: string, maxLen = 120): string {
+  if (typeof val !== 'string') return fallback;
+  const cleaned = val
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
 function sanitizeRoomsList(rawRooms: unknown, fallbackRooms: ProRoom[]): ProRoom[] {
   if (!Array.isArray(rawRooms) || rawRooms.length === 0) {
     return fallbackRooms;
   }
-  return rawRooms.map((r, idx) => {
-    const width = finiteNum(r?.width, 3600, 900, 30000);
-    const depth = finiteNum(r?.depth, 3000, 900, 30000);
+  return rawRooms.slice(0, 100).map((r, idx) => {
+    const rec =
+      r && typeof r === 'object' && !Array.isArray(r) ? (r as Partial<ProRoom>) : undefined;
+    const width = finiteNum(rec?.width, 3600, 900, 30000);
+    const depth = finiteNum(rec?.depth, 3000, 900, 30000);
     const sanitizedPolygon: Point2D[] | undefined =
-      Array.isArray(r?.polygon) && r.polygon.length >= 3
-        ? r.polygon
+      Array.isArray(rec?.polygon) && rec.polygon.length >= 3
+        ? rec.polygon
+            .slice(0, 64)
             .filter(
               (pt: unknown): pt is Point2D =>
                 Boolean(pt) &&
@@ -1053,39 +1066,39 @@ function sanitizeRoomsList(rawRooms: unknown, fallbackRooms: ProRoom[]): ProRoom
               y: finiteNum(pt.y, 0, -50000, 50000),
             }))
         : undefined;
+    const floorType: ProRoom['floorType'] =
+      rec?.floorType === 'vitrified' ||
+      rec?.floorType === 'granite' ||
+      rec?.floorType === 'anti-skid' ||
+      rec?.floorType === 'hardwood'
+        ? rec.floorType
+        : 'vitrified';
+
     const baseRoom: ProRoom = {
-      ...DEFAULT_PRO_PROJECT.rooms[0],
-      ...r,
-      id: typeof r?.id === 'string' && r.id ? r.id : `room-recovered-${idx + 1}`,
-      name: typeof r?.name === 'string' && r.name ? r.name : `Room ${idx + 1}`,
-      x: finiteNum(r?.x, 0, -50000, 50000),
-      y: finiteNum(r?.y, 0, -50000, 50000),
+      id: sanitizeSafeText(rec?.id, `room-recovered-${idx + 1}`, 64),
+      name: sanitizeSafeText(rec?.name, `Room ${idx + 1}`, 80),
+      x: finiteNum(rec?.x, 0, -50000, 50000),
+      y: finiteNum(rec?.y, 0, -50000, 50000),
       width,
       depth,
-      wallExtMm: finiteNum(r?.wallExtMm, 230, 75, 600),
-      wallIntMm: finiteNum(r?.wallIntMm, 115, 75, 450),
-      floorType:
-        r?.floorType === 'vitrified' ||
-        r?.floorType === 'granite' ||
-        r?.floorType === 'anti-skid' ||
-        r?.floorType === 'hardwood'
-          ? r.floorType
-          : 'vitrified',
-      doors: Array.isArray(r?.doors)
-        ? r.doors.map((d: ProRoomDoor, di: number) => ({
-            id: d?.id || `d-rec-${idx}-${di}`,
+      wallExtMm: finiteNum(rec?.wallExtMm, 230, 75, 600),
+      wallIntMm: finiteNum(rec?.wallIntMm, 115, 75, 450),
+      floorType,
+      doors: Array.isArray(rec?.doors)
+        ? rec.doors.slice(0, 100).map((d: ProRoomDoor, di: number) => ({
+            id: sanitizeSafeText(d?.id, `d-rec-${idx}-${di}`, 64),
             wall:
               d?.wall === 'N' || d?.wall === 'S' || d?.wall === 'E' || d?.wall === 'W'
                 ? d.wall
                 : 'S',
             offset: finiteNum(d?.offset, 600, 0, 25000),
             widthMm: finiteNum(d?.widthMm, 900, 600, 3000),
-            tag: typeof d?.tag === 'string' && d.tag ? d.tag : `D${di + 1}`,
+            tag: sanitizeSafeText(d?.tag, `D${di + 1}`, 32),
           }))
         : [],
-      windows: Array.isArray(r?.windows)
-        ? r.windows.map((w: ProRoomWindow, wi: number) => ({
-            id: w?.id || `w-rec-${idx}-${wi}`,
+      windows: Array.isArray(rec?.windows)
+        ? rec.windows.slice(0, 100).map((w: ProRoomWindow, wi: number) => ({
+            id: sanitizeSafeText(w?.id, `w-rec-${idx}-${wi}`, 64),
             wall:
               w?.wall === 'N' || w?.wall === 'S' || w?.wall === 'E' || w?.wall === 'W'
                 ? w.wall
@@ -1094,14 +1107,12 @@ function sanitizeRoomsList(rawRooms: unknown, fallbackRooms: ProRoom[]): ProRoom
             widthMm: finiteNum(w?.widthMm, 1200, 400, 4000),
             sillMm: finiteNum(w?.sillMm, 900, 0, 2100),
             heightMm: finiteNum(w?.heightMm, 1200, 400, 2400),
-            tag: typeof w?.tag === 'string' && w.tag ? w.tag : `W${wi + 1}`,
+            tag: sanitizeSafeText(w?.tag, `W${wi + 1}`, 32),
           }))
         : [],
     };
     if (sanitizedPolygon && sanitizedPolygon.length >= 3) {
       baseRoom.polygon = sanitizedPolygon;
-    } else {
-      delete baseRoom.polygon;
     }
     return baseRoom;
   });
@@ -1157,7 +1168,7 @@ function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefine
     const rawColors = rec.paintColors as Record<string, unknown>;
     const colorOut: Partial<Record<SurfaceId, string>> = {};
     for (const [k, v] of Object.entries(rawColors)) {
-      if (!isSurfaceId(k)) continue;
+      if (FORBIDDEN_BAG_KEYS.has(k) || !isSurfaceId(k)) continue;
       const hex = normalizePaintHex(v);
       if (hex) {
         colorOut[k] = hex;
@@ -1242,7 +1253,15 @@ function sanitizeProRenderConfig(rawRender: unknown): ProRenderConfig | undefine
       for (const [roomId, rawFin] of Object.entries(
         rawInt.roomFinishes as Record<string, unknown>
       )) {
-        if (!roomId || typeof rawFin !== 'object' || !rawFin || Array.isArray(rawFin)) continue;
+        if (
+          !roomId ||
+          FORBIDDEN_BAG_KEYS.has(roomId) ||
+          typeof rawFin !== 'object' ||
+          !rawFin ||
+          Array.isArray(rawFin)
+        ) {
+          continue;
+        }
         const rf = rawFin as Record<string, unknown>;
         const cleanFin: RoomFinishOverride = {};
         if (isPbrMaterialId(rf.floor)) cleanFin.floor = rf.floor;
@@ -1383,13 +1402,11 @@ function cloneBoundedJsonValue(val: unknown, depth: number): unknown {
 
   if (typeof val === 'object') {
     const src = val as Record<string, unknown>;
-    const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     const normalized: Record<string, unknown> = {};
     for (const key of Object.keys(src)) {
       if (FORBIDDEN_BAG_KEYS.has(key)) continue;
       const cleaned = cloneBoundedJsonValue(src[key], depth + 1);
       if (cleaned !== undefined) {
-        out[key] = cleaned;
         normalized[key] = cleaned;
       }
     }
@@ -1463,7 +1480,17 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
     Array.isArray(obj.layers) && obj.layers.length > 0
       ? DEFAULT_CAD_LAYERS.map((def) => {
           const found = obj.layers?.find((l) => l && l.id === def.id);
-          return found ? { ...def, ...found } : def;
+          if (!found || typeof found !== 'object') return def;
+          return {
+            id: def.id,
+            label: sanitizeSafeText(found.label, def.label, 80),
+            color:
+              typeof found.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(found.color)
+                ? found.color
+                : def.color,
+            visible: typeof found.visible === 'boolean' ? found.visible : def.visible,
+            lineWeight: finiteNum(found.lineWeight, def.lineWeight, 0.05, 5),
+          };
         })
       : DEFAULT_CAD_LAYERS;
 
@@ -1737,20 +1764,48 @@ export function sanitizeProProject(raw: unknown): ProProjectState {
     ),
   };
 
-  const rawGfc = obj.gfcMeta && typeof obj.gfcMeta === 'object' ? obj.gfcMeta : undefined;
+  const rawGfc =
+    obj.gfcMeta && typeof obj.gfcMeta === 'object' && !Array.isArray(obj.gfcMeta)
+      ? obj.gfcMeta
+      : undefined;
   const gfcMeta: GfcSheetMeta = {
-    ...DEFAULT_PRO_PROJECT.gfcMeta,
-    ...rawGfc,
+    projectTitle: sanitizeSafeText(
+      rawGfc?.projectTitle,
+      DEFAULT_PRO_PROJECT.gfcMeta.projectTitle,
+      120
+    ),
+    clientName: sanitizeSafeText(rawGfc?.clientName, DEFAULT_PRO_PROJECT.gfcMeta.clientName, 120),
+    architectName: sanitizeSafeText(
+      rawGfc?.architectName,
+      DEFAULT_PRO_PROJECT.gfcMeta.architectName,
+      120
+    ),
+    contractorName: sanitizeSafeText(
+      rawGfc?.contractorName,
+      DEFAULT_PRO_PROJECT.gfcMeta.contractorName,
+      120
+    ),
+    drawingNo: sanitizeSafeText(rawGfc?.drawingNo, DEFAULT_PRO_PROJECT.gfcMeta.drawingNo, 64),
+    sheetSize: rawGfc?.sheetSize === 'A1' || rawGfc?.sheetSize === 'A2' ? rawGfc.sheetSize : 'A3',
+    scale: rawGfc?.scale === '1:50' || rawGfc?.scale === '1:200' ? rawGfc.scale : '1:100',
     northAngle: finiteNum(rawGfc?.northAngle, 0, -360, 360),
     revisions:
       Array.isArray(rawGfc?.revisions) && rawGfc.revisions.length > 0
-        ? rawGfc.revisions
+        ? rawGfc.revisions.slice(0, 20).map((rev, ri) => ({
+            rev: sanitizeSafeText(rev?.rev, `R${ri + 1}`, 16),
+            date: sanitizeSafeText(rev?.date, '', 32),
+            description: sanitizeSafeText(rev?.description, 'Revision', 200),
+            status:
+              rev?.status === 'Tender' || rev?.status === 'Approval' || rev?.status === 'GFC'
+                ? rev.status
+                : 'GFC',
+          }))
         : DEFAULT_PRO_PROJECT.gfcMeta.revisions,
   };
 
   return {
-    id: typeof obj.id === 'string' && obj.id ? obj.id : DEFAULT_PRO_PROJECT.id,
-    name: typeof obj.name === 'string' && obj.name ? obj.name : DEFAULT_PRO_PROJECT.name,
+    id: sanitizeSafeText(obj.id, DEFAULT_PRO_PROJECT.id, 80),
+    name: sanitizeSafeText(obj.name, DEFAULT_PRO_PROJECT.name, 120),
     unitSystem,
     activeLayerIds,
     layers,

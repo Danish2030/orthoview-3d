@@ -44,7 +44,7 @@ function formatToolException(err: unknown) {
     {
       error: {
         code: 'INTERNAL_ERROR',
-        message: err instanceof Error ? err.message : 'Unexpected tool execution error.',
+        message: 'An unexpected internal error occurred.',
       },
     },
     true

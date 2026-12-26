@@ -22,9 +22,15 @@ export interface DxfLineTypeDef {
   patternLengths?: number[];
 }
 
+const MAX_DXF_TEXT_LENGTH = 255;
+
+function safeFixed(value: number, digits: number): string {
+  return (Number.isFinite(value) ? value : 0).toFixed(digits);
+}
+
 /**
- * Collapses CR/LF line breaks to spaces and strips ASCII control characters so
- * untrusted text cannot forge additional DXF group codes (e.g. `0\nEOF`).
+ * Collapses CR/LF line breaks to spaces, strips ASCII control characters, and caps
+ * string length so untrusted text cannot forge additional DXF group codes (e.g. `0\nEOF`).
  */
 export function sanitizeDxfText(text: string): string {
   return (
@@ -32,6 +38,7 @@ export function sanitizeDxfText(text: string): string {
       .replace(/[\r\n]+/g, ' ')
       // eslint-disable-next-line no-control-regex
       .replace(/[\u0000-\u001f\u007f]/g, '')
+      .slice(0, MAX_DXF_TEXT_LENGTH)
   );
 }
 
@@ -43,7 +50,7 @@ export class DxfR12Writer {
   private readonly lines: string[] = [];
 
   pushRaw(...tokens: string[]): void {
-    this.lines.push(...tokens);
+    this.lines.push(...tokens.map((t) => sanitizeDxfText(t)));
   }
 
   writeHeader(opts: DxfHeaderOptions): void {
@@ -77,7 +84,7 @@ export class DxfR12Writer {
         '73',
         String(pattern.length),
         '40',
-        totalLen.toFixed(1)
+        safeFixed(totalLen, 1)
       );
       for (const segLen of pattern) {
         this.lines.push('49', String(segLen));
@@ -119,15 +126,15 @@ export class DxfR12Writer {
     if (lineType) this.lines.push('6', sanitizeDxfText(lineType));
     this.lines.push(
       '10',
-      x1.toFixed(3),
+      safeFixed(x1, 3),
       '20',
-      y1.toFixed(3),
+      safeFixed(y1, 3),
       '30',
       '0.0',
       '11',
-      x2.toFixed(3),
+      safeFixed(x2, 3),
       '21',
-      y2.toFixed(3),
+      safeFixed(y2, 3),
       '31',
       '0.0'
     );
@@ -147,17 +154,17 @@ export class DxfR12Writer {
       '8',
       sanitizeDxfText(layer),
       '10',
-      cx.toFixed(3),
+      safeFixed(cx, 3),
       '20',
-      cy.toFixed(3),
+      safeFixed(cy, 3),
       '30',
       '0.0',
       '40',
-      radius.toFixed(3),
+      safeFixed(radius, 3),
       '50',
-      startDeg.toFixed(1),
+      safeFixed(startDeg, 1),
       '51',
-      endDeg.toFixed(1)
+      safeFixed(endDeg, 1)
     );
   }
 
@@ -168,13 +175,13 @@ export class DxfR12Writer {
       '8',
       sanitizeDxfText(layer),
       '10',
-      x.toFixed(3),
+      safeFixed(x, 3),
       '20',
-      y.toFixed(3),
+      safeFixed(y, 3),
       '30',
       '0.0',
       '40',
-      height.toFixed(2),
+      safeFixed(height, 2),
       '1',
       sanitizeDxfText(text)
     );

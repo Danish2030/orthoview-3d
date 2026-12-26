@@ -87,6 +87,8 @@ interface ProDashboardProps {
   onCreateGalleryProject?: (presetId: ProPresetId) => void;
   onDuplicateGalleryProject?: (projectId: string) => void;
   onDeleteGalleryProject?: (projectId: string) => void;
+  isSharedPreview?: boolean;
+  onExitSharedPreview?: () => void;
   onNavigateAcademicStudio?: () => void;
   onNavigateAcademicDashboard?: () => void;
 }
@@ -372,6 +374,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
   onCreateGalleryProject,
   onDuplicateGalleryProject,
   onDeleteGalleryProject,
+  isSharedPreview = false,
+  onExitSharedPreview,
   onNavigateAcademicStudio,
   onNavigateAcademicDashboard,
 }) => {
@@ -387,7 +391,9 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
     tab: 'workspace',
   });
   const [localSettings, setLocalSettings] = useState<WorkspaceSettings>(DEFAULT_WORKSPACE_SETTINGS);
-  const [localGallery, setLocalGallery] = useState<ProGalleryState>(() => loadProGallery(project));
+  const [localGallery, setLocalGallery] = useState<ProGalleryState>(() =>
+    loadProGallery(project, { skipSync: isSharedPreview })
+  );
 
   const settings = controlledSettings ?? localSettings;
   const updateSettings = useCallback(
@@ -406,12 +412,14 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
   );
 
   const syncedGallery = useMemo(
-    () => controlledGallery ?? syncActiveProjectInGallery(localGallery, project),
-    [controlledGallery, localGallery, project]
+    () =>
+      controlledGallery ??
+      (isSharedPreview ? localGallery : syncActiveProjectInGallery(localGallery, project)),
+    [controlledGallery, isSharedPreview, localGallery, project]
   );
 
   useEffect(() => {
-    if (controlledGallery) return;
+    if (controlledGallery || isSharedPreview) return;
     saveProGallery(syncedGallery, () => {
       onToast?.({
         title: 'Browser storage full',
@@ -419,7 +427,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
         tone: 'warning',
       });
     });
-  }, [controlledGallery, syncedGallery, onToast]);
+  }, [controlledGallery, isSharedPreview, syncedGallery, onToast]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -443,11 +451,13 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
 
   const handleGallerySwitch = (id: string) => {
     if (onSelectGalleryProject) {
+      onExitSharedPreview?.();
       onSelectGalleryProject(id);
       return;
     }
     const res = switchGalleryProject(syncedGallery, id);
     if (!res) return;
+    onExitSharedPreview?.();
     setLocalGallery(res.gallery);
     saveProGallery(res.gallery);
     onUpdateProject(res.activeProject);
@@ -455,9 +465,11 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({
 
   const handleGalleryCreate = (presetId: ProPresetId) => {
     if (onCreateGalleryProject) {
+      onExitSharedPreview?.();
       onCreateGalleryProject(presetId);
       return;
     }
+    onExitSharedPreview?.();
     const res = createGalleryProjectFromPreset(syncedGallery, project, presetId);
     setLocalGallery(res.gallery);
     saveProGallery(res.gallery);
